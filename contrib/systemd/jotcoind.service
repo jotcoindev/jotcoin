@@ -1,0 +1,40 @@
+# Jotcoin Node systemd Service File
+# SOQ-INFRA-021: Auto-restart jotcoind on crash/reboot
+#
+# Installation (Mining VPS):
+#   sudo cp jotcoind.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable jotcoind
+#   sudo systemctl start jotcoind
+#
+# Logs:
+#   journalctl -u jotcoind -f
+
+[Unit]
+Description=Jotcoin Node
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=forking
+ExecStart=/usr/local/bin/jotcoind -conf=%h/.jotcoin/jotcoin.conf -daemon
+ExecStop=/usr/local/bin/jotcoin-cli -conf=%h/.jotcoin/jotcoin.conf stop
+
+# Restart policy: restart on crash but not on clean shutdown (stop command)
+Restart=on-failure
+RestartSec=30
+
+# Resource limits
+LimitNOFILE=65536
+LimitNPROC=65536
+
+# Security hardening
+PrivateTmp=true
+ProtectSystem=full
+NoNewPrivileges=true
+
+# OOM protection — jotcoind should not be killed under memory pressure
+OOMScoreAdjust=-500
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,13 @@
+# Load the release dependency prefix before Autoconf probes the host.
+jotcoin_depends_prefix=$(CDPATH= cd -- "$(dirname -- "$ac_site_file")/.." && pwd -P) || exit 1
+
+PKG_CONFIG="$jotcoin_depends_prefix/bin/pkg-config-static"
+export PKG_CONFIG
+export PKG_CONFIG_PATH=
+export PKG_CONFIG_LIBDIR="$jotcoin_depends_prefix/lib/pkgconfig"
+CPPFLAGS="-I$jotcoin_depends_prefix/include ${CPPFLAGS-}"
+LDFLAGS="-L$jotcoin_depends_prefix/lib ${LDFLAGS-}"
+BDB_CFLAGS="-I$jotcoin_depends_prefix/include"
+BDB_LIBS="$jotcoin_depends_prefix/lib/libdb_cxx-5.3.a"
+with_boost="$jotcoin_depends_prefix"
+with_boost_libdir="$jotcoin_depends_prefix/lib"

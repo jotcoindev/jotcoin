@@ -1,0 +1,4 @@
+usr/bin/jotcoin-qt
+share/pixmaps/jotcoin-qt.png usr/share/pixmaps
+debian/jotcoin-qt.desktop usr/share/applications
+debian/jotcoin-qt.protocol usr/share/kde4/services/

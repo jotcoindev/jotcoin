@@ -1,0 +1,62 @@
+# Stage 1: Build
+FROM ubuntu:22.04 AS builder
+
+# Install build dependencies
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y \
+  build-essential \
+  libtool \
+  autotools-dev \
+  automake \
+  pkg-config \
+  bsdmainutils \
+  python3 \
+  libssl-dev \
+  libevent-dev \
+  libboost-all-dev \
+  libzmq3-dev \
+  git \
+  && rm -rf /var/lib/apt/lists/*
+
+# Copy source code
+COPY . /jotcoin
+WORKDIR /jotcoin
+
+# Build jotcoind
+RUN ./autogen.sh && \
+  ./configure --without-gui --disable-wallet --disable-tests --disable-bench && \
+  make -j$(nproc)
+
+# Stage 2: Runtime
+FROM ubuntu:22.04
+
+# Install runtime dependencies
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y \
+  libssl-dev \
+  libevent-dev \
+  libboost-all-dev \
+  libzmq3-dev \
+  && rm -rf /var/lib/apt/lists/*
+
+# Create user for security
+RUN useradd -m jotcoin
+USER jotcoin
+WORKDIR /home/jotcoin
+
+# Install binaries
+COPY --from=builder /jotcoin/src/jotcoind /usr/local/bin/
+COPY --from=builder /jotcoin/src/jotcoin-cli /usr/local/bin/
+
+# Install configuration
+# Note: config is expected at /home/jotcoin/.jotcoin/jotcoin.conf
+RUN mkdir -p /home/jotcoin/.jotcoin
+
+# Expose ports (P2P, RPC)
+EXPOSE 33602 33603
+
+# Healthcheck
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s \
+  CMD jotcoin-cli -testnet getnetworkinfo || exit 1
+
+CMD ["jotcoind", "-testnet", "-printtoconsole", "-server=1"]

@@ -1,0 +1,82 @@
+name: Publish Jotcoin Core v1.0.0
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful v1.0.0 release validation run ID
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  RELEASE_VERSION: '1.0.0'
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/tags/v1.0.0
+
+      - name: Download verified release artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          COMMIT=$(git rev-parse HEAD)
+          if [[ "$COMMIT" != "$GITHUB_SHA" ]]; then
+            echo "::error::The v${RELEASE_VERSION} tag does not match the commit selected for this workflow."
+            exit 1
+          fi
+          RUN="repos/$GH_REPO/actions/runs/$RUN_ID"
+          test "$(gh api "$RUN" --jq .conclusion)" = success
+          test "$(gh api "$RUN" --jq .head_sha)" = "$COMMIT"
+          test "$(gh api "$RUN" --jq .path)" = .github/workflows/ci.yml
+
+          mkdir -p dist
+
+          for artifact in \
+            package-linux-x86_64 \
+            package-windows-x86_64 \
+            package-macos-arm64 \
+            SHA256SUMS
+          do
+            gh run download "$RUN_ID" \
+              --repo "$GH_REPO" \
+              --name "$artifact" \
+              --dir dist
+          done
+
+          cd dist
+          test -s "jotcoin-${RELEASE_VERSION}-linux-x86_64.tar.gz"
+          test -s "jotcoin-${RELEASE_VERSION}-windows-x86_64.zip"
+          test -s "jotcoin-${RELEASE_VERSION}-macos-arm64.tar.gz"
+          test -s SHA256SUMS.txt
+          sha256sum --strict -c SHA256SUMS.txt
+
+      - name: Publish official release
+        env:
+          GH_TOKEN: ${{ secrets.JOT_RELEASE_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          gh release create "v${RELEASE_VERSION}" \
+            "dist/jotcoin-${RELEASE_VERSION}-linux-x86_64.tar.gz" \
+            "dist/jotcoin-${RELEASE_VERSION}-windows-x86_64.zip" \
+            "dist/jotcoin-${RELEASE_VERSION}-macos-arm64.tar.gz" \
+            dist/SHA256SUMS.txt \
+            --repo "$GH_REPO" \
+            --verify-tag \
+            --title "Jotcoin Core v${RELEASE_VERSION}" \
+            --notes-file "RELEASE_NOTES_v${RELEASE_VERSION}.md"

@@ -1,0 +1,24 @@
+.TH JOTCOIN-WALLET 1 "November 2026" "Jotcoin Core v1.0.0"
+.SH NAME
+jotcoin-wallet \- Jotcoin wallet RPC client
+.SH SYNOPSIS
+.B jotcoin-wallet
+.RI [ options ] " command " [ parameters ]
+.SH DESCRIPTION
+Send commands to a running Jotcoin Core node using authenticated JSON-RPC.
+Use the existing wallet methods to inspect balances and history, create
+receiving addresses, lock and unlock the wallet, and send transactions.
+.SH OPTIONS
+.TP
+.BR \-unit=cnt | mjot | ujot | jsh
+Choose the display denomination for scalar balance commands. The default is
+Jotcoin. Other choices are millijot, microjot, and jotoshi.
+.TP
+.B \-raw
+Print scalar balance results as numeric JOT.
+.TP
+.B \-help
+Show the shared network, RPC connection, and input options.
+.SH SEE ALSO
+.BR jotcoind (1),
+.BR jotcoin-cli (1)

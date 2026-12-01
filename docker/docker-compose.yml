@@ -1,0 +1,18 @@
+version: '3.8'
+
+services:
+  jotcoind:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.jotcoind
+    container_name: jotcoind
+    restart: unless-stopped
+    ports:
+      - "33602:33602" # Testnet P2P
+      # RPC exposed to Docker network only (no host binding for security)
+    volumes:
+      - jotcoin-data:/home/jotcoin/.jotcoin
+    command: jotcoind -printtoconsole -testnet -server=1 # Force testnet and stdout logs
+
+volumes:
+  jotcoin-data:

@@ -1,0 +1,92 @@
+// Copyright (c) 2026 The Soqucoin Core developers
+// Distributed under the MIT software license, see the accompanying
+// file COPYING or http://www.opensource.org/licenses/mit-license.php.
+
+#ifndef JOTCOIN_WALLET_PQCOST_H
+#define JOTCOIN_WALLET_PQCOST_H
+
+/**
+ * @file pqcost.h
+ * @brief Verification cost estimation for fee calculation
+ *
+ * Costs are charged per proof, not per output or per TX.
+ */
+
+#include <cstddef>
+#include <cstdint>
+
+namespace jotcoin
+{
+namespace pqwallet
+{
+
+/**
+ * @brief Verification cost constants from consensus
+ */
+namespace VerifyCost
+{
+/// Dilithium signature verification (baseline unit)
+constexpr uint32_t DILITHIUM = 1;
+
+/// PAT Merkle proof verification
+constexpr uint32_t PAT = 20;
+
+/// Bulletproofs++ range proof verification
+constexpr uint32_t BPPP = 50;
+
+/// LatticeFold+ recursive SNARK verification
+constexpr uint32_t LATTICEFOLD = 200;
+
+/// Maximum verify cost per block
+constexpr uint32_t MAX_BLOCK = 80000;
+} // namespace VerifyCost
+
+/**
+ * @brief Verification cost breakdown for a transaction
+ */
+struct VerifyCostEstimate {
+    uint32_t dilithiumCost = 0;   ///< Individual signature cost
+    uint32_t patCost = 0;         ///< PAT aggregation cost
+    uint32_t bpppCost = 0;        ///< Range proof cost
+    uint32_t latticeFoldCost = 0; ///< Recursive proof cost
+
+    /// Total verification cost units
+    uint32_t Total() const
+    {
+        return dilithiumCost + patCost + bpppCost + latticeFoldCost;
+    }
+};
+
+/**
+ * @brief Aggregation savings information
+ */
+struct AggregationSavings {
+    uint32_t withoutAggregation; ///< Cost if no aggregation used
+    uint32_t withAggregation;    ///< Cost with aggregation
+
+    /// Cost saved by aggregation
+    int32_t Savings() const
+    {
+        return static_cast<int32_t>(withoutAggregation) -
+               static_cast<int32_t>(withAggregation);
+    }
+
+    /// Savings as percentage
+    double SavingsPercent() const
+    {
+        if (withoutAggregation == 0) return 0.0;
+        return 100.0 * Savings() / withoutAggregation;
+    }
+
+    /// Is aggregation cost-effective?
+    bool IsEffective() const
+    {
+        return Savings() > 0;
+    }
+};
+
+
+} // namespace pqwallet
+} // namespace jotcoin
+
+#endif // JOTCOIN_WALLET_PQCOST_H

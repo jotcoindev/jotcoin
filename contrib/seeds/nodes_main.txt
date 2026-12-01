@@ -1,0 +1,1 @@
+# Mainnet DNS seeds are configured in src/chainparams.cpp.

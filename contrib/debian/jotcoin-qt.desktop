@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=Jotcoin Core
+Comment=Connect to the Jotcoin P2P Network
+Comment[de]=Verbinde mit dem Jotcoin peer-to-peer Netzwerk
+Comment[fr]=Jotcoin, monnaie virtuelle cryptographique pair à pair
+Comment[tr]=Jotcoin, eşten eşe kriptografik sanal para birimi
+Exec=jotcoin-qt %u
+Terminal=false
+Type=Application
+Icon=jotcoin-qt
+StartupWMClass=Jotcoin-Qt
+MimeType=x-scheme-handler/jotcoin;
+Categories=Office;Finance;

@@ -1,0 +1,57 @@
+# CodeQL GH Actions file
+name: CodeQL
+
+on:
+  workflow_dispatch:
+
+jobs:
+  analyze:
+    name: Analyze
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [ 'cpp' ]
+        # CodeQL supports [ 'cpp', 'csharp', 'go', 'java', 'javascript', 'python' ]
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v5
+
+    - name: Update system
+      run: |
+        sudo apt-get update --yes
+        sudo apt-get install build-essential autoconf libtool autotools-dev automake pkg-config bsdextrautils curl ca-certificates --yes
+
+    - name: Dependency cache
+      uses: actions/cache@v5
+      env:
+        cache-name: depends
+      with:
+        path: ./depends/built
+        key: codeql-${{ env.cache-name }}-${{ hashFiles('depends/**/*.mk', 'depends/patches/**', 'depends/config.site.in', 'depends/Makefile', '.github/workflows/codeql-analysis.yml') }}
+
+    - name: Build depends
+      run: |
+        pushd depends
+        make -j4 HOST=x86_64-pc-linux-gnu NO_QT=1
+        popd
+
+    - name: Initialize CodeQL
+      uses: github/codeql-action/init@v4
+      with:
+        languages: ${{ matrix.language }}
+
+    - name: Build Jotcoin Core
+      run: |
+       ./autogen.sh
+       ./configure --prefix="$PWD/depends/x86_64-pc-linux-gnu" --enable-c++17 --without-gui --disable-tests --disable-bench
+       make -j4
+
+    - name: Perform CodeQL Analysis
+      uses: github/codeql-action/analyze@v4

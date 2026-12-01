@@ -1,0 +1,33 @@
+# /etc/conf.d/jotcoind: config file for /etc/init.d/jotcoind
+
+# Config file location
+#JOTCOIND_CONFIGFILE="/etc/jotcoin/jotcoin.conf"
+
+# What directory to write pidfile to?  (created and owned by $JOTCOIND_USER)
+#JOTCOIND_PIDDIR="/var/run/jotcoind"
+
+# What filename to give the pidfile
+#JOTCOIND_PIDFILE="${JOTCOIND_PIDDIR}/jotcoin.pid"
+
+# Where to write jotcoind data (be mindful that the blockchain is large)
+#JOTCOIND_DATADIR="/var/lib/jotcoind"
+
+# User and group to own jotcoind process
+#JOTCOIND_USER="jotcoin"
+#JOTCOIND_GROUP="jotcoin"
+
+# Path to jotcoind executable
+#JOTCOIND_BIN="/usr/bin/jotcoind"
+
+# Nice value to run jotcoind under
+#JOTCOIND_NICE=0
+
+# Additional options (avoid -conf and -datadir, use flags above)
+JOTCOIND_OPTS="-disablewallet"
+
+# The timeout in seconds OpenRC will wait for jotcoind to terminate
+# after a SIGTERM has been raised.
+# Note that this will be mapped as argument to start-stop-daemon's
+# '--retry' option, which means you can specify a retry schedule
+# here. For more information see man 8 start-stop-daemon.
+JOTCOIND_SIGTERM_TIMEOUT=60

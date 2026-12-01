@@ -1,0 +1,24 @@
+{
+  "pool_name": "SoloMiner",
+  "port": "3333",
+  "max_connections": 100,
+  "connection_timeout": "120s",
+  "pool_difficulty": 10000,
+  "block_signature": "SoloMiner",
+  "merged_blockchain_order": ["jotcoin"],
+  "blockchains": {
+    "jotcoin": [{
+      "name": "local",
+      "rpc_url": "http://127.0.0.1:33601",
+      "rpc_username": "jotcoin",
+      "rpc_password": "CHANGE_ME",
+      "block_notify_url": "tcp://127.0.0.1:28334",
+      "timeout": "30s",
+      "reward_to": "YOUR_JOTCOIN_ADDRESS_HERE"
+    }]
+  },
+  "share_flush_interval": "30s",
+  "hashrate_window": "10m",
+  "pool_stats_interval": "5m",
+  "app_stats_interval": "5m"
+}

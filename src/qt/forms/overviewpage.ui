@@ -1,0 +1,246 @@
+<?xml version="1.0" ?>
+<ui version="4.0">
+ <class>OverviewPage</class>
+ <widget class="QWidget" name="OverviewPage">
+  <layout class="QVBoxLayout" name="topLayout">
+   <item>
+    <widget class="QLabel" name="labelAlerts">
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QFrame" name="balanceCard">
+     <layout class="QVBoxLayout" name="balanceLayout">
+      <item>
+       <layout class="QHBoxLayout" name="balanceHeading" stretch="1,0">
+        <item>
+         <widget class="QLabel" name="availableLabel">
+          <property name="text">
+           <string>Available balance</string>
+          </property>
+          <property name="coinRole" stdset="0">
+           <string notr="true">muted</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="labelWalletStatus">
+          <property name="text">
+           <string>Sync details</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+      <item>
+       <widget class="QLabel" name="labelBalance">
+        <property name="coinRole" stdset="0">
+         <string notr="true">balance</string>
+        </property>
+        <property name="textInteractionFlags">
+         <set>Qt::TextSelectableByMouse|Qt::TextSelectableByKeyboard</set>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <layout class="QGridLayout" name="balanceMetrics" columnstretch="1,1">
+        <item row="0" column="0">
+         <widget class="QLabel" name="pendingLabel">
+          <property name="text">
+           <string>Pending</string>
+          </property>
+          <property name="coinRole" stdset="0">
+           <string notr="true">muted</string>
+          </property>
+         </widget>
+        </item>
+        <item row="0" column="1">
+         <widget class="QLabel" name="totalLabel">
+          <property name="text">
+           <string>Total</string>
+          </property>
+          <property name="coinRole" stdset="0">
+           <string notr="true">muted</string>
+          </property>
+         </widget>
+        </item>
+        <item row="1" column="0">
+         <widget class="QLabel" name="labelUnconfirmed">
+          <property name="coinRole" stdset="0">
+           <string notr="true">metric</string>
+          </property>
+          <property name="textInteractionFlags">
+           <set>Qt::TextSelectableByMouse|Qt::TextSelectableByKeyboard</set>
+          </property>
+         </widget>
+        </item>
+        <item row="1" column="1">
+         <widget class="QLabel" name="labelTotal">
+          <property name="coinRole" stdset="0">
+           <string notr="true">metric</string>
+          </property>
+          <property name="textInteractionFlags">
+           <set>Qt::TextSelectableByMouse|Qt::TextSelectableByKeyboard</set>
+          </property>
+         </widget>
+        </item>
+        <item row="0" column="2">
+         <widget class="QLabel" name="labelImmatureText">
+          <property name="text">
+           <string>Immature mining rewards</string>
+          </property>
+          <property name="coinRole" stdset="0">
+           <string notr="true">muted</string>
+          </property>
+         </widget>
+        </item>
+        <item row="1" column="2">
+         <widget class="QLabel" name="labelImmature">
+          <property name="coinRole" stdset="0">
+           <string notr="true">metric</string>
+          </property>
+          <property name="textInteractionFlags">
+           <set>Qt::TextSelectableByMouse|Qt::TextSelectableByKeyboard</set>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QFrame" name="watchBalances">
+     <layout class="QVBoxLayout" name="watchLayout">
+      <item>
+       <widget class="QLabel" name="watchHeading">
+        <property name="text">
+         <string>Watch-only balances</string>
+        </property>
+        <property name="coinRole" stdset="0">
+         <string notr="true">heading</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <layout class="QGridLayout" name="watchMetrics" columnstretch="1,1">
+        <item row="0" column="0">
+         <widget class="QLabel" name="watchAvailable">
+          <property name="text">
+           <string>Available</string>
+          </property>
+         </widget>
+        </item>
+        <item row="0" column="1">
+         <widget class="QLabel" name="labelWatchAvailable">
+          <property name="coinRole" stdset="0">
+           <string notr="true">metric</string>
+          </property>
+          <property name="textInteractionFlags">
+           <set>Qt::TextSelectableByMouse|Qt::TextSelectableByKeyboard</set>
+          </property>
+         </widget>
+        </item>
+        <item row="1" column="0">
+         <widget class="QLabel" name="watchPending">
+          <property name="text">
+           <string>Pending</string>
+          </property>
+         </widget>
+        </item>
+        <item row="1" column="1">
+         <widget class="QLabel" name="labelWatchPending">
+          <property name="coinRole" stdset="0">
+           <string notr="true">metric</string>
+          </property>
+          <property name="textInteractionFlags">
+           <set>Qt::TextSelectableByMouse|Qt::TextSelectableByKeyboard</set>
+          </property>
+         </widget>
+        </item>
+        <item row="2" column="0">
+         <widget class="QLabel" name="watchImmature">
+          <property name="text">
+           <string>Immature</string>
+          </property>
+         </widget>
+        </item>
+        <item row="2" column="1">
+         <widget class="QLabel" name="labelWatchImmature">
+          <property name="coinRole" stdset="0">
+           <string notr="true">metric</string>
+          </property>
+          <property name="textInteractionFlags">
+           <set>Qt::TextSelectableByMouse|Qt::TextSelectableByKeyboard</set>
+          </property>
+         </widget>
+        </item>
+        <item row="3" column="0">
+         <widget class="QLabel" name="watchTotal">
+          <property name="text">
+           <string>Total</string>
+          </property>
+         </widget>
+        </item>
+        <item row="3" column="1">
+         <widget class="QLabel" name="labelWatchTotal">
+          <property name="coinRole" stdset="0">
+           <string notr="true">metric</string>
+          </property>
+          <property name="textInteractionFlags">
+           <set>Qt::TextSelectableByMouse|Qt::TextSelectableByKeyboard</set>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QFrame" name="activityCard">
+     <layout class="QVBoxLayout" name="activityLayout">
+      <item>
+       <widget class="QLabel" name="activityHeading">
+        <property name="text">
+         <string>Recent transactions</string>
+        </property>
+        <property name="coinRole" stdset="0">
+         <string notr="true">heading</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="emptyActivity">
+        <property name="text">
+         <string>No wallet transactions yet</string>
+        </property>
+        <property name="coinRole" stdset="0">
+         <string notr="true">muted</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QListView" name="listTransactions">
+        <property name="alternatingRowColors">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <spacer name="bottomSpace">
+     <property name="orientation">
+      <enum>Qt::Vertical</enum>
+     </property>
+    </spacer>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

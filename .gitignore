@@ -1,0 +1,345 @@
+*.tar.gz
+
+*.exe
+
+# autoreconf
+Makefile.in
+aclocal.m4
+autom4te.cache/
+build-aux/config.guess
+build-aux/config.sub
+build-aux/depcomp
+build-aux/install-sh
+build-aux/ltmain.sh
+build-aux/m4/libtool.m4
+build-aux/m4/lt~obsolete.m4
+build-aux/m4/ltoptions.m4
+build-aux/m4/ltsugar.m4
+build-aux/m4/ltversion.m4
+build-aux/missing
+build-aux/compile
+build-aux/test-driver
+config.log
+config.status
+configure
+libtool
+src/config/bitcoin-config.h
+src/config/bitcoin-config.h.in
+src/config/stamp-h1
+share/setup.nsi
+share/qt/Info.plist
+
+src/univalue/gen
+
+src/qt/*.moc
+src/qt/moc_*.cpp
+src/qt/forms/ui_*.h
+
+src/qt/test/moc*.cpp
+
+.deps
+.dirstamp
+.libs
+.*.swp
+*.*~*
+*.bak
+*.rej
+*.orig
+*.pyc
+*.o
+*.o-*
+*.a
+*.pb.cc
+*.pb.h
+
+*.log
+*.trs
+*.dmg
+
+*.json.h
+*.raw.h
+
+#libtool object files
+*.lo
+*.la
+
+# ignore only unwanted patches
+*.patch
+!depends/patches/**/*.patch
+
+# Compilation and Qt preprocessor part
+*.qm
+Makefile
+Bitcoin-Qt.app
+
+# Unit-tests
+Makefile.test
+src/test/buildenv.py
+
+# Resources cpp
+qrc_*.cpp
+
+# Mac specific
+.regtest/
+fuzz_corpus/
+*.profraw
+*.profdata
+compile_commands.json
+.DS_Store
+
+build
+
+#lcov
+*.gcno
+*.gcda
+/*.info
+test_jotcoin.coverage/
+total.coverage/
+coverage_percent.txt
+
+#build tests
+linux-coverage-build
+linux-build
+win32-build
+qa/pull-tester/tests_config.py
+qa/cache/*
+
+!src/leveldb*/Makefile
+
+/doc/doxygen/
+
+libbitcoinconsensus.pc
+contrib/devtools/split-debug.sh
+
+.idea/
+.vscode/*
+
+# Snapcraft
+parts/
+prime/
+stage/
+*.snap
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+# clangd cache
+.cache/
+
+# Test output
+src/test_output.txt
+
+# ===========================================
+# SECURITY: Operational/Infrastructure Files
+# ===========================================
+# These should NEVER be committed to public repo
+
+# Operational configs with real values
+*_testnet.conf
+*_mainnet.conf
+*coin_*.conf
+!contrib/**/*.conf.example
+
+# Infrastructure documentation
+doc/VPS_*.md
+doc/TESTNET_*.md
+doc/*_DEPLOYMENT*.md
+
+# Deployment automation
+scripts/setup-*.sh
+scripts/deploy-*.sh
+
+# Docker configs with credentials
+docker/*.conf
+!docker/*.conf.example
+
+# Website source (use separate deployment)
+soqu-web/
+
+# Test data with real network info
+test_data/scripts/
+test_data/*_dashboard.html
+
+# Internal operations — NEVER commit to public repo
+# Design logs, deploy runbooks, handoffs contain server IPs, SSH commands,
+design-log/
+**/design-log/
+**/DL-*
+**/*-RUNBOOK*
+**/*-HANDOFF*
+**/*-HANDOVER*
+**/*-handoff*
+**/*-handover*
+**/*deploy*.sh
+!contrib/linearize/*.sh
+
+# AI agent config (local only)
+GEMINI.md
+
+# Lattice-BP++ build artifacts
+src/crypto/latticebp/*.dSYM/
+src/crypto/latticebp/test_latticebp
+src/crypto/latticebp/quick_test
+
+# AI agent brain files + internal tooling (local only, never commit)
+.gemini/
+.agents/
+.beads/
+CLAUDE.md
+
+# Build artifacts and test binaries
+src/crypto/latticebp/liblatticebp.dylib
+src/crypto/latticebp/test_capi_bin
+src/test/fuzz/fuzz
+src/test/fuzz/pqwallet_fuzz
+src/test/pqderive-test
+src/wallet/pqwallet/pqwallet-test
+
+# Agent workflows
+.agent/
+
+# Build artifacts
+*.o.tmp
+configure~
+
+# SLB state (don't commit pending requests)
+.slb/
+
+# Wrangler local cache
+.wrangler/
+
+# Jotcoin build outputs
+/src/jotcoind
+/src/jotcoin-cli
+/src/jotcoin-tx
+/src/jotcoin-wallet
+/src/qt/jotcoin-qt
+/src/qt/test/test_jotcoin-qt
+/src/test/test_jotcoin
+/src/test/test_jotcoin_fuzzy
+/src/bench/bench_jotcoin
+/libjotcoinconsensus.pc
+/Jotcoin-Qt.app/
+
+# Retain local artifacts from prior in-tree builds outside the source inventory.
+/src/centcoind
+/src/centcoin-cli
+/src/centcoin-tx
+/src/centcoin-wallet
+/src/qt/centcoin-qt
+/src/qt/test/test_centcoin-qt
+/src/test/test_centcoin
+/src/test/test_centcoin_fuzzy
+/src/bench/bench_centcoin
+/libcentcoinconsensus.pc
+
+# Local builds and release staging
+/build/
+/build-*/
+!/build-aux/
+/release/
+/dist/
+/out/
+/stage/
+/CMakeFiles/
+CMakeCache.txt
+CMakeUserPresets.json
+cmake_install.cmake
+.ninja_log
+.ninja_deps
+build.ninja
+*.obj
+*.dll
+*.dylib
+*.so
+*.so.*
+*.pdb
+*.dSYM/
+*.o.*
+/jotcoin-*.zip
+/SHA256SUMS.txt
+/depends/built/
+/depends/sources/
+/depends/work/
+/depends/*-linux-gnu/
+/depends/*-w64-mingw32/
+/depends/*-apple-darwin*/
+/src/config/stamp-h1
+/src/obj/*
+!/src/obj/.gitignore
+/src/*.a
+/src/qt/qrc_*.cpp
+__pycache__/
+.pytest_cache/
+*.tmp
+*.swp
+*~
+Thumbs.db
+Desktop.ini
+/.gitmessage
+
+# Local node state and credentials
+/.aws/
+/.codex/
+/.jotcoin/
+/.centcoin/
+/.*coin/
+/.jotcoin-*/
+/local-mainnet*/
+/local-testnet*/
+/local-regtest*/
+/mainnet/
+/testnet/
+/testnet3/
+/regtest/
+/wallets/
+/backups/
+wallet.dat
+wallet.dat.*
+wallet-*.dat
+wallet_*.dat
+chainstate/
+blocks/index/
+blk[0-9]*.dat
+rev[0-9]*.dat
+peers.dat
+banlist.dat
+mempool.dat
+fee_estimates.dat
+.cookie
+*.pid
+__db.*
+.env
+.env.*
+!.env.example
+!*.env.example
+*.key
+*.p12
+*.pfx
+*.pem
+!/share/certs/*.pem
+id_rsa*
+id_ed25519*
+*.conf
+!*.conf.example
+!/share/jotcoin.conf
+!/contrib/debian/examples/jotcoin.conf
+!/contrib/init/*.conf
+/test_data/nodes/
+/test_data/leaks_regtest/
+/test_data/data_capture/
+
+# Hand-maintained build inputs
+!/depends/Makefile
+!/src/leveldb/Makefile
+!/src/qt/Makefile
+!/src/qt/test/Makefile
+!/src/test/Makefile
+!/contrib/debian/gbp.conf
+!/depends/patches/**/*.conf
+!/src/univalue/build-aux/m4/ax_cxx_compile_stdcxx.m4
+!/src/univalue/gen/
+!/src/univalue/gen/gen.cpp
