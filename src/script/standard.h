@@ -60,11 +60,11 @@ enum txnouttype {
     TX_WITNESS_V0_SCRIPTHASH,
     TX_WITNESS_V0_KEYHASH,
     TX_WITNESS_V1_SCRIPTHASH,
-    TX_WITNESS_V5_AUTHORITY,   // SOQ-AUD2-002: USDSOQ mint/burn/freeze authority marker
-    TX_WITNESS_V6_COVENANT,    // SOQ-AUD2-009: P2WSH-Dilithium covenant script execution
-    TX_WITNESS_V7_USDSOQ,      // CTxOut Phase 4: USDSOQ holding (OP_7 + 32-byte hash), spent via v1 path
-    TX_WITNESS_V8_BTCSOQ,      // DL-BTCSOQ-CONSENSUS-NATIVE: BTCSOQ holding (OP_8 + 32-byte hash), spent via v1 path
-    TX_WITNESS_V9_BTCSOQ_AUTHORITY, // DL-BTCSOQ-CONSENSUS-NATIVE: BTCSOQ authority marker (OP_9 + 32-byte hash)
+    TX_WITNESS_V5_AUTHORITY,   // AUD2-002: USDJOT mint/burn/freeze authority marker
+    TX_WITNESS_V6_COVENANT,    // AUD2-009: P2WSH-Dilithium covenant script execution
+    TX_WITNESS_V7_USDJOT,      // CTxOut Phase 4: USDJOT holding (OP_7 + 32-byte hash), spent via v1 path
+    TX_WITNESS_V8_BTCJOT,      // DL-BTCJOT-CONSENSUS-NATIVE: BTCJOT holding (OP_8 + 32-byte hash), spent via v1 path
+    TX_WITNESS_V9_BTCJOT_AUTHORITY, // DL-BTCJOT-CONSENSUS-NATIVE: BTCJOT authority marker (OP_9 + 32-byte hash)
     TX_WITNESS_V11_SCRIPTHASH, // witness version 11: OP_11 + the SHA-256 of a sub-version byte and a script
 };
 

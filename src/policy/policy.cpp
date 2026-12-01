@@ -55,9 +55,9 @@ bool IsStandard(const CScript& scriptPubKey, txnouttype& whichType, WitnessVersi
     case TX_WITNESS_V1_SCRIPTHASH:
     case TX_WITNESS_V5_AUTHORITY:
     case TX_WITNESS_V6_COVENANT:
-    case TX_WITNESS_V7_USDSOQ:
-    case TX_WITNESS_V8_BTCSOQ:
-    case TX_WITNESS_V9_BTCSOQ_AUTHORITY:
+    case TX_WITNESS_V7_USDJOT:
+    case TX_WITNESS_V8_BTCJOT:
+    case TX_WITNESS_V9_BTCJOT_AUTHORITY:
     case TX_WITNESS_V11_SCRIPTHASH:
         break;
     default:
@@ -181,9 +181,9 @@ bool IsStandardTx(const CTransaction& tx, std::string& reason,
             nDataOut++;
         else if (whichType == TX_WITNESS_V5_AUTHORITY) {
             // Authority marker outputs are 0-value by design — not dust.
-            // They serve as on-chain audit trail for USDSOQ operations.
-        } else if (whichType == TX_WITNESS_V9_BTCSOQ_AUTHORITY) {
-            // Same rule for the BTCSOQ authority marker (0-value by design).
+            // They serve as on-chain audit trail for USDJOT operations.
+        } else if (whichType == TX_WITNESS_V9_BTCJOT_AUTHORITY) {
+            // Same rule for the BTCJOT authority marker (0-value by design).
         } else if (txout.IsDust(nHardDustLimit)) {
             reason = "dust";
             return false;

@@ -230,7 +230,7 @@ func (p *PoolServer) recieveWorkFromClient(share bitcoin.Work, client *stratumCl
 
 	log.Printf("✅  Successful %v submission of block %v from: %v [%v]", statusReadable, heightMessage, client.ip, rigID)
 
-	// SOQ-INFRA: Rate limit block submissions. On testnet3 (min-diff), the L7
+	// INFRA: Rate limit block submissions. On testnet3 (min-diff), the L7
 	// finds blocks faster than the node can connect them and rebuild the UTXO set.
 	// On mainnet, difficulty adjustment ensures ~60s between blocks naturally.
 	time.Sleep(1 * time.Second)

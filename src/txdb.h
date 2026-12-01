@@ -7,8 +7,8 @@
 #define BITCOIN_TXDB_H
 
 #include "coins.h"
-#include "consensus/usdsoq.h"
-#include "consensus/btcsoq.h"
+#include "consensus/usdjot.h"
+#include "consensus/btcjot.h"
 #include "dbwrapper.h"
 #include "chain.h"
 #include "primitives/transaction.h"
@@ -83,14 +83,14 @@ public:
     bool BatchWrite(CCoinsMap &mapCoins, const uint256 &hashBlock);
     CCoinsViewCursor *Cursor() const;
 
-    // SOQ-AUD2-002: USDSOQ supply counter persistence
-    //! Read the USDSOQ supply counter from LevelDB. Returns false if not found.
-    bool ReadUSDSOQSupply(CUSDSOQSupply &supply) const;
+    // AUD2-002: USDJOT supply counter persistence
+    //! Read the USDJOT supply counter from LevelDB. Returns false if not found.
+    bool ReadUSDJOTSupply(CUSDJOTSupply &supply) const;
 
-    //! Write the USDSOQ supply counter to LevelDB.
-    bool WriteUSDSOQSupply(const CUSDSOQSupply &supply);
+    //! Write the USDJOT supply counter to LevelDB.
+    bool WriteUSDJOTSupply(const CUSDJOTSupply &supply);
 
-    // SOQ-ARCH-001: Spent key-image set (double-spend prevention for confidential TXs)
+    // ARCH-001: Spent key-image set (double-spend prevention for confidential TXs)
     //! Check if a key-image hash has been seen (spent) before.
     bool HaveKeyImage(const uint256 &keyImageHash) const;
 
@@ -103,22 +103,22 @@ public:
     //! Remove a key-image from the spent set (for reorg/disconnect).
     bool EraseKeyImage(const uint256 &keyImageHash);
 
-    // SOQ-AUD2-002: USDSOQ authority persistence
-    //! Read the USDSOQ authority key set from LevelDB. Returns false if not found.
-    bool ReadUSDSOQAuthority(CUSDSOQAuthority &authority) const;
+    // AUD2-002: USDJOT authority persistence
+    //! Read the USDJOT authority key set from LevelDB. Returns false if not found.
+    bool ReadUSDJOTAuthority(CUSDJOTAuthority &authority) const;
 
-    //! Write the USDSOQ authority key set to LevelDB.
-    bool WriteUSDSOQAuthority(const CUSDSOQAuthority &authority);
+    //! Write the USDJOT authority key set to LevelDB.
+    bool WriteUSDJOTAuthority(const CUSDJOTAuthority &authority);
 
-    // SOQ-I005: USDSOQ authority UTXO outpoint tracking
+    // I005: USDJOT authority UTXO outpoint tracking
     //! Read the current authority UTXO outpoint from LevelDB. Returns false if not set.
-    bool ReadUSDSOQAuthorityOutpoint(COutPoint &outpoint) const;
+    bool ReadUSDJOTAuthorityOutpoint(COutPoint &outpoint) const;
 
     //! Write the current authority UTXO outpoint to LevelDB.
-    bool WriteUSDSOQAuthorityOutpoint(const COutPoint &outpoint);
+    bool WriteUSDJOTAuthorityOutpoint(const COutPoint &outpoint);
 
-    // SOQ-FREEZE (CTxOut migration Phase 1): USDSOQ frozen-outpoint set.
-    // Replaces the overloaded nVisibility 0x80 freeze bit (consensus/usdsoq.h) with an
+    // FREEZE (CTxOut migration Phase 1): USDJOT frozen-outpoint set.
+    // Replaces the overloaded nVisibility 0x80 freeze bit (consensus/usdjot.h) with an
     // authority-maintained set keyed by outpoint — presence == frozen. Modelled on the
     // key-image set above (pure DB, no in-memory cache → no reorg-coherence bug class).
     // GENIUS Act §4(a)(2): stablecoin issuers must be able to freeze.
@@ -131,21 +131,21 @@ public:
     //! Unfreeze an outpoint (authority UNFREEZE op, or DisconnectBlock reversal of a FREEZE).
     bool EraseFrozenOutpoint(const COutPoint &outpoint);
 
-    // DL-BTCSOQ-CONSENSUS-NATIVE: BTCSOQ consensus-native asset persistence (mirrors USDSOQ).
-    bool ReadBTCSOQSupply(CBTCSOQSupply &supply) const;
-    bool WriteBTCSOQSupply(const CBTCSOQSupply &supply);
-    bool ReadBTCSOQAuthority(CBTCSOQAuthority &authority) const;
-    bool WriteBTCSOQAuthority(const CBTCSOQAuthority &authority);
-    bool ReadBTCSOQAuthorityOutpoint(COutPoint &outpoint) const;
-    bool WriteBTCSOQAuthorityOutpoint(const COutPoint &outpoint);
-    //! BTCSOQ frozen-outpoint set (presence == frozen).
-    bool IsBTCSOQFrozen(const COutPoint &outpoint) const;
-    bool WriteBTCSOQFrozen(const COutPoint &outpoint);
-    bool EraseBTCSOQFrozen(const COutPoint &outpoint);
-    //! BTCSOQ minted-Bitcoin-outpoint set — anti-replay (presence == already minted).
-    bool IsBTCSOQMinted(const COutPoint &btcOutpoint) const;
-    bool WriteBTCSOQMinted(const COutPoint &btcOutpoint);
-    bool EraseBTCSOQMinted(const COutPoint &btcOutpoint);
+    // DL-BTCJOT-CONSENSUS-NATIVE: BTCJOT consensus-native asset persistence (mirrors USDJOT).
+    bool ReadBTCJOTSupply(CBTCJOTSupply &supply) const;
+    bool WriteBTCJOTSupply(const CBTCJOTSupply &supply);
+    bool ReadBTCJOTAuthority(CBTCJOTAuthority &authority) const;
+    bool WriteBTCJOTAuthority(const CBTCJOTAuthority &authority);
+    bool ReadBTCJOTAuthorityOutpoint(COutPoint &outpoint) const;
+    bool WriteBTCJOTAuthorityOutpoint(const COutPoint &outpoint);
+    //! BTCJOT frozen-outpoint set (presence == frozen).
+    bool IsBTCJOTFrozen(const COutPoint &outpoint) const;
+    bool WriteBTCJOTFrozen(const COutPoint &outpoint);
+    bool EraseBTCJOTFrozen(const COutPoint &outpoint);
+    //! BTCJOT minted-Bitcoin-outpoint set — anti-replay (presence == already minted).
+    bool IsBTCJOTMinted(const COutPoint &btcOutpoint) const;
+    bool WriteBTCJOTMinted(const COutPoint &btcOutpoint);
+    bool EraseBTCJOTMinted(const COutPoint &btcOutpoint);
 };
 
 /** Specialization of CCoinsViewCursor to iterate over a CCoinsViewDB */

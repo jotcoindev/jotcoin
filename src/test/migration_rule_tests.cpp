@@ -83,9 +83,9 @@ struct MigrationChainSetup : public TestingSetup {
     MigrationChainSetup() : TestingSetup(CBaseChainParams::REGTEST)
     {
         minerSpk = V1Spk(0x01);
-        // Values sit above the SOQ-ARCH-003 utxo-cost floor (6,500 sat/byte —
+        // Values sit above the ARCH-003 utxo-cost floor (6,500 sat/byte —
         // active from height 0 on regtest), as every real allocation does: the
-        // snapshot tool's dust floor is 1 pSOQ = 1 JOT = 10^8 sats, comfortably
+        // snapshot tool's dust floor is 1 pJOT = 1 JOT = 10^8 sats, comfortably
         // over the ~2.8e5-sat minimum for a v1 output.
         committed.push_back(CTxOut(10 * COIN, V1Spk(0xA1)));
         committed.push_back(CTxOut(20 * COIN, V1Spk(0xA2)));

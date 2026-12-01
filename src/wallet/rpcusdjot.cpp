@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Soqucoin Foundation
 // Distributed under the MIT software license
 //
-// USDSOQ Stablecoin & Privacy Wallet RPCs
-// SOQ-AUD2-002: USDSOQ mint/burn/freeze/rotate authority operations
-// SOQ-P003: Lattice-BP++ confidential transactions (sendprivate)
+// USDJOT Stablecoin & Privacy Wallet RPCs
+// AUD2-002: USDJOT mint/burn/freeze/rotate authority operations
+// P003: Lattice-BP++ confidential transactions (sendprivate)
 //
-// These RPCs construct witness v5 (USDSOQ) and witness v4 (privacy)
+// These RPCs construct witness v5 (USDJOT) and witness v4 (privacy)
 // transactions. Consensus validation is handled by VerifyScript() ->
 // EvalScript() in interpreter.cpp.
 
@@ -45,36 +45,36 @@ extern void EnsureWalletIsUnlocked();
 extern CWallet* pwalletMain;
 
 // =========================================================================
-// USDSOQ Authority RPCs (witness v5)
+// USDJOT Authority RPCs (witness v5)
 // =========================================================================
 
-UniValue mintusdsoq(const JSONRPCRequest& request)
+UniValue mintusdjot(const JSONRPCRequest& request)
 {
     if (!EnsureWalletIsAvailable(request.fHelp))
         return NullUniValue;
 
     if (request.fHelp || request.params.size() < 2 || request.params.size() > 3)
         throw std::runtime_error(
-            "mintusdsoq \"address\" amount ( \"comment\" )\n"
-            "\nMint new USDSOQ stablecoin tokens to the specified address.\n"
-            "Requires USDSOQ authority key in wallet (Dilithium M-of-N).\n"
-            "Only works when DEPLOYMENT_USDSOQ is active (stagenet/regtest).\n"
+            "mintusdjot \"address\" amount ( \"comment\" )\n"
+            "\nMint new USDJOT stablecoin tokens to the specified address.\n"
+            "Requires USDJOT authority key in wallet (Dilithium M-of-N).\n"
+            "Only works when DEPLOYMENT_USDJOT is active (stagenet/regtest).\n"
             "\nThe mint creates a transparent output with nAssetType=0x01.\n"
             "Supply auditability requires all mints to be transparent.\n"
             "\nArguments:\n"
             "1. \"address\"     (string, required) The destination address\n"
-            "2. amount         (numeric, required) Amount of USDSOQ to mint\n"
+            "2. amount         (numeric, required) Amount of USDJOT to mint\n"
             "3. \"comment\"     (string, optional) Audit trail comment\n"
             "\nResult:\n"
             "{\n"
             "  \"txid\": \"hex\",         (string) The transaction id\n"
             "  \"amount\": n,            (numeric) Amount minted\n"
-            "  \"asset_type\": \"USDSOQ\", (string) Asset type\n"
+            "  \"asset_type\": \"USDJOT\", (string) Asset type\n"
             "  \"visibility\": \"transparent\" (string) Always transparent for mints\n"
             "}\n"
             "\nExamples:\n"
-            + HelpExampleCli("mintusdsoq", "\"soq1q...\" 1000000")
-            + HelpExampleRpc("mintusdsoq", "\"soq1q...\", 1000000"));
+            + HelpExampleCli("mintusdjot", "\"jot1p...\" 1000000")
+            + HelpExampleRpc("mintusdjot", "\"jot1p...\", 1000000"));
 
     LOCK2(cs_main, pwalletMain->cs_wallet);
 
@@ -97,31 +97,31 @@ UniValue mintusdsoq(const JSONRPCRequest& request)
 
     EnsureWalletIsUnlocked();
 
-    // Build the USDSOQ mint transaction
-    // Output: nVisibility=0x00 (TRANSPARENT), nAssetType=0x01 (USDSOQ)
+    // Build the USDJOT mint transaction
+    // Output: nVisibility=0x00 (TRANSPARENT), nAssetType=0x01 (USDJOT)
     CScript scriptPubKey = GetScriptForDestination(dest);
 
     CMutableTransaction mtx;
     mtx.nVersion = 2;
 
-    // ⛔ The output built here is NOT classified as USDSOQ.
+    // ⛔ The output built here is NOT classified as USDJOT.
     //
-    // IsUSDSOQ() recognises a v7 output, OP_7 <SHA256(pubkey)>. What goes in
+    // IsUSDJOT() recognises a v7 output, OP_7 <SHA256(pubkey)>. What goes in
     // below is an ordinary scriptPubKey from GetScriptForDestination(), so the
-    // minted output is an ordinary transparent JOT output that no USDSOQ rule
+    // minted output is an ordinary transparent JOT output that no USDJOT rule
     // will match. The comment this replaces said "for now" and deferred the
     // rewrite to a numbered phase, which read as sequencing rather than as the
     // functional gap it is.
     //
-    // ⛔ Note also that this function does not check DEPLOYMENT_USDSOQ, though
-    // its own help text above states that it "Only works when DEPLOYMENT_USDSOQ
+    // ⛔ Note also that this function does not check DEPLOYMENT_USDJOT, though
+    // its own help text above states that it "Only works when DEPLOYMENT_USDJOT
     // is active". The sibling RPCs in this file do gate on VersionBitsTipState.
     // Adding the gate here is a behavioural change to a mint path and is
     // deliberately not being made as part of a comment sweep.
     CTxOut mintOutput(nAmount, scriptPubKey);
     mtx.vout.push_back(mintOutput);
 
-    // Build witness stack for OP_USDSOQ_MINT (witness v5)
+    // Build witness stack for OP_USDJOT_MINT (witness v5)
     // Stack: [opcode_tag=0x01] [payload: amount(8) + scriptPubKey] [sig(s)] [authority_set]
     //
     // NOTE: the output format above is NOT the correct one (see the block
@@ -158,19 +158,19 @@ UniValue mintusdsoq(const JSONRPCRequest& request)
     vecSend.push_back(recipient);
 
     CWalletTx wtx;
-    wtx.mapValue["comment"] = strComment.empty() ? "USDSOQ mint" : strComment;
-    wtx.mapValue["usdsoq_op"] = "mint";
-    wtx.mapValue["usdsoq_amount"] = std::to_string(nAmount);
+    wtx.mapValue["comment"] = strComment.empty() ? "USDJOT mint" : strComment;
+    wtx.mapValue["usdjot_op"] = "mint";
+    wtx.mapValue["usdjot_amount"] = std::to_string(nAmount);
 
     if (!pwalletMain->CreateTransaction(vecSend, wtx, reservekey, nFeeRequired,
                                          nChangePosRet, strError)) {
         throw JSONRPCError(RPC_WALLET_ERROR, strError);
     }
 
-    // Phase 4: USDSOQ classification is structural (v7 witness version).
+    // Phase 4: USDJOT classification is structural (v7 witness version).
     // No byte-level nVisibility/nAssetType assignment needed.
     // TODO(Phase 4b): Rewrite output as v7 (OP_7 <SHA256(pubkey)>) for
-    // proper USDSOQ classification. Currently uses standard scriptPubKey.
+    // proper USDJOT classification. Currently uses standard scriptPubKey.
 
     // Phase 4: no mutation needed — classification is structural
     // Keep the existing wtx.tx as-is
@@ -185,7 +185,7 @@ UniValue mintusdsoq(const JSONRPCRequest& request)
     UniValue result(UniValue::VOBJ);
     result.pushKV("txid", wtx.GetHash().GetHex());
     result.pushKV("amount", ValueFromAmount(nAmount));
-    result.pushKV("asset_type", "USDSOQ");
+    result.pushKV("asset_type", "USDJOT");
     result.pushKV("visibility", "transparent");
     if (!strComment.empty())
         result.pushKV("comment", strComment);
@@ -193,19 +193,19 @@ UniValue mintusdsoq(const JSONRPCRequest& request)
     return result;
 }
 
-UniValue burnusdsoq(const JSONRPCRequest& request)
+UniValue burnusdjot(const JSONRPCRequest& request)
 {
     if (!EnsureWalletIsAvailable(request.fHelp))
         return NullUniValue;
 
     if (request.fHelp || request.params.size() < 1 || request.params.size() > 2)
         throw std::runtime_error(
-            "burnusdsoq amount ( \"comment\" )\n"
-            "\nBurn (destroy) USDSOQ stablecoin tokens from wallet.\n"
-            "Requires USDSOQ authority key and transparent USDSOQ UTXOs.\n"
-            "Confidential USDSOQ must be unshielded before burning.\n"
+            "burnusdjot amount ( \"comment\" )\n"
+            "\nBurn (destroy) USDJOT stablecoin tokens from wallet.\n"
+            "Requires USDJOT authority key and transparent USDJOT UTXOs.\n"
+            "Confidential USDJOT must be unshielded before burning.\n"
             "\nArguments:\n"
-            "1. amount         (numeric, required) Amount of USDSOQ to burn\n"
+            "1. amount         (numeric, required) Amount of USDJOT to burn\n"
             "2. \"comment\"     (string, optional) Audit trail comment\n"
             "\nResult:\n"
             "{\n"
@@ -213,8 +213,8 @@ UniValue burnusdsoq(const JSONRPCRequest& request)
             "  \"amount_burned\": n,     (numeric) Amount destroyed\n"
             "}\n"
             "\nExamples:\n"
-            + HelpExampleCli("burnusdsoq", "500000")
-            + HelpExampleRpc("burnusdsoq", "500000"));
+            + HelpExampleCli("burnusdjot", "500000")
+            + HelpExampleRpc("burnusdjot", "500000"));
 
     LOCK2(cs_main, pwalletMain->cs_wallet);
 
@@ -228,23 +228,23 @@ UniValue burnusdsoq(const JSONRPCRequest& request)
 
     EnsureWalletIsUnlocked();
 
-    // Find USDSOQ UTXOs (nAssetType == 0x01, nVisibility == 0x00)
-    // For burn, we need transparent USDSOQ inputs
+    // Find USDJOT UTXOs (nAssetType == 0x01, nVisibility == 0x00)
+    // For burn, we need transparent USDJOT inputs
     std::vector<COutput> vecOutputs;
     pwalletMain->AvailableCoins(vecOutputs);
 
-    CAmount nUsdsoqBalance = 0;
+    CAmount nUsdjotBalance = 0;
     for (const auto& out : vecOutputs) {
         const CTxOut& txout = out.tx->tx->vout[out.i];
-        if (txout.IsUSDSOQ() && !txout.IsConfidential()) {
-            nUsdsoqBalance += txout.nValue;
+        if (txout.IsUSDJOT() && !txout.IsConfidential()) {
+            nUsdjotBalance += txout.nValue;
         }
     }
 
-    if (nAmount > nUsdsoqBalance) {
+    if (nAmount > nUsdjotBalance) {
         throw JSONRPCError(RPC_WALLET_INSUFFICIENT_FUNDS,
-            strprintf("Insufficient USDSOQ balance. Have: %s, Need: %s",
-                      FormatMoney(nUsdsoqBalance), FormatMoney(nAmount)));
+            strprintf("Insufficient USDJOT balance. Have: %s, Need: %s",
+                      FormatMoney(nUsdjotBalance), FormatMoney(nAmount)));
     }
 
     // Create burn transaction with OP_RETURN output
@@ -253,9 +253,9 @@ UniValue burnusdsoq(const JSONRPCRequest& request)
     burnScript << OP_RETURN;
 
     CWalletTx wtx;
-    wtx.mapValue["comment"] = strComment.empty() ? "USDSOQ burn" : strComment;
-    wtx.mapValue["usdsoq_op"] = "burn";
-    wtx.mapValue["usdsoq_amount"] = std::to_string(nAmount);
+    wtx.mapValue["comment"] = strComment.empty() ? "USDJOT burn" : strComment;
+    wtx.mapValue["usdjot_op"] = "burn";
+    wtx.mapValue["usdjot_amount"] = std::to_string(nAmount);
 
     CReserveKey reservekey(pwalletMain);
     CAmount nFeeRequired;
@@ -283,22 +283,22 @@ UniValue burnusdsoq(const JSONRPCRequest& request)
     return result;
 }
 
-UniValue getusdsoqinfo(const JSONRPCRequest& request)
+UniValue getusdjotinfo(const JSONRPCRequest& request)
 {
     if (request.fHelp || request.params.size() != 0)
         throw std::runtime_error(
-            "getusdsoqinfo\n"
-            "\nReturns USDSOQ stablecoin status information.\n"
+            "getusdjotinfo\n"
+            "\nReturns USDJOT stablecoin status information.\n"
             "\nResult:\n"
             "{\n"
             "  \"deployment_active\": true|false, (boolean) BIP9 activation status\n"
-            "  \"wallet_usdsoq_balance\": n,      (numeric) USDSOQ balance in wallet\n"
-            "  \"wallet_usdsoq_utxos\": n,        (numeric) Number of USDSOQ UTXOs\n"
+            "  \"wallet_usdjot_balance\": n,      (numeric) USDJOT balance in wallet\n"
+            "  \"wallet_usdjot_utxos\": n,        (numeric) Number of USDJOT UTXOs\n"
             "  \"network\": \"stagenet\",           (string) Current network\n"
             "}\n"
             "\nExamples:\n"
-            + HelpExampleCli("getusdsoqinfo", "")
-            + HelpExampleRpc("getusdsoqinfo", ""));
+            + HelpExampleCli("getusdjotinfo", "")
+            + HelpExampleRpc("getusdjotinfo", ""));
 
     UniValue result(UniValue::VOBJ);
 
@@ -306,40 +306,40 @@ UniValue getusdsoqinfo(const JSONRPCRequest& request)
     {
         LOCK(cs_main);
         ThresholdState state = VersionBitsTipState(Params().GetConsensus(0),
-            Consensus::DEPLOYMENT_USDSOQ);
+            Consensus::DEPLOYMENT_USDJOT);
         result.pushKV("deployment_active", state == THRESHOLD_ACTIVE);
         result.pushKV("deployment_state", state == THRESHOLD_ACTIVE ? "active" :
                        state == THRESHOLD_LOCKED_IN ? "locked_in" :
                        state == THRESHOLD_STARTED ? "started" : "defined");
     }
 
-    // Wallet USDSOQ balance
+    // Wallet USDJOT balance
     if (pwalletMain) {
         LOCK2(cs_main, pwalletMain->cs_wallet);
         std::vector<COutput> vecOutputs;
         pwalletMain->AvailableCoins(vecOutputs);
 
-        CAmount nUsdsoqBalance = 0;
-        int nUsdsoqUtxos = 0;
-        CAmount nUsdsoqConfidential = 0;
-        int nUsdsoqConfidentialUtxos = 0;
+        CAmount nUsdjotBalance = 0;
+        int nUsdjotUtxos = 0;
+        CAmount nUsdjotConfidential = 0;
+        int nUsdjotConfidentialUtxos = 0;
 
         for (const auto& out : vecOutputs) {
             const CTxOut& txout = out.tx->tx->vout[out.i];
-            if (txout.IsUSDSOQ()) {
+            if (txout.IsUSDJOT()) {
                 if (!txout.IsConfidential()) {
-                    nUsdsoqBalance += txout.nValue;
-                    nUsdsoqUtxos++;
+                    nUsdjotBalance += txout.nValue;
+                    nUsdjotUtxos++;
                 } else {
-                    nUsdsoqConfidentialUtxos++;
+                    nUsdjotConfidentialUtxos++;
                     // Value hidden — can't sum
                 }
             }
         }
 
-        result.pushKV("wallet_usdsoq_balance", ValueFromAmount(nUsdsoqBalance));
-        result.pushKV("wallet_usdsoq_utxos", nUsdsoqUtxos);
-        result.pushKV("wallet_usdsoq_confidential_utxos", nUsdsoqConfidentialUtxos);
+        result.pushKV("wallet_usdjot_balance", ValueFromAmount(nUsdjotBalance));
+        result.pushKV("wallet_usdjot_utxos", nUsdjotUtxos);
+        result.pushKV("wallet_usdjot_confidential_utxos", nUsdjotConfidentialUtxos);
     }
 
     result.pushKV("network", Params().NetworkIDString());
@@ -366,7 +366,7 @@ UniValue sendprivate(const JSONRPCRequest& request)
             "sendprivate \"address\" amount ( \"comment\" )\n"
             "\nSend JOT using a confidential (shielded) transaction.\n"
             "Creates a Lattice-BP++ range proof hiding the amount.\n"
-            "Requires DEPLOYMENT_SOQUOBSCURA to be active (stagenet/regtest).\n"
+            "Requires DEPLOYMENT_JOTPRIVACY to be active (stagenet/regtest).\n"
             "\nThe output will have nVisibility=0x01 (CONFIDENTIAL).\n"
             "A Ring-LWE Pedersen commitment hides the value.\n"
             "A lattice range proof proves the value is in [0, 2^64).\n"
@@ -383,18 +383,18 @@ UniValue sendprivate(const JSONRPCRequest& request)
             "  \"commitment\": \"hex\",         (string) Lattice commitment (hex)\n"
             "}\n"
             "\nExamples:\n"
-            + HelpExampleCli("sendprivate", "\"soq1q...\" 100")
-            + HelpExampleRpc("sendprivate", "\"soq1q...\", 100"));
+            + HelpExampleCli("sendprivate", "\"jot1p...\" 100")
+            + HelpExampleRpc("sendprivate", "\"jot1p...\", 100"));
 
     LOCK2(cs_main, pwalletMain->cs_wallet);
 
     // Check BIP9 activation
     ThresholdState bip9State = VersionBitsTipState(Params().GetConsensus(0),
-        Consensus::DEPLOYMENT_SOQUOBSCURA);
+        Consensus::DEPLOYMENT_JOTPRIVACY);
     if (bip9State != THRESHOLD_ACTIVE) {
         throw JSONRPCError(RPC_MISC_ERROR,
             "Lattice-BP++ confidential transactions are not active on this network. "
-            "BIP9 DEPLOYMENT_SOQUOBSCURA must be ACTIVE.");
+            "BIP9 DEPLOYMENT_JOTPRIVACY must be ACTIVE.");
     }
 
     // Parse destination
@@ -533,7 +533,7 @@ UniValue getprivacyinfo(const JSONRPCRequest& request)
     {
         LOCK(cs_main);
         ThresholdState state = VersionBitsTipState(Params().GetConsensus(0),
-            Consensus::DEPLOYMENT_SOQUOBSCURA);
+            Consensus::DEPLOYMENT_JOTPRIVACY);
         result.pushKV("deployment_active", state == THRESHOLD_ACTIVE);
         result.pushKV("deployment_state", state == THRESHOLD_ACTIVE ? "active" :
                        state == THRESHOLD_LOCKED_IN ? "locked_in" :
@@ -575,20 +575,20 @@ UniValue getprivacyinfo(const JSONRPCRequest& request)
 // Privacy Shield/Unshield RPCs (Phase 4 — Wallet CLI)
 // =========================================================================
 
-UniValue shieldsoq(const JSONRPCRequest& request)
+UniValue shieldjot(const JSONRPCRequest& request)
 {
     if (!EnsureWalletIsAvailable(request.fHelp))
         return NullUniValue;
 
     if (request.fHelp || request.params.size() < 1 || request.params.size() > 2)
         throw std::runtime_error(
-            "shieldsoq amount ( \"comment\" )\n"
+            "shieldjot amount ( \"comment\" )\n"
             "\nConvert transparent JOT to confidential (shielded) JOT.\n"
             "Sends to yourself with nVisibility=0x01, hiding the amount\n"
             "behind a Ring-LWE Pedersen commitment + Lattice-BP++ range proof.\n"
             "\nThe output remains spendable by your wallet but the amount\n"
             "is hidden from external observers on the blockchain.\n"
-            "\nRequires DEPLOYMENT_SOQUOBSCURA to be active.\n"
+            "\nRequires DEPLOYMENT_JOTPRIVACY to be active.\n"
             "\nArguments:\n"
             "1. amount         (numeric, required) Amount of JOT to shield\n"
             "2. \"comment\"      (string, optional) Comment (stored locally)\n"
@@ -600,14 +600,14 @@ UniValue shieldsoq(const JSONRPCRequest& request)
             "  \"commitment\": \"hex\",         (string) Lattice commitment\n"
             "}\n"
             "\nExamples:\n"
-            + HelpExampleCli("shieldsoq", "1000")
-            + HelpExampleRpc("shieldsoq", "1000"));
+            + HelpExampleCli("shieldjot", "1000")
+            + HelpExampleRpc("shieldjot", "1000"));
 
     LOCK2(cs_main, pwalletMain->cs_wallet);
 
     // Check BIP9 activation
     ThresholdState bip9State = VersionBitsTipState(Params().GetConsensus(0),
-        Consensus::DEPLOYMENT_SOQUOBSCURA);
+        Consensus::DEPLOYMENT_JOTPRIVACY);
     if (bip9State != THRESHOLD_ACTIVE) {
         throw JSONRPCError(RPC_MISC_ERROR,
             "Lattice-BP++ confidential transactions are not active on this network.");
@@ -683,14 +683,14 @@ UniValue shieldsoq(const JSONRPCRequest& request)
     return result;
 }
 
-UniValue unshieldsoq(const JSONRPCRequest& request)
+UniValue unshieldjot(const JSONRPCRequest& request)
 {
     if (!EnsureWalletIsAvailable(request.fHelp))
         return NullUniValue;
 
     if (request.fHelp || request.params.size() < 1 || request.params.size() > 2)
         throw std::runtime_error(
-            "unshieldsoq amount ( \"comment\" )\n"
+            "unshieldjot amount ( \"comment\" )\n"
             "\nConvert confidential (shielded) JOT back to transparent JOT.\n"
             "Sends shielded outputs to yourself with nVisibility=0x00.\n"
             "\nThis reveals the amount on-chain but enables interoperability\n"
@@ -705,8 +705,8 @@ UniValue unshieldsoq(const JSONRPCRequest& request)
             "  \"visibility\": \"transparent\", (string) New visibility mode\n"
             "}\n"
             "\nExamples:\n"
-            + HelpExampleCli("unshieldsoq", "500")
-            + HelpExampleRpc("unshieldsoq", "500"));
+            + HelpExampleCli("unshieldjot", "500")
+            + HelpExampleRpc("unshieldjot", "500"));
 
     LOCK2(cs_main, pwalletMain->cs_wallet);
 
@@ -823,7 +823,7 @@ UniValue exportviewkey(const JSONRPCRequest& request)
     EnsureWalletIsUnlocked();
 
     // Derive view key from wallet's HD master key
-    // Path: m/44'/SOQ_COINTYPE'/0'/2' (2' = view key purpose)
+    // Path: m/44'/JOT_COINTYPE'/0'/2' (2' = view key purpose)
     // This is deterministic — same seed always produces same view key
     CKey masterKey;
     CKeyID masterKeyID = pwalletMain->GetHDChain().masterKeyID;
@@ -951,14 +951,14 @@ UniValue getwalletbalances(const JSONRPCRequest& request)
             "\nReturns per-asset balance breakdown for the wallet.\n"
             "\nResult:\n"
             "{\n"
-            "  \"soq\": {\n"
+            "  \"jot\": {\n"
             "    \"confirmed\": n,      (numeric) Confirmed JOT balance\n"
             "    \"unconfirmed\": n,    (numeric) Unconfirmed JOT in mempool\n"
             "    \"total\": n           (numeric) confirmed + unconfirmed\n"
             "  },\n"
-            "  \"usdsoq\": {\n"
-            "    \"confirmed\": n,      (numeric) Confirmed USDSOQ balance\n"
-            "    \"unconfirmed\": n,    (numeric) Unconfirmed USDSOQ in mempool\n"
+            "  \"usdjot\": {\n"
+            "    \"confirmed\": n,      (numeric) Confirmed USDJOT balance\n"
+            "    \"unconfirmed\": n,    (numeric) Unconfirmed USDJOT in mempool\n"
             "    \"total\": n           (numeric) confirmed + unconfirmed\n"
             "  },\n"
             "  \"shielded_utxo_count\": n (numeric) Number of confidential JOT UTXOs\n"
@@ -970,12 +970,12 @@ UniValue getwalletbalances(const JSONRPCRequest& request)
     LOCK2(cs_main, pwalletMain->cs_wallet);
 
     // JOT balances (nAssetType = 0x00)
-    CAmount soqConfirmed = pwalletMain->GetBalanceByAsset(0x00);
-    CAmount soqUnconfirmed = pwalletMain->GetUnconfirmedBalanceByAsset(0x00);
+    CAmount jotConfirmed = pwalletMain->GetBalanceByAsset(0x00);
+    CAmount jotUnconfirmed = pwalletMain->GetUnconfirmedBalanceByAsset(0x00);
 
-    // USDSOQ balances (nAssetType = 0x01)
-    CAmount usdsoqConfirmed = pwalletMain->GetBalanceByAsset(0x01);
-    CAmount usdsoqUnconfirmed = pwalletMain->GetUnconfirmedBalanceByAsset(0x01);
+    // USDJOT balances (nAssetType = 0x01)
+    CAmount usdjotConfirmed = pwalletMain->GetBalanceByAsset(0x01);
+    CAmount usdjotUnconfirmed = pwalletMain->GetUnconfirmedBalanceByAsset(0x01);
 
     // Count shielded (confidential) UTXOs for privacy UX
     int nShieldedCount = 0;
@@ -988,19 +988,19 @@ UniValue getwalletbalances(const JSONRPCRequest& request)
         }
     }
 
-    UniValue soqObj(UniValue::VOBJ);
-    soqObj.pushKV("confirmed", ValueFromAmount(soqConfirmed));
-    soqObj.pushKV("unconfirmed", ValueFromAmount(soqUnconfirmed));
-    soqObj.pushKV("total", ValueFromAmount(soqConfirmed + soqUnconfirmed));
+    UniValue jotObj(UniValue::VOBJ);
+    jotObj.pushKV("confirmed", ValueFromAmount(jotConfirmed));
+    jotObj.pushKV("unconfirmed", ValueFromAmount(jotUnconfirmed));
+    jotObj.pushKV("total", ValueFromAmount(jotConfirmed + jotUnconfirmed));
 
-    UniValue usdsoqObj(UniValue::VOBJ);
-    usdsoqObj.pushKV("confirmed", ValueFromAmount(usdsoqConfirmed));
-    usdsoqObj.pushKV("unconfirmed", ValueFromAmount(usdsoqUnconfirmed));
-    usdsoqObj.pushKV("total", ValueFromAmount(usdsoqConfirmed + usdsoqUnconfirmed));
+    UniValue usdjotObj(UniValue::VOBJ);
+    usdjotObj.pushKV("confirmed", ValueFromAmount(usdjotConfirmed));
+    usdjotObj.pushKV("unconfirmed", ValueFromAmount(usdjotUnconfirmed));
+    usdjotObj.pushKV("total", ValueFromAmount(usdjotConfirmed + usdjotUnconfirmed));
 
     UniValue result(UniValue::VOBJ);
-    result.pushKV("soq", soqObj);
-    result.pushKV("usdsoq", usdsoqObj);
+    result.pushKV("jot", jotObj);
+    result.pushKV("usdjot", usdjotObj);
     result.pushKV("shielded_utxo_count", nShieldedCount);
 
     return result;
@@ -1010,23 +1010,23 @@ UniValue getwalletbalances(const JSONRPCRequest& request)
 // RPC Registration
 // =========================================================================
 
-static const CRPCCommand usdsoqCommands[] =
+static const CRPCCommand usdjotCommands[] =
 {
     //  category              name                actor (function)        okSafeMode
-    {"usdsoq",   "mintusdsoq",     &mintusdsoq,     false, {"address", "amount", "comment"}},
-    {"usdsoq",   "burnusdsoq",     &burnusdsoq,     false, {"amount", "comment"}},
-    {"usdsoq",   "getusdsoqinfo",  &getusdsoqinfo,  true,  {}},
+    {"usdjot",   "mintusdjot",     &mintusdjot,     false, {"address", "amount", "comment"}},
+    {"usdjot",   "burnusdjot",     &burnusdjot,     false, {"amount", "comment"}},
+    {"usdjot",   "getusdjotinfo",  &getusdjotinfo,  true,  {}},
     {"privacy",  "sendprivate",    &sendprivate,     false, {"address", "amount", "comment"}},
-    {"privacy",  "shieldsoq",      &shieldsoq,       false, {"amount", "comment"}},
-    {"privacy",  "unshieldsoq",    &unshieldsoq,     false, {"amount", "comment"}},
+    {"privacy",  "shieldjot",      &shieldjot,       false, {"amount", "comment"}},
+    {"privacy",  "unshieldjot",    &unshieldjot,     false, {"amount", "comment"}},
     {"privacy",  "getprivacyinfo", &getprivacyinfo,  true,  {}},
     {"privacy",  "exportviewkey",  &exportviewkey,   true,  {}},
     {"privacy",  "importviewkey",  &importviewkey,   false, {"viewkey", "label"}},
     {"wallet",   "getwalletbalances", &getwalletbalances, true, {}},
 };
 
-void RegisterUSDSOQWalletRPCCommands(CRPCTable& t)
+void RegisterUSDJOTWalletRPCCommands(CRPCTable& t)
 {
-    for (unsigned int vcidx = 0; vcidx < ARRAYLEN(usdsoqCommands); vcidx++)
-        t.appendCommand(usdsoqCommands[vcidx].name, &usdsoqCommands[vcidx]);
+    for (unsigned int vcidx = 0; vcidx < ARRAYLEN(usdjotCommands); vcidx++)
+        t.appendCommand(usdjotCommands[vcidx].name, &usdjotCommands[vcidx]);
 }

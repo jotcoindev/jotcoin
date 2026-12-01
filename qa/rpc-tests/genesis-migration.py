@@ -26,8 +26,8 @@ MIGRATION_HEIGHT = 5
 def v1_script(seed):
     return bytes([0x51, 0x20]) + bytes([seed] * 32)
 
-# Values sit above the SOQ-ARCH-003 utxo-cost floor (6,500 sat/byte, active
-# from height 0 on regtest), as every real allocation does (dust floor 1 SOQ).
+# Values sit above the ARCH-003 utxo-cost floor (6,500 sat/byte, active
+# from height 0 on regtest), as every real allocation does (dust floor 1 JOT).
 ALLOCATIONS = [
     (10 * 100000000, v1_script(0xA1)),
     (20 * 100000000, v1_script(0xA2)),

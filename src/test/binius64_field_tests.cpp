@@ -4,7 +4,7 @@
 // Test suite for GF(2^128) field arithmetic with NIST pentanomial
 // x^128 + x^7 + x^2 + x + 1 (same as AES-GCM GHASH)
 //
-// Validates fixes for SOQ-A001 through SOQ-A006 (Halborn Extension Audit).
+// Validates fixes for A001 through A006 (Halborn Extension Audit).
 
 #include "crypto/binius64/field.h"
 #include "test/test_bitcoin.h"
@@ -82,7 +82,7 @@ BOOST_AUTO_TEST_CASE(distributivity)
 }
 
 // ============================================================================
-// 2. SOQ-A001: No zero divisors with NIST pentanomial
+// 2. A001: No zero divisors with NIST pentanomial
 // ============================================================================
 
 BOOST_AUTO_TEST_CASE(no_zero_divisors_old_trinomial_element)
@@ -132,7 +132,7 @@ BOOST_AUTO_TEST_CASE(no_zero_divisors_stress)
 }
 
 // ============================================================================
-// 3. SOQ-A003: Second reduction pass (high-bit-density operands)
+// 3. A003: Second reduction pass (high-bit-density operands)
 // ============================================================================
 
 BOOST_AUTO_TEST_CASE(high_bit_density_multiplication)
@@ -164,7 +164,7 @@ BOOST_AUTO_TEST_CASE(top_bits_set)
 }
 
 // ============================================================================
-// 4. SOQ-A004: mont_inverse() correctness (final squaring)
+// 4. A004: mont_inverse() correctness (final squaring)
 // ============================================================================
 
 BOOST_AUTO_TEST_CASE(inverse_basic)
@@ -219,7 +219,7 @@ BOOST_AUTO_TEST_CASE(inverse_stress)
 }
 
 // ============================================================================
-// 5. SOQ-A006: batch_inverse() correctness (no const_cast UB)
+// 5. A006: batch_inverse() correctness (no const_cast UB)
 // ============================================================================
 
 BOOST_AUTO_TEST_CASE(batch_inverse_consistency)

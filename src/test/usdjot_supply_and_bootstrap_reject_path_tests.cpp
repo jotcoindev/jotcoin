@@ -2,19 +2,19 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 //
-// usdsoq_supply_and_bootstrap_reject_path_tests.cpp — reject-path coverage for
-// two USDSOQ invariant guards:
+// usdjot_supply_and_bootstrap_reject_path_tests.cpp — reject-path coverage for
+// two USDJOT invariant guards:
 //
-//   bad-usdsoq-supply-overflow      the supply guard in ConnectBlock's mint path
-//   bad-usdsoq-bootstrap-reentry    the re-entry guard in ConnectBlock's
-//                                   USDSOQ bootstrap branch
+//   bad-usdjot-supply-overflow      the supply guard in ConnectBlock's mint path
+//   bad-usdjot-bootstrap-reentry    the re-entry guard in ConnectBlock's
+//                                   USDJOT bootstrap branch
 //
-// Both are the USDSOQ twins of rules covered in
-// btcsoq_lifecycle_harness_tests.cpp. Each fires only on an authority or
+// Both are the USDJOT twins of rules covered in
+// btcjot_lifecycle_harness_tests.cpp. Each fires only on an authority or
 // accounting error or on a damaged local state, so each case injects that state
 // and proves the guard fires:
 //
-//   supply-overflow — CUSDSOQSupply::Mint fails when total_minted leaves
+//   supply-overflow — CUSDJOTSupply::Mint fails when total_minted leaves
 //     MoneyRange. Reached here by preloading the counter.
 //
 //   bootstrap-reentry — the database holds an authority outpoint while the
@@ -26,7 +26,7 @@
 // empty database or an untouched counter would prove nothing.
 
 #include "chainparams.h"
-#include "consensus/usdsoq.h"
+#include "consensus/usdjot.h"
 #include "consensus/validation.h"
 #include "test/dilithium_chain_setup.h"
 #include "txdb.h"
@@ -36,13 +36,13 @@
 
 namespace {
 
-//! Above the UTXO-cost floor, same value the BTCSOQ harness uses.
+//! Above the UTXO-cost floor, same value the BTCJOT harness uses.
 static const CAmount V7_MINT = 1000000;
 
 } // namespace
 
-struct UsdsoqSupplyBootstrapSetup : public DilithiumChainSetup {
-    UsdsoqTestAuthority auth;
+struct UsdjotSupplyBootstrapSetup : public DilithiumChainSetup {
+    UsdjotTestAuthority auth;
 
     //! A BOOTSTRAP authority transaction: input 0 is a mature coinbase that
     //! carries the authority witness, and the transaction creates the v5 marker
@@ -77,8 +77,8 @@ struct UsdsoqSupplyBootstrapSetup : public DilithiumChainSetup {
     }
 };
 
-BOOST_FIXTURE_TEST_SUITE(usdsoq_supply_and_bootstrap_reject_path_tests,
-                         UsdsoqSupplyBootstrapSetup)
+BOOST_FIXTURE_TEST_SUITE(usdjot_supply_and_bootstrap_reject_path_tests,
+                         UsdjotSupplyBootstrapSetup)
 
 // PRESENCE CONTROL for both cases below. An authority bootstrap that mints v7
 // must connect on an untouched counter, otherwise the two rejects could be
@@ -91,21 +91,21 @@ BOOST_AUTO_TEST_CASE(an_authority_bootstrap_that_mints_v7_is_accepted)
     BOOST_CHECK_EQUAL(RejectReasonFor({boot}), "");
 }
 
-BOOST_AUTO_TEST_CASE(usdsoq_supply_overflow_guard_fires_with_the_counter_at_the_ceiling)
+BOOST_AUTO_TEST_CASE(usdjot_supply_overflow_guard_fires_with_the_counter_at_the_ceiling)
 {
     {
         LOCK(cs_main);
-        BOOST_REQUIRE_EQUAL(g_usdsoq_supply.TotalMinted(), 0);
-        BOOST_REQUIRE(g_usdsoq_supply.Mint(MAX_MONEY - 1));
-        BOOST_REQUIRE_EQUAL(g_usdsoq_supply.TotalMinted(), MAX_MONEY - 1);
+        BOOST_REQUIRE_EQUAL(g_usdjot_supply.TotalMinted(), 0);
+        BOOST_REQUIRE(g_usdjot_supply.Mint(MAX_MONEY - 1));
+        BOOST_REQUIRE_EQUAL(g_usdjot_supply.TotalMinted(), MAX_MONEY - 1);
     }
 
     CMutableTransaction boot = BuildBootstrap(coinbaseTxns[0], V7_MINT);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({boot}), "bad-usdsoq-supply-overflow");
+    BOOST_CHECK_EQUAL(RejectReasonFor({boot}), "bad-usdjot-supply-overflow");
 }
 
-BOOST_AUTO_TEST_CASE(usdsoq_bootstrap_reentry_is_rejected_while_the_database_holds_an_outpoint)
+BOOST_AUTO_TEST_CASE(usdjot_bootstrap_reentry_is_rejected_while_the_database_holds_an_outpoint)
 {
     CMutableTransaction boot = BuildBootstrap(coinbaseTxns[0], 0);
     CBlock b = CreateAndProcessBlock({boot}, coinbaseSpk);
@@ -117,16 +117,16 @@ BOOST_AUTO_TEST_CASE(usdsoq_bootstrap_reentry_is_rejected_while_the_database_hol
         // persist an outpoint, so the reject below cannot come from an empty
         // database taking the same branch for a different reason.
         COutPoint persisted;
-        BOOST_REQUIRE(pcoinsdbview->ReadUSDSOQAuthorityOutpoint(persisted));
+        BOOST_REQUIRE(pcoinsdbview->ReadUSDJOTAuthorityOutpoint(persisted));
         BOOST_REQUIRE(!persisted.IsNull());
 
         // The damaged state the bootstrap re-entry guard exists for.
-        g_usdsoq_authority_outpoint.SetNull();
+        g_usdjot_authority_outpoint.SetNull();
     }
 
     CMutableTransaction boot2 = BuildBootstrap(coinbaseTxns[1], 0);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({boot2}), "bad-usdsoq-bootstrap-reentry");
+    BOOST_CHECK_EQUAL(RejectReasonFor({boot2}), "bad-usdjot-bootstrap-reentry");
 }
 
 BOOST_AUTO_TEST_SUITE_END()

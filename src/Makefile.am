@@ -23,10 +23,10 @@ LIBUNIVALUE = $(UNIVALUE_LIBS)
 endif
 
 # secp256k1 REMOVED (June 2026) — all crypto uses ML-DSA-44 (Dilithium)
-# See SOQ-SECP-001 in SECURITY_ISSUE_REGISTRY.md
+# See SECP-001 in SECURITY_ISSUE_REGISTRY.md
 
 BITCOIN_CONFIG_INCLUDES=-I$(builddir)/config
-BITCOIN_INCLUDES=-I$(builddir) -I$(builddir)/obj $(BDB_CPPFLAGS) $(BOOST_CPPFLAGS) $(LEVELDB_CPPFLAGS) $(CRYPTO_CFLAGS) $(SSL_CFLAGS)
+BITCOIN_INCLUDES=-I$(builddir) $(BDB_CPPFLAGS) $(BOOST_CPPFLAGS) $(LEVELDB_CPPFLAGS) $(CRYPTO_CFLAGS) $(SSL_CFLAGS)
 
 
 BITCOIN_INCLUDES += $(UNIVALUE_CFLAGS)
@@ -79,7 +79,7 @@ if BUILD_BITCOIN_UTILS
   bin_PROGRAMS += jotcoin-cli jotcoin-tx jotcoin-wallet
 endif
 
-.PHONY: FORCE check-symbols check-security
+.PHONY: check-symbols check-security
 # bitcoin core #
 BITCOIN_CORE_H = \
   addrdb.h \
@@ -193,19 +193,13 @@ BITCOIN_CORE_H = \
   wallet/pqwallet/pqtransaction.h \
   wallet/pqwallet/pqwallet.h \
   wallet/pqwallet/rpc_pqwallet.h \
-  wallet/rpcusdsoq.h \
+  wallet/rpcusdjot.h \
   warnings.h \
   zmq/zmqabstractnotifier.h \
   zmq/zmqconfig.h\
   zmq/zmqnotificationinterface.h \
   zmq/zmqpublishnotifier.h
 
-
-obj/build.h: FORCE
-	@$(MKDIR_P) $(builddir)/obj
-	@"$(top_srcdir)/share/genbuild.sh" "$(abs_top_builddir)/src/obj/build.h" \
-	  "$(abs_top_srcdir)" "$(PACKAGE_VERSION)"
-libjotcoin_util_a-clientversion.$(OBJEXT): obj/build.h
 
 # server: shared between jotcoind and jotcoin-qt
 libjotcoin_server_a_CPPFLAGS = $(AM_CPPFLAGS) $(BITCOIN_INCLUDES) $(MINIUPNPC_CPPFLAGS) $(EVENT_CFLAGS) $(EVENT_PTHREADS_CFLAGS)
@@ -241,7 +235,7 @@ libjotcoin_server_a_SOURCES = \
   rpc/pat.cpp \
   rpc/privacy.cpp \
   rpc/batch.cpp \
-  rpc/usdsoq.cpp \
+  rpc/usdjot.cpp \
   rpc/rawtransaction.cpp \
   rpc/server.cpp \
   script/sigcache.cpp \
@@ -289,7 +283,7 @@ libjotcoin_wallet_a_SOURCES = \
   wallet/pqwallet/pqderive.cpp \
   wallet/pqwallet/pqfee.cpp \
   wallet/pqwallet/rpc_pqwallet.cpp \
-  wallet/rpcusdsoq.cpp \
+  wallet/rpcusdjot.cpp \
   policy/rbf.cpp \
   $(BITCOIN_CORE_H)
 
@@ -352,10 +346,10 @@ libjotcoin_consensus_a_SOURCES = \
   consensus/block_accumulator.h \
   consensus/pat_attestation.cpp \
   consensus/pat_attestation.h \
-  consensus/usdsoq.cpp \
-  consensus/usdsoq.h \
-  consensus/btcsoq.cpp \
-  consensus/btcsoq.h \
+  consensus/usdjot.cpp \
+  consensus/usdjot.h \
+  consensus/btcjot.cpp \
+  consensus/btcjot.h \
   consensus/validation.h \
   hash.cpp \
   hash.h \
@@ -461,7 +455,6 @@ libjotcoin_cli_a_SOURCES = \
   rpc/client.cpp \
   $(BITCOIN_CORE_H)
 
-nodist_libjotcoin_util_a_SOURCES = $(srcdir)/obj/build.h
 #
 
 # jotcoind binary #
@@ -544,7 +537,7 @@ endif
 
 libjotcoinconsensus_la_LDFLAGS = $(AM_LDFLAGS) -no-undefined $(RELDFLAGS)
 libjotcoinconsensus_la_LIBADD =
-libjotcoinconsensus_la_CPPFLAGS = $(AM_CPPFLAGS) $(BITCOIN_INCLUDES) -I$(builddir)/obj -DBUILD_BITCOIN_INTERNAL
+libjotcoinconsensus_la_CPPFLAGS = $(AM_CPPFLAGS) $(BITCOIN_INCLUDES) -DBUILD_BITCOIN_INTERNAL
 libjotcoinconsensus_la_CXXFLAGS = $(AM_CXXFLAGS) $(PIE_FLAGS)
 
 endif
@@ -571,7 +564,7 @@ CLEANFILES += wallet/*.gcda wallet/*.gcno
 CLEANFILES += wallet/test/*.gcda wallet/test/*.gcno
 CLEANFILES += zmq/*.gcda zmq/*.gcno
 
-DISTCLEANFILES = obj/build.h
+DISTCLEANFILES =
 
 EXTRA_DIST = $(CTAES_DIST)
 

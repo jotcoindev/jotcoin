@@ -24,34 +24,34 @@ static const char DB_FLAG = 'F';
 static const char DB_REINDEX_FLAG = 'R';
 static const char DB_LAST_BLOCK = 'l';
 
-// SOQ-AUD2-002: USDSOQ supply counter persistence key
-static const char DB_USDSOQ_SUPPLY = 'U';
+// AUD2-002: USDJOT supply counter persistence key
+static const char DB_USDJOT_SUPPLY = 'U';
 
-// SOQ-ARCH-001: Spent key-image persistence (double-spend prevention)
+// ARCH-001: Spent key-image persistence (double-spend prevention)
 // Key: DB_KEY_IMAGE + uint256(SHA256(serialized_key_image))
 // Value: int32_t block height where key-image was spent
 static const char DB_KEY_IMAGE = 'K';
 
-// SOQ-AUD2-002: USDSOQ authority key set persistence
-static const char DB_USDSOQ_AUTHORITY = 'A';
+// AUD2-002: USDJOT authority key set persistence
+static const char DB_USDJOT_AUTHORITY = 'A';
 
-// SOQ-I005: USDSOQ authority UTXO outpoint tracking
-// Key: DB_USDSOQ_AUTH_OUTPOINT (single key, no suffix)
+// I005: USDJOT authority UTXO outpoint tracking
+// Key: DB_USDJOT_AUTH_OUTPOINT (single key, no suffix)
 // Value: COutPoint — the current authority UTXO that must be spent for mint/burn/freeze/rotate
-static const char DB_USDSOQ_AUTH_OUTPOINT = 'O';
+static const char DB_USDJOT_AUTH_OUTPOINT = 'O';
 
-// SOQ-FREEZE (CTxOut migration Phase 1): USDSOQ frozen-outpoint set
-// Key: DB_USDSOQ_FROZEN + COutPoint; value: presence (1) == frozen. Mirrors DB_KEY_IMAGE (a set).
+// FREEZE (CTxOut migration Phase 1): USDJOT frozen-outpoint set
+// Key: DB_USDJOT_FROZEN + COutPoint; value: presence (1) == frozen. Mirrors DB_KEY_IMAGE (a set).
 // Replaces the overloaded nVisibility 0x80 freeze bit. 'Z' is unused ('F' = DB_FLAG).
-static const char DB_USDSOQ_FROZEN = 'Z';
+static const char DB_USDJOT_FROZEN = 'Z';
 
-// DL-BTCSOQ-CONSENSUS-NATIVE: BTCSOQ persistence keys. Fresh chars, no collision
-// with c/f/t/b/B/F/R/l (standard) or U/K/A/O/Z (USDSOQ + key-image).
-static const char DB_BTCSOQ_SUPPLY = 'Q';          // supply counter
-static const char DB_BTCSOQ_AUTHORITY = 'Y';       // issuer authority key set
-static const char DB_BTCSOQ_AUTH_OUTPOINT = 'P';   // tracked authority UTXO outpoint
-static const char DB_BTCSOQ_FROZEN = 'X';          // frozen-outpoint set (DB_BTCSOQ_FROZEN + COutPoint)
-static const char DB_BTCSOQ_MINTED = 'M';          // anti-replay: Bitcoin deposit outpoints already minted
+// DL-BTCJOT-CONSENSUS-NATIVE: BTCJOT persistence keys. Fresh chars, no collision
+// with c/f/t/b/B/F/R/l (standard) or U/K/A/O/Z (USDJOT + key-image).
+static const char DB_BTCJOT_SUPPLY = 'Q';          // supply counter
+static const char DB_BTCJOT_AUTHORITY = 'Y';       // issuer authority key set
+static const char DB_BTCJOT_AUTH_OUTPOINT = 'P';   // tracked authority UTXO outpoint
+static const char DB_BTCJOT_FROZEN = 'X';          // frozen-outpoint set (DB_BTCJOT_FROZEN + COutPoint)
+static const char DB_BTCJOT_MINTED = 'M';          // anti-replay: Bitcoin deposit outpoints already minted
 
 CCoinsViewDB::CCoinsViewDB(size_t nCacheSize, bool fMemory, bool fWipe) : db(GetDataDir() / "chainstate", nCacheSize, fMemory, fWipe, true) 
 {
@@ -134,16 +134,16 @@ CCoinsViewCursor *CCoinsViewDB::Cursor() const
     return i;
 }
 
-// SOQ-AUD2-002: USDSOQ supply counter persistence
-bool CCoinsViewDB::ReadUSDSOQSupply(CUSDSOQSupply &supply) const {
-    return db.Read(DB_USDSOQ_SUPPLY, supply);
+// AUD2-002: USDJOT supply counter persistence
+bool CCoinsViewDB::ReadUSDJOTSupply(CUSDJOTSupply &supply) const {
+    return db.Read(DB_USDJOT_SUPPLY, supply);
 }
 
-bool CCoinsViewDB::WriteUSDSOQSupply(const CUSDSOQSupply &supply) {
-    return db.Write(DB_USDSOQ_SUPPLY, supply);
+bool CCoinsViewDB::WriteUSDJOTSupply(const CUSDJOTSupply &supply) {
+    return db.Write(DB_USDJOT_SUPPLY, supply);
 }
 
-// SOQ-ARCH-001: Spent key-image persistence
+// ARCH-001: Spent key-image persistence
 bool CCoinsViewDB::HaveKeyImage(const uint256 &keyImageHash) const {
     return db.Exists(std::make_pair(DB_KEY_IMAGE, keyImageHash));
 }
@@ -160,79 +160,79 @@ bool CCoinsViewDB::EraseKeyImage(const uint256 &keyImageHash) {
     return db.Erase(std::make_pair(DB_KEY_IMAGE, keyImageHash));
 }
 
-// SOQ-AUD2-002: USDSOQ authority key set persistence
-bool CCoinsViewDB::ReadUSDSOQAuthority(CUSDSOQAuthority &authority) const {
-    return db.Read(DB_USDSOQ_AUTHORITY, authority);
+// AUD2-002: USDJOT authority key set persistence
+bool CCoinsViewDB::ReadUSDJOTAuthority(CUSDJOTAuthority &authority) const {
+    return db.Read(DB_USDJOT_AUTHORITY, authority);
 }
 
-bool CCoinsViewDB::WriteUSDSOQAuthority(const CUSDSOQAuthority &authority) {
-    return db.Write(DB_USDSOQ_AUTHORITY, authority);
+bool CCoinsViewDB::WriteUSDJOTAuthority(const CUSDJOTAuthority &authority) {
+    return db.Write(DB_USDJOT_AUTHORITY, authority);
 }
 
-// SOQ-I005: USDSOQ authority UTXO outpoint tracking
-bool CCoinsViewDB::ReadUSDSOQAuthorityOutpoint(COutPoint &outpoint) const {
-    return db.Read(DB_USDSOQ_AUTH_OUTPOINT, outpoint);
+// I005: USDJOT authority UTXO outpoint tracking
+bool CCoinsViewDB::ReadUSDJOTAuthorityOutpoint(COutPoint &outpoint) const {
+    return db.Read(DB_USDJOT_AUTH_OUTPOINT, outpoint);
 }
 
-bool CCoinsViewDB::WriteUSDSOQAuthorityOutpoint(const COutPoint &outpoint) {
-    return db.Write(DB_USDSOQ_AUTH_OUTPOINT, outpoint);
+bool CCoinsViewDB::WriteUSDJOTAuthorityOutpoint(const COutPoint &outpoint) {
+    return db.Write(DB_USDJOT_AUTH_OUTPOINT, outpoint);
 }
 
-// SOQ-FREEZE (CTxOut migration Phase 1): USDSOQ frozen-outpoint set
+// FREEZE (CTxOut migration Phase 1): USDJOT frozen-outpoint set
 bool CCoinsViewDB::IsFrozenOutpoint(const COutPoint &outpoint) const {
-    return db.Exists(std::make_pair(DB_USDSOQ_FROZEN, outpoint));
+    return db.Exists(std::make_pair(DB_USDJOT_FROZEN, outpoint));
 }
 
 bool CCoinsViewDB::WriteFrozenOutpoint(const COutPoint &outpoint) {
-    return db.Write(std::make_pair(DB_USDSOQ_FROZEN, outpoint), (uint8_t)1);
+    return db.Write(std::make_pair(DB_USDJOT_FROZEN, outpoint), (uint8_t)1);
 }
 
 bool CCoinsViewDB::EraseFrozenOutpoint(const COutPoint &outpoint) {
-    return db.Erase(std::make_pair(DB_USDSOQ_FROZEN, outpoint));
+    return db.Erase(std::make_pair(DB_USDJOT_FROZEN, outpoint));
 }
 
-// DL-BTCSOQ-CONSENSUS-NATIVE: BTCSOQ supply / authority / outpoint persistence
-bool CCoinsViewDB::ReadBTCSOQSupply(CBTCSOQSupply &supply) const {
-    return db.Read(DB_BTCSOQ_SUPPLY, supply);
+// DL-BTCJOT-CONSENSUS-NATIVE: BTCJOT supply / authority / outpoint persistence
+bool CCoinsViewDB::ReadBTCJOTSupply(CBTCJOTSupply &supply) const {
+    return db.Read(DB_BTCJOT_SUPPLY, supply);
 }
-bool CCoinsViewDB::WriteBTCSOQSupply(const CBTCSOQSupply &supply) {
-    return db.Write(DB_BTCSOQ_SUPPLY, supply);
+bool CCoinsViewDB::WriteBTCJOTSupply(const CBTCJOTSupply &supply) {
+    return db.Write(DB_BTCJOT_SUPPLY, supply);
 }
-bool CCoinsViewDB::ReadBTCSOQAuthority(CBTCSOQAuthority &authority) const {
-    return db.Read(DB_BTCSOQ_AUTHORITY, authority);
+bool CCoinsViewDB::ReadBTCJOTAuthority(CBTCJOTAuthority &authority) const {
+    return db.Read(DB_BTCJOT_AUTHORITY, authority);
 }
-bool CCoinsViewDB::WriteBTCSOQAuthority(const CBTCSOQAuthority &authority) {
-    return db.Write(DB_BTCSOQ_AUTHORITY, authority);
+bool CCoinsViewDB::WriteBTCJOTAuthority(const CBTCJOTAuthority &authority) {
+    return db.Write(DB_BTCJOT_AUTHORITY, authority);
 }
-bool CCoinsViewDB::ReadBTCSOQAuthorityOutpoint(COutPoint &outpoint) const {
-    return db.Read(DB_BTCSOQ_AUTH_OUTPOINT, outpoint);
+bool CCoinsViewDB::ReadBTCJOTAuthorityOutpoint(COutPoint &outpoint) const {
+    return db.Read(DB_BTCJOT_AUTH_OUTPOINT, outpoint);
 }
-bool CCoinsViewDB::WriteBTCSOQAuthorityOutpoint(const COutPoint &outpoint) {
-    return db.Write(DB_BTCSOQ_AUTH_OUTPOINT, outpoint);
-}
-
-// BTCSOQ frozen-outpoint set (GENIUS-style freeze; mirrors the USDSOQ set)
-bool CCoinsViewDB::IsBTCSOQFrozen(const COutPoint &outpoint) const {
-    return db.Exists(std::make_pair(DB_BTCSOQ_FROZEN, outpoint));
-}
-bool CCoinsViewDB::WriteBTCSOQFrozen(const COutPoint &outpoint) {
-    return db.Write(std::make_pair(DB_BTCSOQ_FROZEN, outpoint), (uint8_t)1);
-}
-bool CCoinsViewDB::EraseBTCSOQFrozen(const COutPoint &outpoint) {
-    return db.Erase(std::make_pair(DB_BTCSOQ_FROZEN, outpoint));
+bool CCoinsViewDB::WriteBTCJOTAuthorityOutpoint(const COutPoint &outpoint) {
+    return db.Write(DB_BTCJOT_AUTH_OUTPOINT, outpoint);
 }
 
-// BTCSOQ minted-Bitcoin-outpoint set — anti-replay. Presence == this Bitcoin
+// BTCJOT frozen-outpoint set (GENIUS-style freeze; mirrors the USDJOT set)
+bool CCoinsViewDB::IsBTCJOTFrozen(const COutPoint &outpoint) const {
+    return db.Exists(std::make_pair(DB_BTCJOT_FROZEN, outpoint));
+}
+bool CCoinsViewDB::WriteBTCJOTFrozen(const COutPoint &outpoint) {
+    return db.Write(std::make_pair(DB_BTCJOT_FROZEN, outpoint), (uint8_t)1);
+}
+bool CCoinsViewDB::EraseBTCJOTFrozen(const COutPoint &outpoint) {
+    return db.Erase(std::make_pair(DB_BTCJOT_FROZEN, outpoint));
+}
+
+// BTCJOT minted-Bitcoin-outpoint set — anti-replay. Presence == this Bitcoin
 // deposit has already backed a mint, so it can never back a second one.
 // Keyed by the Bitcoin (txid, vout) carried as a COutPoint.
-bool CCoinsViewDB::IsBTCSOQMinted(const COutPoint &btcOutpoint) const {
-    return db.Exists(std::make_pair(DB_BTCSOQ_MINTED, btcOutpoint));
+bool CCoinsViewDB::IsBTCJOTMinted(const COutPoint &btcOutpoint) const {
+    return db.Exists(std::make_pair(DB_BTCJOT_MINTED, btcOutpoint));
 }
-bool CCoinsViewDB::WriteBTCSOQMinted(const COutPoint &btcOutpoint) {
-    return db.Write(std::make_pair(DB_BTCSOQ_MINTED, btcOutpoint), (uint8_t)1);
+bool CCoinsViewDB::WriteBTCJOTMinted(const COutPoint &btcOutpoint) {
+    return db.Write(std::make_pair(DB_BTCJOT_MINTED, btcOutpoint), (uint8_t)1);
 }
-bool CCoinsViewDB::EraseBTCSOQMinted(const COutPoint &btcOutpoint) {
-    return db.Erase(std::make_pair(DB_BTCSOQ_MINTED, btcOutpoint));
+bool CCoinsViewDB::EraseBTCJOTMinted(const COutPoint &btcOutpoint) {
+    return db.Erase(std::make_pair(DB_BTCJOT_MINTED, btcOutpoint));
 }
 
 bool CCoinsViewDBCursor::GetKey(uint256 &key) const

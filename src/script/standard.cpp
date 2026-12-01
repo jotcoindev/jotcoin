@@ -46,12 +46,12 @@ const char* GetTxnOutputType(txnouttype t)
         return "witness_v5_authority";
     case TX_WITNESS_V6_COVENANT:
         return "witness_v6_covenant";
-    case TX_WITNESS_V7_USDSOQ:
-        return "witness_v7_usdsoq";
-    case TX_WITNESS_V8_BTCSOQ:
-        return "witness_v8_btcsoq";
-    case TX_WITNESS_V9_BTCSOQ_AUTHORITY:
-        return "witness_v9_btcsoq_authority";
+    case TX_WITNESS_V7_USDJOT:
+        return "witness_v7_usdjot";
+    case TX_WITNESS_V8_BTCJOT:
+        return "witness_v8_btcjot";
+    case TX_WITNESS_V9_BTCJOT_AUTHORITY:
+        return "witness_v9_btcjot_authority";
     case TX_WITNESS_V11_SCRIPTHASH:
         return "witness_v11_scripthash";
     }
@@ -105,33 +105,33 @@ bool Solver(const CScript& scriptPubKey, txnouttype& typeRet, vector<vector<unsi
             vSolutionsRet.push_back(witnessprogram);
             return true;
         }
-        // SOQ-AUD2-002: witness v5 = USDSOQ authority (OP_5 + 32-byte hash)
+        // AUD2-002: witness v5 = USDJOT authority (OP_5 + 32-byte hash)
         if (witnessversion == 5 && witnessprogram.size() == 32) {
             typeRet = TX_WITNESS_V5_AUTHORITY;
             vSolutionsRet.push_back(witnessprogram);
             return true;
         }
-        // SOQ-AUD2-009: witness v6 = P2WSH-Dilithium covenant (OP_6 + 32-byte hash)
+        // AUD2-009: witness v6 = P2WSH-Dilithium covenant (OP_6 + 32-byte hash)
         if (witnessversion == 6 && witnessprogram.size() == 32) {
             typeRet = TX_WITNESS_V6_COVENANT;
             vSolutionsRet.push_back(witnessprogram);
             return true;
         }
-        // CTxOut Phase 4: witness v7 = USDSOQ holding (OP_7 + 32-byte hash), spent via the v1 path
+        // CTxOut Phase 4: witness v7 = USDJOT holding (OP_7 + 32-byte hash), spent via the v1 path
         if (witnessversion == 7 && witnessprogram.size() == 32) {
-            typeRet = TX_WITNESS_V7_USDSOQ;
+            typeRet = TX_WITNESS_V7_USDJOT;
             vSolutionsRet.push_back(witnessprogram);
             return true;
         }
-        // DL-BTCSOQ-CONSENSUS-NATIVE: witness v8 = BTCSOQ holding, spent via the v1 path
+        // DL-BTCJOT-CONSENSUS-NATIVE: witness v8 = BTCJOT holding, spent via the v1 path
         if (witnessversion == 8 && witnessprogram.size() == 32) {
-            typeRet = TX_WITNESS_V8_BTCSOQ;
+            typeRet = TX_WITNESS_V8_BTCJOT;
             vSolutionsRet.push_back(witnessprogram);
             return true;
         }
-        // DL-BTCSOQ-CONSENSUS-NATIVE: witness v9 = BTCSOQ authority marker
+        // DL-BTCJOT-CONSENSUS-NATIVE: witness v9 = BTCJOT authority marker
         if (witnessversion == 9 && witnessprogram.size() == 32) {
-            typeRet = TX_WITNESS_V9_BTCSOQ_AUTHORITY;
+            typeRet = TX_WITNESS_V9_BTCJOT_AUTHORITY;
             vSolutionsRet.push_back(witnessprogram);
             return true;
         }

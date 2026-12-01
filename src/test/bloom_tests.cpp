@@ -178,7 +178,7 @@ BOOST_AUTO_TEST_CASE(merkle_block_4_test_p2pubkey_only)
 BOOST_AUTO_TEST_CASE(merkle_block_4_test_update_none)
 {
     // JOTCOIN: Disabled legacy ECDSA block test — raw Bitcoin mainnet block hex
-    // lacks nVisibility/nAssetType fields in CTxOut (SOQ-ARCH-001 extension).
+    // lacks nVisibility/nAssetType fields in CTxOut (ARCH-001 extension).
 }
 
 static std::vector<unsigned char> RandomData()

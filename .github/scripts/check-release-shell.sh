@@ -9,7 +9,7 @@ fi
 case "${1:-checkout}" in
   checkout)
     scripts=(.github/scripts/*.sh .github/scripts/release-config.site
-      autogen.sh src/univalue/autogen.sh share/genbuild.sh)
+      autogen.sh src/univalue/autogen.sh)
     ;;
   generated)
     scripts=(configure src/univalue/configure build-aux/config.guess build-aux/config.sub)

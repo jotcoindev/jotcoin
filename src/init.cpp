@@ -18,7 +18,7 @@
 #include "checkpoints.h"
 #include "compat/sanity.h"
 #include "consensus/validation.h"
-#include "consensus/usdsoq.h"
+#include "consensus/usdjot.h"
 #include "crypto/scrypt.h" // for scrypt_detect_sse2
 #include "fs.h"
 #include "hash.h"
@@ -50,7 +50,7 @@
 #include "wallet/wallet.h"
 #endif
 #include "warnings.h"
-// SOQ-INFRA-016 Phase 2: Classical ECC Bulletproofs fully removed (Apr 2026).
+// INFRA-016 Phase 2: Classical ECC Bulletproofs fully removed (Apr 2026).
 // Range proofs now use Lattice-BP++ via interpreter.cpp witness v4 routing.
 #include <memory>
 #include <stdint.h>
@@ -1025,7 +1025,7 @@ bool AppInitParameterInteraction()
 
     RegisterAllCoreRPCCommands(tableRPC);
 
-    // USDSOQ consensus RPCs (authority, supply, verification)
+    // USDJOT consensus RPCs (authority, supply, verification)
 
 #ifdef ENABLE_WALLET
     RegisterWalletRPCCommands(tableRPC);
@@ -1399,7 +1399,7 @@ bool AppInitMain(boost::thread_group& threadGroup, CScheduler& scheduler)
 
     InitSignatureCache();
 
-    // SOQ-INFRA-016 Phase 2: Classical ECC range proof init removed. secp256k1 library fully removed (SOQ-SECP-001).
+    // INFRA-016 Phase 2: Classical ECC range proof init removed. secp256k1 library fully removed (SECP-001).
     // Lattice-BP++ range proofs are compiled into the node and require no
     // separate context initialization — they use Ring-LWE, not ECC curves.
     LogPrintf("Range proofs: Lattice-BP++ (post-quantum) — no legacy context needed\n");
@@ -1762,15 +1762,15 @@ bool AppInitMain(boost::thread_group& threadGroup, CScheduler& scheduler)
                 }
 
                 // =============================================================
-                // SOQ-HOTFIX-002: USDSOQ state restoration MUST happen BEFORE
+                // HOTFIX-002: USDJOT state restoration MUST happen BEFORE
                 // VerifyDB(). VerifyDB calls DisconnectBlock on the last N
-                // blocks, which triggers UndoMint/UndoBurn on g_usdsoq_supply.
+                // blocks, which triggers UndoMint/UndoBurn on g_usdjot_supply.
                 // If the supply counter is still {0,0} (default), UndoMint
                 // always fails (amount > total_minted), causing a false
                 // "Corrupted block database" abort and a crash loop.
                 //
                 // Root cause of the June 15, 2026 Broadcast VPS crash:
-                //   - g_usdsoq_supply loaded AFTER VerifyDB → UndoMint(35.18 JOT)
+                //   - g_usdjot_supply loaded AFTER VerifyDB → UndoMint(35.18 JOT)
                 //     against total_minted=0 → invariant violation → crash
                 //   - 360 restart cycles over ~3 hours
                 //
@@ -1778,23 +1778,23 @@ bool AppInitMain(boost::thread_group& threadGroup, CScheduler& scheduler)
                 // before any block disconnection can occur.
                 // =============================================================
 
-                // SOQ-AUD2-002: Restore USDSOQ authority key set from chainstate DB
+                // AUD2-002: Restore USDJOT authority key set from chainstate DB
                 if (pcoinsdbview) {
-                    CUSDSOQAuthority persistedAuthority;
-                    if (pcoinsdbview->ReadUSDSOQAuthority(persistedAuthority) &&
+                    CUSDJOTAuthority persistedAuthority;
+                    if (pcoinsdbview->ReadUSDJOTAuthority(persistedAuthority) &&
                         persistedAuthority.IsInitialized()) {
-                        g_usdsoq_authority = persistedAuthority;
-                        LogPrintf("USDSOQ: Restored authority from DB: %u-of-%u Dilithium multisig\n",
-                                  g_usdsoq_authority.GetThreshold(),
-                                  g_usdsoq_authority.GetKeyCount());
+                        g_usdjot_authority = persistedAuthority;
+                        LogPrintf("USDJOT: Restored authority from DB: %u-of-%u Dilithium multisig\n",
+                                  g_usdjot_authority.GetThreshold(),
+                                  g_usdjot_authority.GetKeyCount());
                     }
 
                     // =========================================================
-                    // SOQ-AUD2-002 D5: Authority Source-of-Truth Reconciliation
+                    // AUD2-002 D5: Authority Source-of-Truth Reconciliation
                     //
                     // DESIGN RATIONALE (Auditor-Facing):
                     //   On MAINNET, the on-chain state is canonical. Authority
-                    //   rotations via OP_USDSOQ_ROTATE are consensus-validated
+                    //   rotations via OP_USDJOT_ROTATE are consensus-validated
                     //   and persisted to LevelDB. Chainparams provides only
                     //   the GENESIS authority set. LevelDB MUST take precedence
                     //   to preserve on-chain rotation state across restarts.
@@ -1802,7 +1802,7 @@ bool AppInitMain(boost::thread_group& threadGroup, CScheduler& scheduler)
                     //   On NON-MAINNET (stagenet, regtest), no real on-chain
                     //   rotations occur. The binary (chainparams) is the
                     //   authority. Stale LevelDB entries from prior binary
-                    //   versions or usdsoqsetauthority RPC calls must NOT
+                    //   versions or usdjotsetauthority RPC calls must NOT
                     //   override new chainparams keys. This ensures binary
                     //   upgrades with updated authority keys take effect
                     //   without manual reindex-chainstate on every node.
@@ -1816,12 +1816,12 @@ bool AppInitMain(boost::thread_group& threadGroup, CScheduler& scheduler)
                     const Consensus::Params& consensus = chainparams.GetConsensus(0);
 
                     if (networkId != "main" &&
-                        g_usdsoq_authority.IsInitialized() &&
-                        !consensus.usdsoqAuthorityKeys.empty()) {
+                        g_usdjot_authority.IsInitialized() &&
+                        !consensus.usdjotAuthorityKeys.empty()) {
 
                         // Parse chainparams authority keys for comparison
                         std::vector<std::vector<uint8_t>> cpKeys;
-                        for (const auto& hexKey : consensus.usdsoqAuthorityKeys) {
+                        for (const auto& hexKey : consensus.usdjotAuthorityKeys) {
                             std::vector<uint8_t> key = ParseHex(hexKey);
                             if (key.size() == DILITHIUM_PUBKEY_SIZE) {
                                 cpKeys.push_back(key);
@@ -1829,9 +1829,9 @@ bool AppInitMain(boost::thread_group& threadGroup, CScheduler& scheduler)
                         }
 
                         // Compare persisted authority against chainparams
-                        const auto& dbKeys = g_usdsoq_authority.GetKeys();
+                        const auto& dbKeys = g_usdjot_authority.GetKeys();
                         bool keysMismatch = (dbKeys.size() != cpKeys.size() ||
-                                             g_usdsoq_authority.GetThreshold() != consensus.usdsoqAuthorityThreshold);
+                                             g_usdjot_authority.GetThreshold() != consensus.usdjotAuthorityThreshold);
                         if (!keysMismatch) {
                             for (size_t i = 0; i < dbKeys.size(); ++i) {
                                 if (dbKeys[i] != cpKeys[i]) {
@@ -1845,71 +1845,71 @@ bool AppInitMain(boost::thread_group& threadGroup, CScheduler& scheduler)
                             // SECURITY NOTE: This override is ONLY applied on
                             // non-mainnet networks. On mainnet, this code path
                             // is unreachable due to the networkId != "main" guard.
-                            LogPrintf("USDSOQ: WARNING: %s LevelDB authority differs from "
+                            LogPrintf("USDJOT: WARNING: %s LevelDB authority differs from "
                                       "chainparams — overriding with chainparams "
                                       "(binary is authoritative on non-mainnet)\n",
                                       networkId);
 
-                            CUSDSOQAuthority freshAuthority;
-                            if (freshAuthority.Initialize(cpKeys, consensus.usdsoqAuthorityThreshold)) {
-                                g_usdsoq_authority = freshAuthority;
-                                pcoinsdbview->WriteUSDSOQAuthority(g_usdsoq_authority);
-                                LogPrintf("USDSOQ: Authority reset to chainparams: "
+                            CUSDJOTAuthority freshAuthority;
+                            if (freshAuthority.Initialize(cpKeys, consensus.usdjotAuthorityThreshold)) {
+                                g_usdjot_authority = freshAuthority;
+                                pcoinsdbview->WriteUSDJOTAuthority(g_usdjot_authority);
+                                LogPrintf("USDJOT: Authority reset to chainparams: "
                                           "%u-of-%u Dilithium multisig (%zu keys)\n",
-                                          consensus.usdsoqAuthorityThreshold,
+                                          consensus.usdjotAuthorityThreshold,
                                           cpKeys.size(), cpKeys.size());
                             } else {
-                                LogPrintf("USDSOQ: ERROR: Failed to initialize authority "
+                                LogPrintf("USDJOT: ERROR: Failed to initialize authority "
                                           "from chainparams during reconciliation\n");
                             }
                         } else {
-                            LogPrintf("USDSOQ: Authority matches chainparams (consistent)\n");
+                            LogPrintf("USDJOT: Authority matches chainparams (consistent)\n");
                         }
                     }
 
-                    // SOQ-AUD2-002 D1: Restore USDSOQ supply counter from chainstate DB
-                    CUSDSOQSupply persistedSupply;
-                    if (pcoinsdbview->ReadUSDSOQSupply(persistedSupply)) {
-                        g_usdsoq_supply = persistedSupply;
-                        LogPrintf("USDSOQ: Restored supply from DB: total_minted=%d total_burned=%d outstanding=%d\n",
-                                  g_usdsoq_supply.TotalMinted(), g_usdsoq_supply.TotalBurned(),
-                                  g_usdsoq_supply.Outstanding());
+                    // AUD2-002 D1: Restore USDJOT supply counter from chainstate DB
+                    CUSDJOTSupply persistedSupply;
+                    if (pcoinsdbview->ReadUSDJOTSupply(persistedSupply)) {
+                        g_usdjot_supply = persistedSupply;
+                        LogPrintf("USDJOT: Restored supply from DB: total_minted=%d total_burned=%d outstanding=%d\n",
+                                  g_usdjot_supply.TotalMinted(), g_usdjot_supply.TotalBurned(),
+                                  g_usdjot_supply.Outstanding());
                     } else {
-                        LogPrintf("USDSOQ: No supply data in DB (genesis or pre-activation)\n");
+                        LogPrintf("USDJOT: No supply data in DB (genesis or pre-activation)\n");
                     }
 
-                    // SOQ-I005: Restore USDSOQ authority UTXO outpoint from chainstate DB
+                    // I005: Restore USDJOT authority UTXO outpoint from chainstate DB
                     COutPoint persistedOutpoint;
-                    if (pcoinsdbview->ReadUSDSOQAuthorityOutpoint(persistedOutpoint)) {
-                        g_usdsoq_authority_outpoint = persistedOutpoint;
-                        LogPrintf("USDSOQ: Restored authority outpoint from DB: %s:%u\n",
-                                  g_usdsoq_authority_outpoint.hash.ToString(),
-                                  g_usdsoq_authority_outpoint.n);
+                    if (pcoinsdbview->ReadUSDJOTAuthorityOutpoint(persistedOutpoint)) {
+                        g_usdjot_authority_outpoint = persistedOutpoint;
+                        LogPrintf("USDJOT: Restored authority outpoint from DB: %s:%u\n",
+                                  g_usdjot_authority_outpoint.hash.ToString(),
+                                  g_usdjot_authority_outpoint.n);
                     } else {
-                        LogPrintf("USDSOQ: No authority outpoint in DB (genesis or pre-bootstrap)\n");
+                        LogPrintf("USDJOT: No authority outpoint in DB (genesis or pre-bootstrap)\n");
                     }
 
-                    // DL-BTCSOQ-CONSENSUS-NATIVE: Restore BTCSOQ supply/authority/outpoint.
+                    // DL-BTCJOT-CONSENSUS-NATIVE: Restore BTCJOT supply/authority/outpoint.
                     // Chainparams-based authority init happens lazily in ConnectBlock on
                     // activation (Step 2C); here we only restore persisted state.
-                    CBTCSOQAuthority persistedBTCSOQAuthority;
-                    if (pcoinsdbview->ReadBTCSOQAuthority(persistedBTCSOQAuthority)) {
-                        g_btcsoq_authority = persistedBTCSOQAuthority;
-                        LogPrintf("BTCSOQ: Restored authority from DB: %d-of-%d\n",
-                                  g_btcsoq_authority.GetThreshold(), g_btcsoq_authority.GetKeyCount());
+                    CBTCJOTAuthority persistedBTCJOTAuthority;
+                    if (pcoinsdbview->ReadBTCJOTAuthority(persistedBTCJOTAuthority)) {
+                        g_btcjot_authority = persistedBTCJOTAuthority;
+                        LogPrintf("BTCJOT: Restored authority from DB: %d-of-%d\n",
+                                  g_btcjot_authority.GetThreshold(), g_btcjot_authority.GetKeyCount());
                     }
-                    CBTCSOQSupply persistedBTCSOQSupply;
-                    if (pcoinsdbview->ReadBTCSOQSupply(persistedBTCSOQSupply)) {
-                        g_btcsoq_supply = persistedBTCSOQSupply;
-                        LogPrintf("BTCSOQ: Restored supply from DB: total_minted=%d total_burned=%d outstanding=%d\n",
-                                  g_btcsoq_supply.TotalMinted(), g_btcsoq_supply.TotalBurned(),
-                                  g_btcsoq_supply.Outstanding());
+                    CBTCJOTSupply persistedBTCJOTSupply;
+                    if (pcoinsdbview->ReadBTCJOTSupply(persistedBTCJOTSupply)) {
+                        g_btcjot_supply = persistedBTCJOTSupply;
+                        LogPrintf("BTCJOT: Restored supply from DB: total_minted=%d total_burned=%d outstanding=%d\n",
+                                  g_btcjot_supply.TotalMinted(), g_btcjot_supply.TotalBurned(),
+                                  g_btcjot_supply.Outstanding());
                     } else {
-                        LogPrintf("BTCSOQ: No supply data in DB (genesis or pre-activation)\n");
+                        LogPrintf("BTCJOT: No supply data in DB (genesis or pre-activation)\n");
                     }
-                    COutPoint persistedBTCSOQOutpoint;
-                    if (pcoinsdbview->ReadBTCSOQAuthorityOutpoint(persistedBTCSOQOutpoint)) {
-                        g_btcsoq_authority_outpoint = persistedBTCSOQOutpoint;
+                    COutPoint persistedBTCJOTOutpoint;
+                    if (pcoinsdbview->ReadBTCJOTAuthorityOutpoint(persistedBTCJOTOutpoint)) {
+                        g_btcjot_authority_outpoint = persistedBTCJOTOutpoint;
                     }
                 }
 

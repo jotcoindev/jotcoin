@@ -29,23 +29,23 @@ typedef enum ScriptError_t {
     SCRIPT_ERR_BATCH_VERIFICATION_FAILED,
     SCRIPT_ERR_PAT_VERIFICATION_FAILED,
     SCRIPT_ERR_CHECKFOLDPROOF_FAILED,
-    SCRIPT_ERR_SOQUOBSCURA_RANGEPROOF_FAILED,
+    SCRIPT_ERR_JOTPRIVACY_RANGEPROOF_FAILED,
 
-    /* USDSOQ stablecoin authority errors (SOQ-AUD2-002) */
-    SCRIPT_ERR_USDSOQ_NOT_ACTIVE,
-    SCRIPT_ERR_USDSOQ_AUTHORITY_FAILED,
-    SCRIPT_ERR_USDSOQ_SUPPLY_OVERFLOW,
-    SCRIPT_ERR_USDSOQ_INVALID_OPCODE,
-    SCRIPT_ERR_USDSOQ_FROZEN_UTXO,
+    /* USDJOT stablecoin authority errors (AUD2-002) */
+    SCRIPT_ERR_USDJOT_NOT_ACTIVE,
+    SCRIPT_ERR_USDJOT_AUTHORITY_FAILED,
+    SCRIPT_ERR_USDJOT_SUPPLY_OVERFLOW,
+    SCRIPT_ERR_USDJOT_INVALID_OPCODE,
+    SCRIPT_ERR_USDJOT_FROZEN_UTXO,
 
-    /* BTCSOQ consensus-native asset errors (DL-BTCSOQ-CONSENSUS-NATIVE) */
-    SCRIPT_ERR_BTCSOQ_MARKER_SPEND,
+    /* BTCJOT consensus-native asset errors (DL-BTCJOT-CONSENSUS-NATIVE) */
+    SCRIPT_ERR_BTCJOT_MARKER_SPEND,
 
-    /* Witness v10 (confidential USDSOQ): reject-path scaffolding. Fails closed
+    /* Witness v10 (confidential USDJOT): reject-path scaffolding. Fails closed
      * when both gating deployments are active, because no confidential
-     * verifier is shipped (SOQ-I011). Replaced by real verification in the
+     * verifier is shipped (I011). Replaced by real verification in the
      * activation release. */
-    SCRIPT_ERR_CONFIDENTIAL_USDSOQ_UNVERIFIED,
+    SCRIPT_ERR_CONFIDENTIAL_USDJOT_UNVERIFIED,
 
     /* BIP 119: OP_CHECKTEMPLATEVERIFY */
     SCRIPT_ERR_CHECKTEMPLATEVERIFY,
@@ -106,18 +106,18 @@ typedef enum ScriptError_t {
     SCRIPT_ERR_OP_CODESEPARATOR,
     SCRIPT_ERR_SIG_FINDANDDELETE,
 
-    /* OP_SOQUOBSCURA_RANGEPROOF (witness v4, confidential SOQ): reject-path
-     * scaffolding, the sibling of SCRIPT_ERR_CONFIDENTIAL_USDSOQ_UNVERIFIED.
-     * Fails closed when DEPLOYMENT_SOQUOBSCURA is active, because no
+    /* OP_JOTPRIVACY_RANGEPROOF (witness v4, confidential JOT): reject-path
+     * scaffolding, the sibling of SCRIPT_ERR_CONFIDENTIAL_USDJOT_UNVERIFIED.
+     * Fails closed when DEPLOYMENT_JOTPRIVACY is active, because no
      * confidential verifier is shipped — the in-tree LatticeRangeProofV2 does
-     * not bind the amount (SOQ-I011), so that path deliberately does not route
+     * not bind the amount (I011), so that path deliberately does not route
      * to it. Replaced by real verification in the activation release.
      *
      * ⛔ APPENDED AT THE END ON PURPOSE. consensus_digest_tests hashes the
      * NUMERIC ScriptError value (d.I64((int64_t)serr)), so inserting a value
      * mid-enum renumbers every error after it and moves the consensus digest for
      * a reason unrelated to any rule change. New errors go here. */
-    SCRIPT_ERR_SOQUOBSCURA_RANGEPROOF_UNVERIFIED,
+    SCRIPT_ERR_JOTPRIVACY_RANGEPROOF_UNVERIFIED,
 
     /* Witness version 11. The first three are returned only under
      * SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM, in three places.

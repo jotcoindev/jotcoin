@@ -122,9 +122,9 @@ struct GatedVersionsBeginAt {
     ScopedRegtestActivation v4, v5v7, v8v9, ctv, apo, csfs;
     explicit GatedVersionsBeginAt(int height)
         : v6(height),
-          v4(Consensus::DEPLOYMENT_SOQUOBSCURA, height),
-          v5v7(Consensus::DEPLOYMENT_USDSOQ, height),
-          v8v9(Consensus::DEPLOYMENT_BTCSOQ, height),
+          v4(Consensus::DEPLOYMENT_JOTPRIVACY, height),
+          v5v7(Consensus::DEPLOYMENT_USDJOT, height),
+          v8v9(Consensus::DEPLOYMENT_BTCJOT, height),
           ctv(Consensus::DEPLOYMENT_CTV, height),
           apo(Consensus::DEPLOYMENT_APO, height),
           csfs(Consensus::DEPLOYMENT_CSFS, height) {}
@@ -1318,7 +1318,7 @@ BOOST_AUTO_TEST_CASE(one_input_of_two_that_spends_a_dormant_output_is_enough_for
     BOOST_CHECK_EQUAL(Verdict(alone), NO_SIGNATURE);
     BOOST_CHECK_EQUAL(Verdict(tx), DORMANT);
     BOOST_CHECK_EQUAL(mempool.size(), 0u);
-    BOOST_CHECK_EQUAL(RejectReasonFor({tx}), "bad-usdsoq-authority-unavailable");
+    BOOST_CHECK_EQUAL(RejectReasonFor({tx}), "bad-usdjot-authority-unavailable");
 }
 
 // HandBlock and the attestation commitment. With no spend of a version 1
@@ -1828,10 +1828,10 @@ BOOST_AUTO_TEST_CASE(the_mask_follows_each_deployment_at_its_height_on_every_tie
         std::vector<int> versions;
     };
     const std::vector<Gate> gates = {
-        {Consensus::DEPLOYMENT_SOQUOBSCURA, {4}},
-        {Consensus::DEPLOYMENT_USDSOQ, {5, 7}},
+        {Consensus::DEPLOYMENT_JOTPRIVACY, {4}},
+        {Consensus::DEPLOYMENT_USDJOT, {5, 7}},
         {Consensus::DEPLOYMENT_P2WSH_DILITHIUM, {6}},
-        {Consensus::DEPLOYMENT_BTCSOQ, {8, 9}},
+        {Consensus::DEPLOYMENT_BTCJOT, {8, 9}},
         {Consensus::DEPLOYMENT_CTV, {11}},
         {Consensus::DEPLOYMENT_APO, {11}},
         {Consensus::DEPLOYMENT_CSFS, {11}},
@@ -1870,8 +1870,8 @@ BOOST_AUTO_TEST_CASE(the_mask_follows_each_deployment_at_its_height_on_every_tie
 
     for (int A : {5, 15, 100}) {
         GatedVersionsBeginAt gated_versions{far_height};
-        ScopedRegtestActivation usdsoq(Consensus::DEPLOYMENT_USDSOQ, A);
-        ScopedRegtestActivation soquobscura(Consensus::DEPLOYMENT_SOQUOBSCURA, A);
+        ScopedRegtestActivation usdjot(Consensus::DEPLOYMENT_USDJOT, A);
+        ScopedRegtestActivation jotprivacy(Consensus::DEPLOYMENT_JOTPRIVACY, A);
         BOOST_CHECK_EQUAL(NextBlockWitnessVersionMask(chainActive[A - 2]), 0u);
         BOOST_CHECK_EQUAL(NextBlockWitnessVersionMask(chainActive[A - 1]),
             WitnessVersionBit(4) | WitnessVersionBit(5) | WitnessVersionBit(7));

@@ -13,7 +13,7 @@ Compares ECDSA, Dilithium, and PAT aggregation strategies.
 
 NOTE: ECDSA/secp256k1 is used ONLY as a classical comparison baseline
 in this benchmark. Jotcoin consensus uses ML-DSA-44 exclusively.
-The secp256k1 C library has been removed from the codebase (SOQ-SECP-001).
+The secp256k1 C library has been removed from the codebase (SECP-001).
 """
 
 import sys

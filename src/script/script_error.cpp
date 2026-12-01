@@ -28,24 +28,24 @@ const char* ScriptErrorString(const ScriptError serror)
         return "PAT batch verification failed";
     case SCRIPT_ERR_ZKPROOF_FAILED:
         return "Zero-Knowledge proof verification failed";
-    case SCRIPT_ERR_SOQUOBSCURA_RANGEPROOF_FAILED:
+    case SCRIPT_ERR_JOTPRIVACY_RANGEPROOF_FAILED:
         return "Lattice-BP++ range proof verification failed";
-    case SCRIPT_ERR_USDSOQ_NOT_ACTIVE:
-        return "USDSOQ opcodes not active (BIP9 deployment not signaled)";
-    case SCRIPT_ERR_USDSOQ_AUTHORITY_FAILED:
-        return "USDSOQ authority M-of-N signature verification failed";
-    case SCRIPT_ERR_USDSOQ_SUPPLY_OVERFLOW:
-        return "USDSOQ supply operation would overflow or underflow";
-    case SCRIPT_ERR_USDSOQ_INVALID_OPCODE:
-        return "USDSOQ invalid opcode or malformed witness data";
-    case SCRIPT_ERR_USDSOQ_FROZEN_UTXO:
-        return "Attempt to spend a frozen USDSOQ UTXO";
-    case SCRIPT_ERR_BTCSOQ_MARKER_SPEND:
-        return "BTCSOQ authority marker may only be spent by an authority transaction";
-    case SCRIPT_ERR_CONFIDENTIAL_USDSOQ_UNVERIFIED:
-        return "Confidential USDSOQ spend rejected: no confidential verifier is shipped";
-    case SCRIPT_ERR_SOQUOBSCURA_RANGEPROOF_UNVERIFIED:
-        return "SoquObscura range proof rejected: no confidential verifier is shipped";
+    case SCRIPT_ERR_USDJOT_NOT_ACTIVE:
+        return "USDJOT opcodes not active (BIP9 deployment not signaled)";
+    case SCRIPT_ERR_USDJOT_AUTHORITY_FAILED:
+        return "USDJOT authority M-of-N signature verification failed";
+    case SCRIPT_ERR_USDJOT_SUPPLY_OVERFLOW:
+        return "USDJOT supply operation would overflow or underflow";
+    case SCRIPT_ERR_USDJOT_INVALID_OPCODE:
+        return "USDJOT invalid opcode or malformed witness data";
+    case SCRIPT_ERR_USDJOT_FROZEN_UTXO:
+        return "Attempt to spend a frozen USDJOT UTXO";
+    case SCRIPT_ERR_BTCJOT_MARKER_SPEND:
+        return "BTCJOT authority marker may only be spent by an authority transaction";
+    case SCRIPT_ERR_CONFIDENTIAL_USDJOT_UNVERIFIED:
+        return "Confidential USDJOT spend rejected: no confidential verifier is shipped";
+    case SCRIPT_ERR_JOTPRIVACY_RANGEPROOF_UNVERIFIED:
+        return "JotPrivacy range proof rejected: no confidential verifier is shipped";
     case SCRIPT_ERR_CHECKTEMPLATEVERIFY:
         return "OP_CHECKTEMPLATEVERIFY hash mismatch";
     case SCRIPT_ERR_CHECKSIGFROMSTACK:

@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Soqucoin Labs Inc.
 // Distributed under the MIT software license.
 //
-// usdsoq_v10_reject_path_tests.cpp — reject-path coverage for witness v10
-// (confidential USDSOQ, SoquObscura Tier A), written against the Gate 0
+// usdjot_v10_reject_path_tests.cpp — reject-path coverage for witness v10
+// (confidential USDJOT, JotPrivacy Tier A), written against the Gate 0
 // acceptance criterion in bead r0vn:
 //
 //   A reject rule is NOT DONE until a test drives a FAILING INPUT through
@@ -11,17 +11,17 @@
 // Every rule exercised here was previously unreachable while the full suite ran
 // 597/597 green, which is the whole reason the criterion exists:
 //
-//   * bad-txns-usdsoq-authority-must-be-transparent (SOQ-ARCH-004, GENIUS Act
-//     §4(a)(2)) — the loop was gated on IsUSDSOQ() (v7) while every branch inside
+//   * bad-txns-usdjot-authority-must-be-transparent (ARCH-004, GENIUS Act
+//     §4(a)(2)) — the loop was gated on IsUSDJOT() (v7) while every branch inside
 //     it tested IsConfidential(), and one scriptPubKey byte cannot be two
 //     opcodes. Empty set, so the rule could not fire (bead don9).
-//   * bad-txns-usdsoq-conf-input — the identical defect in the authority BURN
+//   * bad-txns-usdjot-conf-input — the identical defect in the authority BURN
 //     input loop, left behind when the output loop was widened (bead n1vf).
-//   * bad-txns-usdsoq-confidential-not-active — until 2026-09 SHADOWED by
-//     SOQ-ARCH-001, a generic all-assets rejection of confidential outputs that
-//     ran earlier in the same ConnectBlock. SOQ-ARCH-001 was retired with the
+//   * bad-txns-usdjot-confidential-not-active — until 2026-09 SHADOWED by
+//     ARCH-001, a generic all-assets rejection of confidential outputs that
+//     ran earlier in the same ConnectBlock. ARCH-001 was retired with the
 //     additive-asset genesis door (rejecting a dormant shape's CREATION made
-//     SoquObscura activation a hard fork), so this asset-specific, USDSOQ-gated
+//     JotPrivacy activation a hard fork), so this asset-specific, USDJOT-gated
 //     backstop is now the rule that fires. Pinned below.
 //
 // Two things had to exist before any of this could be tested at all, and their
@@ -29,8 +29,8 @@
 //
 //  1. A way to ACTIVATE a height-gated deployment on regtest.
 //     UpdateRegtestBIP9Parameters only writes nStartTime/nTimeout, which
-//     DeploymentActiveAtHeight never reads. SoquObscura ships NOT_SCHEDULED on
-//     all four networks, so every SCRIPT_VERIFY_SOQUOBSCURA-gated path was
+//     DeploymentActiveAtHeight never reads. JotPrivacy ships NOT_SCHEDULED on
+//     all four networks, so every SCRIPT_VERIFY_JOTPRIVACY-gated path was
 //     unreachable from any test. See UpdateRegtestActivationHeight.
 //  2. Reject-string observation. ProcessNewBlock returns a bool, so the existing
 //     harness can only assert "the tip did not move" — which passes for the
@@ -38,7 +38,7 @@
 //     first and run TestBlockValidity, which yields the CValidationState.
 //
 // Fixture shape (Dilithium v1 coinbase, 240 blocks, direct coins-view seeding)
-// follows usdsoq_v7_conservation_harness_tests.cpp.
+// follows usdjot_v7_conservation_harness_tests.cpp.
 
 #include "consensus/params.h"
 #include "policy/policy.h"
@@ -52,20 +52,20 @@
 // test/dilithium_chain_setup.h — four near-identical copies of that fixture
 // already existed and this suite was about to be the fifth.
 
-// USDSOQ-specific on top of the shared chain fixture.
+// USDJOT-specific on top of the shared chain fixture.
 struct V10RejectPathSetup : public DilithiumChainSetup {
-    // SOQ-I009: a real 2-of-3 ML-DSA-44 authority. This fixture used to run with
-    // g_usdsoq_authority uninitialized, so ConnectBlock fell straight through the
+    // I009: a real 2-of-3 ML-DSA-44 authority. This fixture used to run with
+    // g_usdjot_authority uninitialized, so ConnectBlock fell straight through the
     // `isAuthorityTx && IsInitialized()` guard and the marker alone conferred
     // authority. That fall-through is now a default-deny
-    // (bad-usdsoq-authority-unavailable), so these tests sign for real — which
+    // (bad-usdjot-authority-unavailable), so these tests sign for real — which
     // also means the reject-path assertions below now prove the rule fires
     // AFTER a valid authority signature, not instead of one.
-    UsdsoqTestAuthority auth;
+    UsdjotTestAuthority auth;
 
     // An AUTHORITY tx: it carries the OP_5 marker, so it is exempt from per-asset
-    // conservation and takes the SOQ-ARCH-004 authority branch. `assetIn` is an
-    // optional USDSOQ input to burn; `extraOut` an optional extra output.
+    // conservation and takes the ARCH-004 authority branch. `assetIn` is an
+    // optional USDJOT input to burn; `extraOut` an optional extra output.
     // `prevMarker` chains to an already-tracked authority UTXO; without it this is
     // a bootstrap authority tx (the tracked outpoint is null).
     CMutableTransaction BuildAuthorityTx(const CTransaction& feeCoinbase,
@@ -109,11 +109,11 @@ struct V10RejectPathSetup : public DilithiumChainSetup {
     }
 };
 
-BOOST_FIXTURE_TEST_SUITE(usdsoq_v10_reject_path_tests, V10RejectPathSetup)
+BOOST_FIXTURE_TEST_SUITE(usdjot_v10_reject_path_tests, V10RejectPathSetup)
 
 // ---------------------------------------------------------------------------
 // GUARD ON THE TEST LEVER ITSELF. Everything below depends on being able to turn
-// SoquObscura on, and the obvious lever (UpdateRegtestBIP9Parameters) silently
+// JotPrivacy on, and the obvious lever (UpdateRegtestBIP9Parameters) silently
 // does nothing for a height-gated deployment. If this ever regresses, the other
 // tests would go green by never reaching the rule they claim to exercise —
 // exactly the failure mode this file exists to close.
@@ -123,57 +123,57 @@ BOOST_AUTO_TEST_CASE(regtest_activation_lever_actually_activates)
     const int h = chainActive.Height() + 1;
     BOOST_REQUIRE_MESSAGE(
         !Consensus::DeploymentActiveAtHeight(h, Params().GetConsensus(h),
-                                             Consensus::DEPLOYMENT_SOQUOBSCURA),
-        "SoquObscura must ship DORMANT on regtest (bead 2pru)");
+                                             Consensus::DEPLOYMENT_JOTPRIVACY),
+        "JotPrivacy must ship DORMANT on regtest (bead 2pru)");
 
     // The BIP9 lever must be a no-op here — nStartTime/nTimeout are not consulted
     // once nActivationHeight is set.
-    UpdateRegtestBIP9Parameters(Consensus::DEPLOYMENT_SOQUOBSCURA, 0, Consensus::BIP9Deployment::NO_TIMEOUT);
+    UpdateRegtestBIP9Parameters(Consensus::DEPLOYMENT_JOTPRIVACY, 0, Consensus::BIP9Deployment::NO_TIMEOUT);
     BOOST_CHECK_MESSAGE(
         !Consensus::DeploymentActiveAtHeight(h, Params().GetConsensus(h),
-                                             Consensus::DEPLOYMENT_SOQUOBSCURA),
+                                             Consensus::DEPLOYMENT_JOTPRIVACY),
         "UpdateRegtestBIP9Parameters must NOT activate a height-gated deployment "
         "(if this fails, the F8 no-op footgun has been fixed and this test should "
         "be updated rather than deleted)");
-    UpdateRegtestBIP9Parameters(Consensus::DEPLOYMENT_SOQUOBSCURA, 0, 0);
+    UpdateRegtestBIP9Parameters(Consensus::DEPLOYMENT_JOTPRIVACY, 0, 0);
 
     {
-        ScopedRegtestActivation on(Consensus::DEPLOYMENT_SOQUOBSCURA, 0);
+        ScopedRegtestActivation on(Consensus::DEPLOYMENT_JOTPRIVACY, 0);
         BOOST_CHECK_MESSAGE(
             Consensus::DeploymentActiveAtHeight(h, Params().GetConsensus(h),
-                                                Consensus::DEPLOYMENT_SOQUOBSCURA),
+                                                Consensus::DEPLOYMENT_JOTPRIVACY),
             "the activation-height lever must reach the consensus struct that covers "
             "height " + std::to_string(h) + " (regtest indexes three of them)");
     }
     BOOST_CHECK_MESSAGE(
         !Consensus::DeploymentActiveAtHeight(h, Params().GetConsensus(h),
-                                             Consensus::DEPLOYMENT_SOQUOBSCURA),
+                                             Consensus::DEPLOYMENT_JOTPRIVACY),
         "the guard must restore dormancy on scope exit");
 }
 
 // ---------------------------------------------------------------------------
-// don9 REMAINDER — SOQ-ARCH-004 / GENIUS Act §4(a)(2).
+// don9 REMAINDER — ARCH-004 / GENIUS Act §4(a)(2).
 // An authority transaction (mint/burn/freeze/rotate) that emits a CONFIDENTIAL
-// USDSOQ output must be rejected: supply auditability requires the mint/burn
+// USDJOT output must be rejected: supply auditability requires the mint/burn
 // boundary to be visible. Before witness v10 existed this rule could not fire at
 // all, and it was "true" only because the state was unconstructable.
 // ---------------------------------------------------------------------------
-BOOST_AUTO_TEST_CASE(connectblock_rejects_confidential_usdsoq_authority_output)
+BOOST_AUTO_TEST_CASE(connectblock_rejects_confidential_usdjot_authority_output)
 {
-    ScopedRegtestActivation on(Consensus::DEPLOYMENT_SOQUOBSCURA, 0);
+    ScopedRegtestActivation on(Consensus::DEPLOYMENT_JOTPRIVACY, 0);
 
     CTxOut v10Out; v10Out.nValue = 1 * COIN; v10Out.scriptPubKey = Spk(OP_10);
     CMutableTransaction bad = BuildAuthorityTx(coinbaseTxns[0], nullptr, 0, CScript(), &v10Out);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({bad}), "bad-txns-usdsoq-authority-must-be-transparent");
+    BOOST_CHECK_EQUAL(RejectReasonFor({bad}), "bad-txns-usdjot-authority-must-be-transparent");
 }
 
 // Reachability control for the case above: the SAME authority tx shape with a
 // TRANSPARENT v7 output must connect. Without this, a rejection for any unrelated
 // reason would read as the rule working.
-BOOST_AUTO_TEST_CASE(authority_tx_with_transparent_usdsoq_output_is_accepted)
+BOOST_AUTO_TEST_CASE(authority_tx_with_transparent_usdjot_output_is_accepted)
 {
-    ScopedRegtestActivation on(Consensus::DEPLOYMENT_SOQUOBSCURA, 0);
+    ScopedRegtestActivation on(Consensus::DEPLOYMENT_JOTPRIVACY, 0);
 
     CTxOut v7Out; v7Out.nValue = 1 * COIN; v7Out.scriptPubKey = Spk(OP_7);
     CMutableTransaction good = BuildAuthorityTx(coinbaseTxns[1], nullptr, 0, CScript(), &v7Out);
@@ -184,36 +184,36 @@ BOOST_AUTO_TEST_CASE(authority_tx_with_transparent_usdsoq_output_is_accepted)
 }
 
 // ---------------------------------------------------------------------------
-// n1vf — bad-txns-usdsoq-conf-input.
-// An authority transaction that SPENDS a confidential USDSOQ input must be
-// rejected. nUSDSOQBurned is a plaintext sum read from the block undo, so a
+// n1vf — bad-txns-usdjot-conf-input.
+// An authority transaction that SPENDS a confidential USDJOT input must be
+// rejected. nUSDJOTBurned is a plaintext sum read from the block undo, so a
 // hidden burn amount would desynchronise the supply counter from the chain.
 // This is the reject whose own error text says the state "should not exist";
 // what did not exist was the rule, because the enclosing guard was v7-only.
 // ---------------------------------------------------------------------------
-BOOST_AUTO_TEST_CASE(connectblock_rejects_confidential_usdsoq_input_in_authority_tx)
+BOOST_AUTO_TEST_CASE(connectblock_rejects_confidential_usdjot_input_in_authority_tx)
 {
-    ScopedRegtestActivation on(Consensus::DEPLOYMENT_SOQUOBSCURA, 0);
+    ScopedRegtestActivation on(Consensus::DEPLOYMENT_JOTPRIVACY, 0);
 
     const CAmount v10Val = 5 * COIN;
     COutPoint v10op = SeedCoin(Spk(OP_10), v10Val, 0xa0);
     CMutableTransaction burn = BuildAuthorityTx(coinbaseTxns[2], &v10op, v10Val, Spk(OP_10), nullptr);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({burn}), "bad-txns-usdsoq-conf-input");
+    BOOST_CHECK_EQUAL(RejectReasonFor({burn}), "bad-txns-usdjot-conf-input");
 }
 
 // Reachability control: the identical authority burn of a TRANSPARENT v7 input
 // must connect, isolating the confidentiality of the input as the cause.
-BOOST_AUTO_TEST_CASE(authority_burn_of_transparent_usdsoq_input_is_accepted)
+BOOST_AUTO_TEST_CASE(authority_burn_of_transparent_usdjot_input_is_accepted)
 {
-    ScopedRegtestActivation on(Consensus::DEPLOYMENT_SOQUOBSCURA, 0);
+    ScopedRegtestActivation on(Consensus::DEPLOYMENT_JOTPRIVACY, 0);
 
     // A burn must be backed by real supply, so MINT first and CONNECT that block:
     // TestBlockValidity runs with fJustCheck, which deliberately does not commit the
     // supply delta (BUG-18), so a dry-run mint would leave the counter at zero and
-    // the burn would fail with bad-usdsoq-supply-underflow instead of the reason
+    // the burn would fail with bad-usdjot-supply-underflow instead of the reason
     // under test. Seeding the coin directly has the same problem — a seeded v7 coin
-    // is USDSOQ the supply counter never saw.
+    // is USDJOT the supply counter never saw.
     const CAmount v7Val = 5 * COIN;
     CTxOut v7Out; v7Out.nValue = v7Val; v7Out.scriptPubKey = Spk(OP_7);
     CMutableTransaction mint = BuildAuthorityTx(coinbaseTxns[3], nullptr, 0, CScript(), &v7Out);
@@ -222,7 +222,7 @@ BOOST_AUTO_TEST_CASE(authority_burn_of_transparent_usdsoq_input_is_accepted)
         "the authority mint block must connect before anything can be burned");
 
     // BuildAuthorityTx lays out [0] = OP_5 marker, [1] = extra output, [2] = change.
-    // SOQ-I008/I009: the burn is a CHAINED authority tx, so it must spend the
+    // I008/I009: the burn is a CHAINED authority tx, so it must spend the
     // tracked authority UTXO (the mint's marker at index 0). Previously the
     // "must spend the tracked outpoint" rule was gated on a hardcoded height of
     // 54300, which no regtest fixture ever reaches, so this requirement was
@@ -238,26 +238,26 @@ BOOST_AUTO_TEST_CASE(authority_burn_of_transparent_usdsoq_input_is_accepted)
 
 // ---------------------------------------------------------------------------
 // n1vf — THE FORMERLY SHADOWED RULE, NOW LIVE.
-// With SOQ-ARCH-001 retired (additive-asset genesis door, 2026-09), a v10
-// output created on a chain where USDSOQ is active but SoquObscura is not is
-// rejected by the asset-specific backstop. This rule is gated on USDSOQ being
+// With ARCH-001 retired (additive-asset genesis door, 2026-09), a v10
+// output created on a chain where USDJOT is active but JotPrivacy is not is
+// rejected by the asset-specific backstop. This rule is gated on USDJOT being
 // active, so it is a tightening the activation release keeps; the Tier A path
-// stays fail-closed until the privacy layer is live. On a chain where USDSOQ
+// stays fail-closed until the privacy layer is live. On a chain where USDJOT
 // is ALSO dormant (mainnet), a v10 shape is plain anyone-can-spend JOT and its
 // creation is valid — see witness_version_reservation_tests.
 // ---------------------------------------------------------------------------
-BOOST_AUTO_TEST_CASE(preactivation_v10_output_is_rejected_by_the_usdsoq_rule)
+BOOST_AUTO_TEST_CASE(preactivation_v10_output_is_rejected_by_the_usdjot_rule)
 {
     // Deliberately NO ScopedRegtestActivation — this is the shipped dormant state.
     const int h = chainActive.Height() + 1;
     BOOST_REQUIRE(!Consensus::DeploymentActiveAtHeight(h, Params().GetConsensus(h),
-                                                       Consensus::DEPLOYMENT_SOQUOBSCURA));
+                                                       Consensus::DEPLOYMENT_JOTPRIVACY));
 
-    // The v10 output is funded by a v7 USDSOQ input of the SAME value, so per-asset
+    // The v10 output is funded by a v7 USDJOT input of the SAME value, so per-asset
     // conservation is satisfied. That matters: conservation lives in
     // Consensus::CheckTxInputs, which runs in ConnectBlock's FIRST pass, strictly
-    // before SOQ-ARCH-001. Funding a v10 output from plain JOT would trip
-    // bad-txns-usdsoq-not-conserved first and this test would pin the wrong rule.
+    // before ARCH-001. Funding a v10 output from plain JOT would trip
+    // bad-txns-usdjot-not-conserved first and this test would pin the wrong rule.
     const CAmount val = 5 * COIN;
     COutPoint v7op = SeedCoin(Spk(OP_7), val, 0xb7);
 
@@ -267,31 +267,31 @@ BOOST_AUTO_TEST_CASE(preactivation_v10_output_is_rejected_by_the_usdsoq_rule)
     CTxOut o; o.nValue = val; o.scriptPubKey = Spk(OP_10); tx.vout.push_back(o);
     SignInput(tx, 0, Spk(OP_7), val);
 
-    // USDSOQ is active on regtest, so the USDSOQ-gated backstop is reachable.
+    // USDJOT is active on regtest, so the USDJOT-gated backstop is reachable.
     BOOST_REQUIRE(Consensus::DeploymentActiveAtHeight(h, Params().GetConsensus(h),
-                                                      Consensus::DEPLOYMENT_USDSOQ));
+                                                      Consensus::DEPLOYMENT_USDJOT));
     const std::string why = RejectReasonFor({tx});
-    BOOST_CHECK_EQUAL(why, "bad-txns-usdsoq-confidential-not-active");
+    BOOST_CHECK_EQUAL(why, "bad-txns-usdjot-confidential-not-active");
     BOOST_CHECK_MESSAGE(why != "bad-txns-confidential-not-active",
-        "SOQ-ARCH-001 is back: a generic rejection of dormant confidential shapes makes "
-        "SoquObscura activation a hard fork. Read the additive-asset genesis door design "
+        "ARCH-001 is back: a generic rejection of dormant confidential shapes makes "
+        "JotPrivacy activation a hard fork. Read the additive-asset genesis door design "
         "before reintroducing it.");
 }
 
 // ---------------------------------------------------------------------------
-// PER-ASSET CONSERVATION MUST SEE BOTH USDSOQ MODES.
-// The mirror of usdsoq_v7_conservation_harness_tests::v7_minted_from_soq_is_rejected,
+// PER-ASSET CONSERVATION MUST SEE BOTH USDJOT MODES.
+// The mirror of usdjot_v7_conservation_harness_tests::v7_minted_from_jot_is_rejected,
 // for v10. With the conservation predicate v7-only, a v10 output was invisible to
 // this rule AND to the IsNativeJOT() fee filters, so a tx emitting one from plain
-// JOT inputs both minted confidential USDSOQ from nothing and pushed the same value
+// JOT inputs both minted confidential USDJOT from nothing and pushed the same value
 // into nFees for the miner to claim. Unreachable pre-activation, which is why it
-// could sit here; catastrophic the moment SoquObscura activates.
+// could sit here; catastrophic the moment JotPrivacy activates.
 //
 // Note the rule is deliberately NOT deployment-gated, so it fires in the dormant
 // state too — that is what makes the v10 shape reserved from genesis rather than
 // something a later soft fork has to add.
 // ---------------------------------------------------------------------------
-BOOST_AUTO_TEST_CASE(v10_minted_from_soq_is_rejected)
+BOOST_AUTO_TEST_CASE(v10_minted_from_jot_is_rejected)
 {
     CMutableTransaction tx; tx.nVersion = 2;
     const CTransaction& cb = coinbaseTxns[6];
@@ -301,15 +301,15 @@ BOOST_AUTO_TEST_CASE(v10_minted_from_soq_is_rejected)
     CTxOut o; o.nValue = inVal - 10000; o.scriptPubKey = Spk(OP_10); tx.vout.push_back(o);
     SignInput(tx, 0, coinbaseSpk, inVal);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({tx}), "bad-txns-usdsoq-not-conserved");
+    BOOST_CHECK_EQUAL(RejectReasonFor({tx}), "bad-txns-usdjot-not-conserved");
 }
 
-// Same shape with SoquObscura ACTIVE: conservation is structural, not gated, so
+// Same shape with JotPrivacy ACTIVE: conservation is structural, not gated, so
 // activation must not open the mint path. This is the assertion that would have
 // caught the defect at activation time rather than after it.
-BOOST_AUTO_TEST_CASE(v10_minted_from_soq_is_rejected_after_activation_too)
+BOOST_AUTO_TEST_CASE(v10_minted_from_jot_is_rejected_after_activation_too)
 {
-    ScopedRegtestActivation on(Consensus::DEPLOYMENT_SOQUOBSCURA, 0);
+    ScopedRegtestActivation on(Consensus::DEPLOYMENT_JOTPRIVACY, 0);
 
     CMutableTransaction tx; tx.nVersion = 2;
     const CTransaction& cb = coinbaseTxns[7];
@@ -319,7 +319,7 @@ BOOST_AUTO_TEST_CASE(v10_minted_from_soq_is_rejected_after_activation_too)
     CTxOut o; o.nValue = inVal - 10000; o.scriptPubKey = Spk(OP_10); tx.vout.push_back(o);
     SignInput(tx, 0, coinbaseSpk, inVal);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({tx}), "bad-txns-usdsoq-not-conserved");
+    BOOST_CHECK_EQUAL(RejectReasonFor({tx}), "bad-txns-usdjot-not-conserved");
 }
 
 // Reachability control: a CONSERVING v10 transfer must still be accepted once the
@@ -328,7 +328,7 @@ BOOST_AUTO_TEST_CASE(v10_minted_from_soq_is_rejected_after_activation_too)
 // input pay for its own transfer.
 BOOST_AUTO_TEST_CASE(conserving_v10_transfer_is_accepted_after_activation)
 {
-    ScopedRegtestActivation on(Consensus::DEPLOYMENT_SOQUOBSCURA, 0);
+    ScopedRegtestActivation on(Consensus::DEPLOYMENT_JOTPRIVACY, 0);
 
     const CAmount val = 5 * COIN;
     COutPoint v10op = SeedCoin(Spk(OP_10), val, 0xb1);
@@ -345,7 +345,7 @@ BOOST_AUTO_TEST_CASE(conserving_v10_transfer_is_accepted_after_activation)
 
     BOOST_CHECK_MESSAGE(RejectReasonFor({tx}).empty(),
         "a conserving v10 -> v10 transfer with a JOT fee input must connect once "
-        "SoquObscura is active");
+        "JotPrivacy is active");
 }
 
 // ---------------------------------------------------------------------------

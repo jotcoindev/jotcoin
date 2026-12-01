@@ -5,8 +5,8 @@
 
 #include "interpreter.h"
 
-// SOQ-I002: #include "crypto/binius/verifier.h" removed — OP_RESERVED_BATCHSIG deprecated
-// SOQ-INFRA-016: #include "zk/bulletproofs.h" removed — classical ECC Bulletproofs deprecated. secp256k1 fully removed (SOQ-SECP-001).
+// I002: #include "crypto/binius/verifier.h" removed — OP_RESERVED_BATCHSIG deprecated
+// INFRA-016: #include "zk/bulletproofs.h" removed — classical ECC Bulletproofs deprecated. secp256k1 fully removed (SECP-001).
 
 #include "hash.h"
 #include "primitives/transaction.h"
@@ -77,7 +77,7 @@ static inline void popstack(vector<valtype>& stack)
     stack.pop_back();
 }
 
-// SOQ-COV-011 [MEDIUM] — Dilithium-aware signature encoding check
+// COV-011 [MEDIUM] — Dilithium-aware signature encoding check
 // ================================================================
 // Background: This function originally validated ECDSA DER encoding.
 // Jotcoin uses ML-DSA-44 (Dilithium) exclusively; ECDSA is fully removed.
@@ -130,7 +130,7 @@ bool CheckSignatureEncoding(const vector<unsigned char>& vchSig, unsigned int fl
         return true;
     }
 
-    // SECURITY NOTE (SOQ-COV-011): Dilithium ML-DSA-44 encoding validation.
+    // SECURITY NOTE (COV-011): Dilithium ML-DSA-44 encoding validation.
     // Accept only properly-sized Dilithium signatures. Reject any size that
     // does not match the Dilithium spec — this is the equivalent of DER
     // encoding validation for the ECDSA era.
@@ -392,7 +392,7 @@ bool EvalScript(vector<vector<unsigned char> >& stack, const CScript& script, un
                     }
                 } else if (fExec) {
                     if (opcode == OP_RESERVED_BATCHSIG) {
-                        // SOQ-I002: OP_RESERVED_BATCHSIG (0xfe) is permanently DEPRECATED.
+                        // I002: OP_RESERVED_BATCHSIG (0xfe) is permanently DEPRECATED.
                         // The old Binius SNARK batch verifier (sangria::VerifyBatch) has been
                         // replaced by LatticeFold+ (OP_CHECKFOLDPROOF, 0xfc).
                         // Any script using this opcode is rejected at consensus.
@@ -491,7 +491,7 @@ bool EvalScript(vector<vector<unsigned char> >& stack, const CScript& script, un
 
                         stack.push_back(valtype(1, 1)); // true
                     } else if (opcode == OP_CHECKFOLDPROOF) {
-                        // SECURITY NOTE (SOQ-A005/FIND-005): Redesigned stack layout.
+                        // SECURITY NOTE (A005/FIND-005): Redesigned stack layout.
                         // Old: [proof_blob] — everything from untrusted witness
                         // New: [sig_1] [sig_2] ... [sig_n] [n_sigs] [pubkey_hash] [proof_blob]
                         //
@@ -571,10 +571,10 @@ bool EvalScript(vector<vector<unsigned char> >& stack, const CScript& script, un
                             popstack(stack);
                         }
                         stack.push_back(valtype(1, 1)); // true
-                    } else if (opcode == OP_SOQUOBSCURA_RANGEPROOF) {
+                    } else if (opcode == OP_JOTPRIVACY_RANGEPROOF) {
 #ifndef BUILD_BITCOIN_INTERNAL
                         // =========================================================
-                        // SOQ-P003 / SOQ-I011: SoquObscura range proof.
+                        // P003 / I011: JotPrivacy range proof.
                         // REJECT-PATH SCAFFOLDING — no confidential verifier ships.
                         //
                         // Stack layout the activation release will consume:
@@ -591,14 +591,14 @@ bool EvalScript(vector<vector<unsigned char> >& stack, const CScript& script, un
                         // Fiat-Shamir seed satisfies every check. Seeding the
                         // generators from consensus.latticeBPSeed is NECESSARY BUT
                         // NOT SUFFICIENT, because the relation remains homogeneous
-                        // with real generators. Bead: uv34 (SOQ-I011). The forgery
+                        // with real generators. Bead: uv34 (I011). The forgery
                         // class is pinned by the 18 degenerate vectors on the
                         // vendored corpus, two of whose three mutations are NON-ZERO,
                         // so a reject-if-all-zeros patch cannot satisfy it either.
                         //
                         // Posture mirrors witness v10, whose dispatch already carries
                         // this rule and fails closed with
-                        // SCRIPT_ERR_CONFIDENTIAL_USDSOQ_UNVERIFIED. The activation
+                        // SCRIPT_ERR_CONFIDENTIAL_USDJOT_UNVERIFIED. The activation
                         // release replaces this reject with real verification INSIDE
                         // this existing dispatch, so activation is a rules change and
                         // never a code-shape change (Gate 0 scaffolding ruling, bead
@@ -607,31 +607,31 @@ bool EvalScript(vector<vector<unsigned char> >& stack, const CScript& script, un
 
                         // Consensus gating: not active until soft-fork. The dormant
                         // posture is unchanged — to a node today the opcode does not
-                        // exist. DEPLOYMENT_SOQUOBSCURA is nStartTime=0/nTimeout=0 and
+                        // exist. DEPLOYMENT_JOTPRIVACY is nStartTime=0/nTimeout=0 and
                         // NOT_SCHEDULED on all four networks, so this is the branch
                         // every network takes, and the reject below is unreachable in
                         // production. Guarded by
                         // witness_version_allocation_tests::
-                        // soquobscura_must_stay_dormant_on_every_network.
-                        if (!(flags & SCRIPT_VERIFY_SOQUOBSCURA)) {
+                        // jotprivacy_must_stay_dormant_on_every_network.
+                        if (!(flags & SCRIPT_VERIFY_JOTPRIVACY)) {
                             return set_error(serror, SCRIPT_ERR_BAD_OPCODE);
                         }
 
                         // Active, and no verifier ships: FAIL CLOSED. There is
                         // deliberately no accept path and no stack push here.
                         return set_error(serror,
-                                         SCRIPT_ERR_SOQUOBSCURA_RANGEPROOF_UNVERIFIED);
+                                         SCRIPT_ERR_JOTPRIVACY_RANGEPROOF_UNVERIFIED);
 #else
                         // Consensus shared lib: latticebp verification not available.
                         // This opcode is a future soft-fork — reject in shared lib context.
                         return set_error(serror, SCRIPT_ERR_BAD_OPCODE);
 #endif // BUILD_BITCOIN_INTERNAL
-                    } else if (opcode == OP_USDSOQ_MINT ||
-                               opcode == OP_USDSOQ_BURN ||
-                               opcode == OP_USDSOQ_FREEZE ||
-                               opcode == OP_USDSOQ_ROTATE) {
+                    } else if (opcode == OP_USDJOT_MINT ||
+                               opcode == OP_USDJOT_BURN ||
+                               opcode == OP_USDJOT_FREEZE ||
+                               opcode == OP_USDJOT_ROTATE) {
                         // =========================================================
-                        // SOQ-AUD2-002: USDSOQ Stablecoin Authority Opcodes
+                        // AUD2-002: USDJOT Stablecoin Authority Opcodes
                         // Post-quantum Dilithium M-of-N authority verification.
                         //
                         // These opcodes ONLY verify authorization (signature checks).
@@ -650,9 +650,9 @@ bool EvalScript(vector<vector<unsigned char> >& stack, const CScript& script, un
                         // This prevents cross-opcode witness replay.
                         // =========================================================
 
-                        // BIP9 gate: reject if USDSOQ deployment not active
-                        if (!(flags & SCRIPT_VERIFY_USDSOQ)) {
-                            return set_error(serror, SCRIPT_ERR_USDSOQ_NOT_ACTIVE);
+                        // BIP9 gate: reject if USDJOT deployment not active
+                        if (!(flags & SCRIPT_VERIFY_USDJOT)) {
+                            return set_error(serror, SCRIPT_ERR_USDJOT_NOT_ACTIVE);
                         }
 
                         // Minimum stack: opcode_tag + payload + 1 sig + authority_set = 4
@@ -663,23 +663,23 @@ bool EvalScript(vector<vector<unsigned char> >& stack, const CScript& script, un
                         // Validate opcode_tag matches the actual opcode byte
                         const valtype& vchOpcodeTag = stacktop(-static_cast<int>(stack.size()));
                         if (vchOpcodeTag.size() != 1) {
-                            return set_error(serror, SCRIPT_ERR_USDSOQ_INVALID_OPCODE);
+                            return set_error(serror, SCRIPT_ERR_USDJOT_INVALID_OPCODE);
                         }
 
                         uint8_t expected_tag = 0;
-                        if (opcode == OP_USDSOQ_MINT)   expected_tag = 0x01;
-                        else if (opcode == OP_USDSOQ_BURN)   expected_tag = 0x02;
-                        else if (opcode == OP_USDSOQ_FREEZE) expected_tag = 0x03;
-                        else if (opcode == OP_USDSOQ_ROTATE) expected_tag = 0x04;
+                        if (opcode == OP_USDJOT_MINT)   expected_tag = 0x01;
+                        else if (opcode == OP_USDJOT_BURN)   expected_tag = 0x02;
+                        else if (opcode == OP_USDJOT_FREEZE) expected_tag = 0x03;
+                        else if (opcode == OP_USDJOT_ROTATE) expected_tag = 0x04;
 
                         if (vchOpcodeTag[0] != expected_tag) {
-                            return set_error(serror, SCRIPT_ERR_USDSOQ_INVALID_OPCODE);
+                            return set_error(serror, SCRIPT_ERR_USDJOT_INVALID_OPCODE);
                         }
 
                         // Extract authority pubkey set (bottom of stack after opcode_tag)
                         // and payload (second from bottom).
                         // The witness validator in ConnectBlock will perform the actual
-                        // authority M-of-N verification using CUSDSOQAuthority.
+                        // authority M-of-N verification using CUSDJOTAuthority.
                         //
                         // At the EvalScript level, we validate:
                         //   1. Correct opcode_tag binding
@@ -689,7 +689,7 @@ bool EvalScript(vector<vector<unsigned char> >& stack, const CScript& script, un
                         //
                         // Full M-of-N Dilithium sig verification is deferred to
                         // ConnectBlock() which has access to the chain-state
-                        // authority key set (CUSDSOQAuthority from CCoinsViewCache).
+                        // authority key set (CUSDJOTAuthority from CCoinsViewCache).
 
                         // Validate payload size bounds
                         const valtype& vchPayload = stacktop(-static_cast<int>(stack.size()) + 1);
@@ -699,14 +699,14 @@ bool EvalScript(vector<vector<unsigned char> >& stack, const CScript& script, un
                         // FREEZE payload: txid (32 bytes) + vout index (4 bytes) = 36 bytes
                         // ROTATE payload: new_threshold (4 bytes) + new_key_count (4 bytes) + keys
                         if (vchPayload.empty() || vchPayload.size() > 65536) {
-                            return set_error(serror, SCRIPT_ERR_USDSOQ_INVALID_OPCODE);
+                            return set_error(serror, SCRIPT_ERR_USDJOT_INVALID_OPCODE);
                         }
 
                         // Validate at least one signature is present between
                         // payload and authority_set
                         size_t n_sigs = stack.size() - 3;  // total - tag - payload - authset
                         if (n_sigs == 0) {
-                            return set_error(serror, SCRIPT_ERR_USDSOQ_AUTHORITY_FAILED);
+                            return set_error(serror, SCRIPT_ERR_USDJOT_AUTHORITY_FAILED);
                         }
 
                         // Validate each signature blob is Dilithium-sized (2420 bytes)
@@ -714,13 +714,13 @@ bool EvalScript(vector<vector<unsigned char> >& stack, const CScript& script, un
                         for (size_t i = 0; i < n_sigs; ++i) {
                             const valtype& vchSig = stacktop(-static_cast<int>(stack.size()) + 2 + static_cast<int>(i));
                             if (vchSig.size() != 2420) {
-                                return set_error(serror, SCRIPT_ERR_USDSOQ_AUTHORITY_FAILED);
+                                return set_error(serror, SCRIPT_ERR_USDJOT_AUTHORITY_FAILED);
                             }
                         }
 
                         // Pop all items and push true
                         // The actual authority verification happens in ConnectBlock()
-                        // where we have access to the chain-state CUSDSOQAuthority.
+                        // where we have access to the chain-state CUSDJOTAuthority.
                         size_t items_to_pop = stack.size();
                         for (size_t i = 0; i < items_to_pop; ++i) {
                             popstack(stack);
@@ -728,7 +728,7 @@ bool EvalScript(vector<vector<unsigned char> >& stack, const CScript& script, un
                         stack.push_back(valtype(1, 1)); // true
 
                     } else if (opcode == 0xfb) {        // OP_CHECKDILITHIUMSIG
-                        // SOQ-I003: OP_CHECKDILITHIUMSIG (0xfb) is DEPRECATED.
+                        // I003: OP_CHECKDILITHIUMSIG (0xfb) is DEPRECATED.
                         // Dilithium signature verification is performed INLINE by
                         // VerifyScript() in the consensus path (interpreter.cpp L560+).
                         // This EvalScript handler was redundant and only reachable from
@@ -746,7 +746,7 @@ bool EvalScript(vector<vector<unsigned char> >& stack, const CScript& script, un
                         //
                         // Stack: <vch1> <vch2> → <vch1 || vch2>
                         //
-                        // SECURITY NOTE (SOQ-COV-008): OP_CAT enables recursive covenants
+                        // SECURITY NOTE (COV-008): OP_CAT enables recursive covenants
                         // when combined with CTV or CSFS (e.g., CAT+SHA256+CTV creates a
                         // covenant chain). This is INTENTIONAL on Jotcoin. Recursive depth
                         // is bounded by the number of pre-committed UTXOs in the chain,
@@ -870,7 +870,7 @@ bool EvalScript(vector<vector<unsigned char> >& stack, const CScript& script, un
                             // in the codebase. Single SHA256 was a deviation that would
                             // cause oracle contracts to always fail if the oracle used
                             // the standard Hash() helper to sign.
-                            // SECURITY NOTE (SOQ-COV-006): double-SHA256 (Hash) not single.
+                            // SECURITY NOTE (COV-006): double-SHA256 (Hash) not single.
                             uint256 msgHash = Hash(vchMsg.begin(), vchMsg.end());
 
                             // Verify Dilithium signature over SHA256(msg)
@@ -1344,7 +1344,7 @@ bool EvalScript(vector<vector<unsigned char> >& stack, const CScript& script, un
 }
 
 
-// SOQ-COV-010 [HIGH] — CountWitnessSigOps: sigop accounting for witness programs
+// COV-010 [HIGH] — CountWitnessSigOps: sigop accounting for witness programs
 // ================================================================================
 // Background: This function was a stub returning 0. With CTV, APO, and CSFS now
 // active on stagenet, a block could contain an unbounded number of Dilithium
@@ -1365,7 +1365,7 @@ bool EvalScript(vector<vector<unsigned char> >& stack, const CScript& script, un
 //       OP_CHECKSIGFROMSTACK / OP_CHECKDILITHIUMKEYHASH = 1 sigop each,
 //       but ONLY under their activation flags (see below).
 //
-//   Witness v1..v5 (PAT, LatticeFold, Lattice-BP++, USDSOQ authority):
+//   Witness v1..v5 (PAT, LatticeFold, Lattice-BP++, USDJOT authority):
 //     → 1 sigop per input. These programs perform at most one aggregate
 //       signature verification per input (PAT = aggregated, not per-key).
 //
@@ -1466,9 +1466,9 @@ static WitnessV11Scan ScanWitnessV11Script(const CScript& script, unsigned int f
             if (scan.refusal == SCRIPT_ERR_OK) {
                 // The asset and attestation opcodes keep the error witness
                 // version 6 gives them; every other refused byte has one error.
-                const bool fAsset = (op == OP_USDSOQ_MINT || op == OP_USDSOQ_BURN ||
-                                     op == OP_USDSOQ_FREEZE || op == OP_USDSOQ_ROTATE ||
-                                     op == OP_SOQUOBSCURA_RANGEPROOF || op == OP_CHECKFOLDPROOF ||
+                const bool fAsset = (op == OP_USDJOT_MINT || op == OP_USDJOT_BURN ||
+                                     op == OP_USDJOT_FREEZE || op == OP_USDJOT_ROTATE ||
+                                     op == OP_JOTPRIVACY_RANGEPROOF || op == OP_CHECKFOLDPROOF ||
                                      op == OP_CHECKPATAGG);
                 scan.refusal = fAsset ? SCRIPT_ERR_BAD_OPCODE : SCRIPT_ERR_DISALLOWED_OPCODE;
             }
@@ -1497,7 +1497,7 @@ size_t CountWitnessSigOps(const CScript& scriptSig, const CScript& scriptPubKey,
         if (witnessversion == 0) {
             if (witnessprogram.size() == 20) {
                 // P2WPKH: implicit single Dilithium verify
-                // SECURITY NOTE (SOQ-COV-010): Each P2WPKH input commits
+                // SECURITY NOTE (COV-010): Each P2WPKH input commits
                 // exactly 1 sigop to the block budget, matching the
                 // legacy P2PKH cost. This prevents batch-filling attacks.
                 return SIGOPS_PER_CHECKSIG;
@@ -1505,7 +1505,7 @@ size_t CountWitnessSigOps(const CScript& scriptSig, const CScript& scriptPubKey,
             if (witnessprogram.size() == 32 && witness != nullptr && !witness->stack.empty()) {
                 // P2WSH: count sig-verification opcodes in the witness script
                 // The witness script is always the last stack item.
-                // SECURITY NOTE (SOQ-COV-010): We count OP_CHECKSIG,
+                // SECURITY NOTE (COV-010): We count OP_CHECKSIG,
                 // OP_CHECKSIGVERIFY, and OP_CHECKMULTISIG/VERIFY in the
                 // redeemScript, plus OP_CHECKSIGFROMSTACK and
                 // OP_CHECKDILITHIUMKEYHASH under their activation flags
@@ -1520,8 +1520,8 @@ size_t CountWitnessSigOps(const CScript& scriptSig, const CScript& scriptPubKey,
         }
 
         if (witnessversion >= 1 && witnessversion <= 5) {
-            // SECURITY NOTE (SOQ-COV-010): Witness v1 (Dilithium taproot-style),
-            // v2 (PAT aggregate), v3 (LatticeFold), v4 (Lattice-BP++), v5 (USDSOQ)
+            // SECURITY NOTE (COV-010): Witness v1 (Dilithium taproot-style),
+            // v2 (PAT aggregate), v3 (LatticeFold), v4 (Lattice-BP++), v5 (USDJOT)
             // each perform at most one aggregate verification per input.
             // Budget 1 sigop per input for these program types.
             // This is conservative: PAT aggregation means N keys → 1 verify,
@@ -1530,7 +1530,7 @@ size_t CountWitnessSigOps(const CScript& scriptSig, const CScript& scriptPubKey,
             return SIGOPS_PER_CHECKSIG;
         }
 
-        // SOQ-AUD2-009: Witness v6 (P2WSH-Dilithium) — count sigops in the witnessScript.
+        // AUD2-009: Witness v6 (P2WSH-Dilithium) — count sigops in the witnessScript.
         // The witnessScript is the second-to-last stack item (pubkey is last).
         // This mirrors Bitcoin Core's P2WSH sigop accounting for witness v0.
         if (witnessversion == 6 && witness != nullptr && witness->stack.size() >= 2) {
@@ -1568,8 +1568,8 @@ size_t CountWitnessSigOps(const CScript& scriptSig, const CScript& scriptPubKey,
 
         // ⚠️ v7, v8 and v9 ARE ALLOCATED and are charged nothing. This comment used
         // to read "witness v7+: unknown future program", which stopped being true
-        // when USDSOQ and BTCSOQ took those versions. v7 (USDSOQ holding) and v8
-        // (BTCSOQ holding) spend through the SAME single-key Dilithium path as v1,
+        // when USDJOT and BTCJOT took those versions. v7 (USDJOT holding) and v8
+        // (BTCJOT holding) spend through the SAME single-key Dilithium path as v1,
         // so each performs a real ML-DSA-44 verification while v1 doing identical
         // work is charged 1. v9 is default-deny here, but an authority tx skips
         // per-input script verification entirely and is checked M-of-N in
@@ -1612,7 +1612,7 @@ static bool CheckWitnessItemBounds(std::vector<valtype>::const_iterator itemsBeg
 
 namespace
 {
-// SECURITY NOTE (SOQ-COV-001): the integer fields of the template hash are
+// SECURITY NOTE (COV-001): the integer fields of the template hash are
 // written in explicit little-endian byte order, NOT via reinterpret_cast. The
 // hash is then the same on every architecture (x86 LE, ARM, MIPS BE), which
 // prevents consensus splits in mixed-hardware deployments.
@@ -1684,9 +1684,9 @@ TemplateHashParts::TemplateHashParts(const CTransaction& tx)
         for (const auto& txout : tx.vout) {
             WriteLE64(ssOut, txout.nValue);
             // CTxOut migration Phase 4: the nVisibility/nAssetType bytes were removed from the
-            // CTV output commitment. SOQ-COV-012's asset-substitution protection is preserved by
+            // CTV output commitment. COV-012's asset-substitution protection is preserved by
             // the scriptPubKey itself being committed below — asset is now the witness version
-            // (JOT=v1, USDSOQ=v7, confidential=v4), so a different asset = a different script =
+            // (JOT=v1, USDJOT=v7, confidential=v4), so a different asset = a different script =
             // a different hash. (Must match the byte-less reimpl serTxOutCtv.)
             WriteLE32(ssOut, (uint32_t)txout.scriptPubKey.size());
             if (!txout.scriptPubKey.empty()) {
@@ -1769,7 +1769,7 @@ uint256 SignatureHash(const CScript& scriptCode, const CTransaction& txTo, unsig
             (baseHashType == SIGHASH_ANYPREVOUT ||
              baseHashType == SIGHASH_ANYPREVOUTANYSCRIPT)) {
 
-            // SECURITY NOTE (SOQ-COV-003): Reject ANYONECANPAY combined with APO.
+            // SECURITY NOTE (COV-003): Reject ANYONECANPAY combined with APO.
             // SIGHASH_ANYONECANPAY (0x80) + SIGHASH_ANYPREVOUT (0x41) = 0xC1.
             // Both strip prevout context; the combination is undefined in BIP 118
             // and produces a sighash that commits to neither the specific input
@@ -1830,7 +1830,7 @@ uint256 SignatureHash(const CScript& scriptCode, const CTransaction& txTo, unsig
 
             ss << amount;
 
-            // SECURITY NOTE (SOQ-COV-004): ANYPREVOUTANYSCRIPT commits to `amount`
+            // SECURITY NOTE (COV-004): ANYPREVOUTANYSCRIPT commits to `amount`
             // but not to the specific prevout. This is intentional for eltoo rebinding:
             // the signature is valid for any UTXO with the same amount and output script
             // pattern, enabling update transaction rebinding across channel states.
@@ -1999,9 +1999,9 @@ uint256 SignatureHash(const CScript& scriptCode, const CTransaction& txTo, unsig
 
 // Strict post-quantum script verification — ECDSA paths completely removed
 // Active EvalScript opcodes: OP_CHECKFOLDPROOF (0xfc), OP_CHECKPATAGG (0xfd),
-//   OP_SOQUOBSCURA_RANGEPROOF (0xfa), OP_USDSOQ_MINT/BURN/FREEZE/ROTATE (0xf4-0xf7)
-// Deprecated (SOQ-I002): OP_RESERVED_BATCHSIG (0xfe) — replaced by LatticeFold
-// Deprecated (SOQ-I003): OP_CHECKDILITHIUMSIG (0xfb) — redundant, inline in VerifyScript
+//   OP_JOTPRIVACY_RANGEPROOF (0xfa), OP_USDJOT_MINT/BURN/FREEZE/ROTATE (0xf4-0xf7)
+// Deprecated (I002): OP_RESERVED_BATCHSIG (0xfe) — replaced by LatticeFold
+// Deprecated (I003): OP_CHECKDILITHIUMSIG (0xfb) — redundant, inline in VerifyScript
 // Dilithium verification: performed inline by VerifyScript (witness v0/v1)
 // The opcodes a witness v6 (P2WSH-Dilithium) witnessScript may carry.
 //
@@ -2074,7 +2074,7 @@ bool VerifyScript(const CScript& scriptSig, const CScript& scriptPubKey, const C
     bool is_op_return = (scriptPubKey.size() > 0 && scriptPubKey[0] == OP_RETURN);
 
     // BIP141-style future witness version extensibility (v4 through v16).
-    // v2 = PAT aggregation (SOQ-P001), v3 = LatticeFold+ batch verification (SOQ-P002),
+    // v2 = PAT aggregation (P001), v3 = LatticeFold+ batch verification (P002),
     // v4-v16 = future soft fork extensibility (anyone-can-spend until activated).
     bool is_pat = (scriptPubKey.size() == 34 &&
                    scriptPubKey[0] == OP_2 &&
@@ -2084,20 +2084,20 @@ bool VerifyScript(const CScript& scriptSig, const CScript& scriptPubKey, const C
                            scriptPubKey[0] == OP_3 &&
                            scriptPubKey[1] == 32);
 
-    // SOQ-P003: Lattice-BP++ Range Proofs (witness v4)
+    // P003: Lattice-BP++ Range Proofs (witness v4)
     bool is_latticebp_witness = (scriptPubKey.size() == 34 &&
                                  scriptPubKey[0] == OP_4 &&
                                  scriptPubKey[1] == 32);
 
-    // SOQ-AUD2-002: USDSOQ Stablecoin Authority (witness v5)
-    // Same soft fork pattern: when SCRIPT_VERIFY_USDSOQ is not set,
+    // AUD2-002: USDJOT Stablecoin Authority (witness v5)
+    // Same soft fork pattern: when SCRIPT_VERIFY_USDJOT is not set,
     // v5 outputs are anyone-can-spend. When active, we route to the
-    // appropriate OP_USDSOQ_* handler based on the witness opcode_tag.
-    bool is_usdsoq_witness = (scriptPubKey.size() == 34 &&
+    // appropriate OP_USDJOT_* handler based on the witness opcode_tag.
+    bool is_usdjot_witness = (scriptPubKey.size() == 34 &&
                                scriptPubKey[0] == OP_5 &&
                                scriptPubKey[1] == 32);
 
-    // SOQ-AUD2-009: P2WSH-Dilithium (witness v6) — script execution
+    // AUD2-009: P2WSH-Dilithium (witness v6) — script execution
     // When SCRIPT_VERIFY_P2WSH_DILITHIUM is set, v6 programs execute the witnessScript
     // via EvalScript, under the opcode set of IsWitnessV6ScriptOpcode.
     // When not set, v6 is anyone-can-spend (soft-fork safe). See DL-P2WSH-DILITHIUM.md.
@@ -2105,40 +2105,40 @@ bool VerifyScript(const CScript& scriptSig, const CScript& scriptPubKey, const C
                                scriptPubKey[0] == OP_6 &&
                                scriptPubKey[1] == 32);
 
-    // CTxOut migration Phase 3: USDSOQ holding (witness v7). A v7 output holds USDSOQ value
+    // CTxOut migration Phase 3: USDJOT holding (witness v7). A v7 output holds USDJOT value
     // and is spent via the SAME audited v1 single-key Dilithium path (below); the witness
-    // version is the asset discriminator (CTxOut::IsUSDSOQ). Gated by SCRIPT_VERIFY_USDSOQ
+    // version is the asset discriminator (CTxOut::IsUSDJOT). Gated by SCRIPT_VERIFY_USDJOT
     // (soft-fork safe — anyone-can-spend until active).
-    bool is_usdsoq_holding = (scriptPubKey.size() == 34 &&
+    bool is_usdjot_holding = (scriptPubKey.size() == 34 &&
                               scriptPubKey[0] == OP_7 &&
                               scriptPubKey[1] == 32);
 
-    // DL-BTCSOQ-CONSENSUS-NATIVE (Step 2D): BTCSOQ holding (witness v8). A v8
-    // output holds BTCSOQ value and is spent via the SAME audited v1 single-key
-    // Dilithium path as v7 USDSOQ; the witness version is the asset
-    // discriminator (CTxOut::IsBTCSOQ). Gated by SCRIPT_VERIFY_BTCSOQ
+    // DL-BTCJOT-CONSENSUS-NATIVE (Step 2D): BTCJOT holding (witness v8). A v8
+    // output holds BTCJOT value and is spent via the SAME audited v1 single-key
+    // Dilithium path as v7 USDJOT; the witness version is the asset
+    // discriminator (CTxOut::IsBTCJOT). Gated by SCRIPT_VERIFY_BTCJOT
     // (soft-fork safe — anyone-can-spend until active).
-    bool is_btcsoq_holding = (scriptPubKey.size() == 34 &&
+    bool is_btcjot_holding = (scriptPubKey.size() == 34 &&
                               scriptPubKey[0] == OP_8 &&
                               scriptPubKey[1] == 32);
 
-    // DL-BTCSOQ-CONSENSUS-NATIVE (Step 2D): BTCSOQ authority marker (witness
+    // DL-BTCJOT-CONSENSUS-NATIVE (Step 2D): BTCJOT authority marker (witness
     // v9). Authority transactions are verified whole-tx in ConnectBlock
     // (M-of-N ML-DSA over the sighash) and SKIP per-input script verification
     // entirely (CheckInputs), so any v9 spend that reaches VerifyScript is by
     // definition a NON-authority spend — which consensus forbids
-    // (bad-btcsoq-marker-spend). The script layer therefore default-denies.
-    bool is_btcsoq_authority = (scriptPubKey.size() == 34 &&
+    // (bad-btcjot-marker-spend). The script layer therefore default-denies.
+    bool is_btcjot_authority = (scriptPubKey.size() == 34 &&
                                 scriptPubKey[0] == OP_9 &&
                                 scriptPubKey[1] == 32);
 
     // Future witness versions (v12-v16): anyone-can-spend until soft fork.
-    // NOTE: v6 (P2WSH-Dilithium), v7 (USDSOQ holding), v8 (BTCSOQ holding)
-    // and v9 (BTCSOQ authority marker) are carved out above.
-    // Witness v10 is ALLOCATED: confidential USDSOQ (SOQ-ARCH-004), gated on
-    // DEPLOYMENT_USDSOQ and DEPLOYMENT_SOQUOBSCURA together (the compound gate
+    // NOTE: v6 (P2WSH-Dilithium), v7 (USDJOT holding), v8 (BTCJOT holding)
+    // and v9 (BTCJOT authority marker) are carved out above.
+    // Witness v10 is ALLOCATED: confidential USDJOT (ARCH-004), gated on
+    // DEPLOYMENT_USDJOT and DEPLOYMENT_JOTPRIVACY together (the compound gate
     // in the dispatch below). It is not a generic future version (bead jzg0).
-    bool is_confidential_usdsoq_witness = (scriptPubKey.size() == 34 &&
+    bool is_confidential_usdjot_witness = (scriptPubKey.size() == 34 &&
                                            scriptPubKey[0] == OP_10 &&
                                            scriptPubKey[1] == 32);
     // Witness version 11: the program is the SHA-256 of one committed witness
@@ -2153,12 +2153,12 @@ bool VerifyScript(const CScript& scriptSig, const CScript& scriptPubKey, const C
                               scriptPubKey[0] <= OP_16 &&
                               scriptPubKey[1] == 32);
 
-    if (!is_dilithium && !is_op_return && !is_future_witness && !is_pat && !is_latticefold && !is_latticebp_witness && !is_usdsoq_witness && !is_p2wsh_dilithium && !is_usdsoq_holding && !is_btcsoq_holding && !is_btcsoq_authority && !is_confidential_usdsoq_witness && !is_witness_v11) {
+    if (!is_dilithium && !is_op_return && !is_future_witness && !is_pat && !is_latticefold && !is_latticebp_witness && !is_usdjot_witness && !is_p2wsh_dilithium && !is_usdjot_holding && !is_btcjot_holding && !is_btcjot_authority && !is_confidential_usdjot_witness && !is_witness_v11) {
         return set_error(serror, SCRIPT_ERR_DISALLOWED_CLASSICAL_CRYPTO);
     }
 
     // =========================================================================
-    // SOQ-P001: PAT Aggregation (witness v2)
+    // P001: PAT Aggregation (witness v2)
     // Same soft fork pattern as Dilithium: when SCRIPT_VERIFY_PAT is not set,
     // v2 outputs are anyone-can-spend (soft fork safe). When active, we verify
     // the PAT aggregation proof from the witness stack via EvalScript's handler.
@@ -2194,7 +2194,7 @@ bool VerifyScript(const CScript& scriptSig, const CScript& scriptPubKey, const C
     }
 
     // =========================================================================
-    // SOQ-P002: LatticeFold+ Batch Verification (witness v3)
+    // P002: LatticeFold+ Batch Verification (witness v3)
     // Same soft fork pattern: when SCRIPT_VERIFY_LATTICEFOLD is not set,
     // v3 outputs are anyone-can-spend. When active, we verify the LatticeFold+
     // proof with external binding (sighash + pubkey_hash).
@@ -2204,7 +2204,7 @@ bool VerifyScript(const CScript& scriptSig, const CScript& scriptPubKey, const C
             return set_success(serror);  // Not active yet — anyone-can-spend
         }
 
-        // LatticeFold witness stack layout (SOQ-A005 redesign):
+        // LatticeFold witness stack layout (A005 redesign):
         // [0] = proof_blob
         // [1] = pubkey_hash (32 bytes)
         // [2] = n_sigs (serialized integer)
@@ -2242,7 +2242,7 @@ bool VerifyScript(const CScript& scriptSig, const CScript& scriptPubKey, const C
     // (doc/specifications/WITNESS_VERSION_FORK_CLASS.md section 5), and only
     // the funds paid into the output are at risk.
     if (is_latticebp_witness) {
-        if (!(flags & SCRIPT_VERIFY_SOQUOBSCURA)) {
+        if (!(flags & SCRIPT_VERIFY_JOTPRIVACY)) {
             return set_success(serror);  // Not active yet — anyone-can-spend
         }
 
@@ -2254,10 +2254,10 @@ bool VerifyScript(const CScript& scriptSig, const CScript& scriptPubKey, const C
             return set_error(serror, SCRIPT_ERR_WITNESS_PROGRAM_MISMATCH);
         }
 
-        // Delegate to EvalScript's OP_SOQUOBSCURA_RANGEPROOF handler
+        // Delegate to EvalScript's OP_JOTPRIVACY_RANGEPROOF handler
         std::vector<std::vector<unsigned char>> evalStack(witness->stack.begin(), witness->stack.end());
         CScript lbpScript;
-        lbpScript << OP_SOQUOBSCURA_RANGEPROOF;
+        lbpScript << OP_JOTPRIVACY_RANGEPROOF;
 
         if (!EvalScript(evalStack, lbpScript, flags, checker, SIGVERSION_WITNESS_V0, serror)) {
             return false;  // serror already set by EvalScript
@@ -2267,12 +2267,12 @@ bool VerifyScript(const CScript& scriptSig, const CScript& scriptPubKey, const C
     }
 
     // =========================================================================
-    // SOQ-AUD2-002: USDSOQ Authority (witness v5)
+    // AUD2-002: USDJOT Authority (witness v5)
     // Same soft fork pattern: BIP9 gate → anyone-can-spend → dispatch.
-    // The witness opcode_tag byte determines which OP_USDSOQ_* handler runs.
+    // The witness opcode_tag byte determines which OP_USDJOT_* handler runs.
     // =========================================================================
-    if (is_usdsoq_witness) {
-        if (!(flags & SCRIPT_VERIFY_USDSOQ)) {
+    if (is_usdjot_witness) {
+        if (!(flags & SCRIPT_VERIFY_USDJOT)) {
             return set_success(serror);  // Not active yet — anyone-can-spend
         }
 
@@ -2281,28 +2281,28 @@ bool VerifyScript(const CScript& scriptSig, const CScript& scriptPubKey, const C
             return set_error(serror, SCRIPT_ERR_WITNESS_PROGRAM_MISMATCH);
         }
 
-        // Determine which USDSOQ opcode to dispatch from the witness opcode_tag
+        // Determine which USDJOT opcode to dispatch from the witness opcode_tag
         const std::vector<unsigned char>& tagItem = witness->stack[0];
         if (tagItem.size() != 1) {
-            return set_error(serror, SCRIPT_ERR_USDSOQ_INVALID_OPCODE);
+            return set_error(serror, SCRIPT_ERR_USDJOT_INVALID_OPCODE);
         }
 
-        opcodetype usdsoq_opcode;
+        opcodetype usdjot_opcode;
         switch (tagItem[0]) {
-            case 0x01: usdsoq_opcode = OP_USDSOQ_MINT;   break;
-            case 0x02: usdsoq_opcode = OP_USDSOQ_BURN;   break;
-            case 0x03: usdsoq_opcode = OP_USDSOQ_FREEZE; break;
-            case 0x04: usdsoq_opcode = OP_USDSOQ_ROTATE; break;
+            case 0x01: usdjot_opcode = OP_USDJOT_MINT;   break;
+            case 0x02: usdjot_opcode = OP_USDJOT_BURN;   break;
+            case 0x03: usdjot_opcode = OP_USDJOT_FREEZE; break;
+            case 0x04: usdjot_opcode = OP_USDJOT_ROTATE; break;
             default:
-                return set_error(serror, SCRIPT_ERR_USDSOQ_INVALID_OPCODE);
+                return set_error(serror, SCRIPT_ERR_USDJOT_INVALID_OPCODE);
         }
 
-        // Delegate to EvalScript's USDSOQ handler
+        // Delegate to EvalScript's USDJOT handler
         std::vector<std::vector<unsigned char>> evalStack(witness->stack.begin(), witness->stack.end());
-        CScript usdsoqScript;
-        usdsoqScript << usdsoq_opcode;
+        CScript usdjotScript;
+        usdjotScript << usdjot_opcode;
 
-        if (!EvalScript(evalStack, usdsoqScript, flags, checker, SIGVERSION_WITNESS_V0, serror)) {
+        if (!EvalScript(evalStack, usdjotScript, flags, checker, SIGVERSION_WITNESS_V0, serror)) {
             return false;  // serror already set by EvalScript
         }
 
@@ -2310,7 +2310,7 @@ bool VerifyScript(const CScript& scriptSig, const CScript& scriptPubKey, const C
     }
 
     // =========================================================================
-    // SOQ-AUD2-009: P2WSH-Dilithium (witness v6) — Covenant Script Execution
+    // AUD2-009: P2WSH-Dilithium (witness v6) — Covenant Script Execution
     // Same soft fork pattern: BIP9 gate → anyone-can-spend → full P2WSH dispatch.
     // Witness stack layout (Jotcoin P2WSH-Dilithium):
     //   [0..n-3] = satisfaction items (stack data for the script)
@@ -2371,22 +2371,22 @@ bool VerifyScript(const CScript& scriptSig, const CScript& scriptPubKey, const C
         // deployments — for two reasons, which do not apply to the same
         // opcodes:
         //
-        //   * OP_CHECKFOLDPROOF and the four USDSOQ opcodes are flag-gated
+        //   * OP_CHECKFOLDPROOF and the four USDJOT opcodes are flag-gated
         //     inside EvalScript and EXECUTE once their flag is set.
         //     OP_CHECKFOLDPROOF answers BAD_OPCODE while
-        //     SCRIPT_VERIFY_LATTICEFOLD is clear (:364); the USDSOQ four answer
-        //     the DISTINCT error SCRIPT_ERR_USDSOQ_NOT_ACTIVE while
-        //     SCRIPT_VERIFY_USDSOQ is clear (:514). Different error codes, one
+        //     SCRIPT_VERIFY_LATTICEFOLD is clear (:364); the USDJOT four answer
+        //     the DISTINCT error SCRIPT_ERR_USDJOT_NOT_ACTIVE while
+        //     SCRIPT_VERIFY_USDJOT is clear (:514). Different error codes, one
         //     shape: reachable from a v6 script, that is a rule that FAILS
         //     before an asset activation and SUCCEEDS after it, a loosening,
         //     which would make every asset activation that follows
         //     P2WSH-Dilithium a hard fork. Rejecting the opcode's presence in
         //     every state is a rule the activation release keeps, so it stays
         //     a soft fork.
-        //   * OP_SOQUOBSCURA_RANGEPROOF answers BAD_OPCODE while
-        //     SCRIPT_VERIFY_SOQUOBSCURA is clear (:476) but does NOT execute
+        //   * OP_JOTPRIVACY_RANGEPROOF answers BAD_OPCODE while
+        //     SCRIPT_VERIFY_JOTPRIVACY is clear (:476) but does NOT execute
         //     once it is set: it fails closed with
-        //     SCRIPT_ERR_SOQUOBSCURA_RANGEPROOF_UNVERIFIED and has deliberately
+        //     SCRIPT_ERR_JOTPRIVACY_RANGEPROOF_UNVERIFIED and has deliberately
         //     no accept path (:481). It cannot loosen while that holds, so it
         //     is banned here as a tightening in its own right. Banning it now
         //     is what keeps the ban free on the release that ships a verifier.
@@ -2414,9 +2414,9 @@ bool VerifyScript(const CScript& scriptSig, const CScript& scriptPubKey, const C
                 if (!witnessScript.GetOp(pc, op, pushIgnored)) {
                     return set_error(serror, SCRIPT_ERR_BAD_OPCODE);
                 }
-                if (op == OP_USDSOQ_MINT || op == OP_USDSOQ_BURN ||
-                    op == OP_USDSOQ_FREEZE || op == OP_USDSOQ_ROTATE ||
-                    op == OP_SOQUOBSCURA_RANGEPROOF || op == OP_CHECKFOLDPROOF ||
+                if (op == OP_USDJOT_MINT || op == OP_USDJOT_BURN ||
+                    op == OP_USDJOT_FREEZE || op == OP_USDJOT_ROTATE ||
+                    op == OP_JOTPRIVACY_RANGEPROOF || op == OP_CHECKFOLDPROOF ||
                     op == OP_CHECKPATAGG) {
                     return set_error(serror, SCRIPT_ERR_BAD_OPCODE);
                 }
@@ -2447,55 +2447,55 @@ bool VerifyScript(const CScript& scriptSig, const CScript& scriptPubKey, const C
     // Future witness versions (v7-v16): consensus-valid, no validation performed.
     // SECURITY NOTE: Coins sent to these outputs are anyone-can-spend at
     // the consensus layer until a soft fork adds validation rules.
-    // CTxOut migration Phase 3: USDSOQ holding (witness v7).
-    if (is_usdsoq_holding) {
-        if (!(flags & SCRIPT_VERIFY_USDSOQ)) {
+    // CTxOut migration Phase 3: USDJOT holding (witness v7).
+    if (is_usdjot_holding) {
+        if (!(flags & SCRIPT_VERIFY_USDJOT)) {
             return set_success(serror);  // Not active yet — anyone-can-spend (soft-fork safe)
         }
-        // Active: a v7 USDSOQ holding spends EXACTLY like a v1 single-key Dilithium output —
+        // Active: a v7 USDJOT holding spends EXACTLY like a v1 single-key Dilithium output —
         // witness [sig, pubkey], SHA256(pubkey) == the 32-byte program, CheckSig over scriptPubKey.
         // Fall through to the Dilithium verification below (no duplicate crypto). The asset type
-        // (USDSOQ) is carried by the v7 version itself (IsUSDSOQ) and enforced in ConnectBlock.
+        // (USDJOT) is carried by the v7 version itself (IsUSDJOT) and enforced in ConnectBlock.
     }
 
-    // DL-BTCSOQ-CONSENSUS-NATIVE (Step 2D): BTCSOQ holding (witness v8) —
+    // DL-BTCJOT-CONSENSUS-NATIVE (Step 2D): BTCJOT holding (witness v8) —
     // identical pattern to v7 above: flag-gated, then the audited single-key
     // Dilithium fall-through. Ownership is post-quantum (ML-DSA-44); value
     // conservation and mint/burn authorization are enforced in ConnectBlock.
-    if (is_btcsoq_holding) {
-        if (!(flags & SCRIPT_VERIFY_BTCSOQ)) {
+    if (is_btcjot_holding) {
+        if (!(flags & SCRIPT_VERIFY_BTCJOT)) {
             return set_success(serror);  // Not active yet — anyone-can-spend (soft-fork safe)
         }
         // Fall through to the Dilithium verification below.
     }
 
-    // DL-BTCSOQ-CONSENSUS-NATIVE (Step 2D): BTCSOQ authority marker (witness
+    // DL-BTCJOT-CONSENSUS-NATIVE (Step 2D): BTCJOT authority marker (witness
     // v9). Default-deny when active: authority txs never reach VerifyScript
     // (whole-tx skip in CheckInputs + full M-of-N verification in
     // ConnectBlock), so anything evaluated here is a non-authority spend of
     // the marker chain, which consensus already rejects
-    // (bad-btcsoq-marker-spend). Rejecting here too keeps the script layer,
+    // (bad-btcjot-marker-spend). Rejecting here too keeps the script layer,
     // mempool, and consensus aligned in the same direction.
-    if (is_btcsoq_authority) {
-        if (!(flags & SCRIPT_VERIFY_BTCSOQ)) {
+    if (is_btcjot_authority) {
+        if (!(flags & SCRIPT_VERIFY_BTCJOT)) {
             return set_success(serror);  // Not active yet — anyone-can-spend (soft-fork safe)
         }
-        return set_error(serror, SCRIPT_ERR_BTCSOQ_MARKER_SPEND);
+        return set_error(serror, SCRIPT_ERR_BTCJOT_MARKER_SPEND);
     }
 
-    // Witness v10: confidential USDSOQ (bead jzg0, Gate 0 ruling r0vn).
+    // Witness v10: confidential USDJOT (bead jzg0, Gate 0 ruling r0vn).
     // Dormant posture matches every allocated sibling. When BOTH gating
     // deployments are active the spend FAILS CLOSED, because the confidential
-    // verifier is deliberately not shipped (SOQ-I011: the in-tree range
+    // verifier is deliberately not shipped (I011: the in-tree range
     // verifier does not bind the amount — do not route to it). The activation
-    // release that schedules SOQUOBSCURA + USDSOQ replaces this reject with
+    // release that schedules JOTPRIVACY + USDJOT replaces this reject with
     // real verification; the scaffolding exists so activation is a rules
     // change inside an existing dispatch, never a code-shape change.
-    if (is_confidential_usdsoq_witness) {
-        if (!(flags & SCRIPT_VERIFY_USDSOQ) || !(flags & SCRIPT_VERIFY_SOQUOBSCURA)) {
+    if (is_confidential_usdjot_witness) {
+        if (!(flags & SCRIPT_VERIFY_USDJOT) || !(flags & SCRIPT_VERIFY_JOTPRIVACY)) {
             return set_success(serror);  // Not active yet — anyone-can-spend (soft-fork safe)
         }
-        return set_error(serror, SCRIPT_ERR_CONFIDENTIAL_USDSOQ_UNVERIFIED);
+        return set_error(serror, SCRIPT_ERR_CONFIDENTIAL_USDJOT_UNVERIFIED);
     }
 
     // =========================================================================
@@ -2611,15 +2611,15 @@ bool VerifyScript(const CScript& scriptSig, const CScript& scriptPubKey, const C
     }
 
     if (is_op_return) {
-        // SOQ-INFRA-016: OP_RETURN outputs are data-carrying and always valid.
+        // INFRA-016: OP_RETURN outputs are data-carrying and always valid.
         // The inline classical Bulletproofs range proof handler was removed because:
         //   1. The ECC rangeproof context was NEVER initialized (0 callers)
         //   2. All VerifyRangeProof() calls always returned false
         //   3. Zero OP_RETURN confidential transactions exist on testnet3
-        //   4. Classical ECC contradicts PQC mission — secp256k1 fully removed (SOQ-SECP-001)
+        //   4. Classical ECC contradicts PQC mission — secp256k1 fully removed (SECP-001)
         //   5. Classical BP++ formally deprecated March 2026
         // Future privacy layer (Stage 3 Lattice-BP++) will use witness v4,
-        // not OP_RETURN. See SECURITY_ISSUE_REGISTRY.md SOQ-INFRA-016.
+        // not OP_RETURN. See SECURITY_ISSUE_REGISTRY.md INFRA-016.
         return set_success(serror);
     }
 
@@ -2653,11 +2653,11 @@ bool VerifyScript(const CScript& scriptSig, const CScript& scriptPubKey, const C
         return set_error(serror, SCRIPT_ERR_WITNESS_PROGRAM_MISMATCH);
     }
 
-    // SOQ-P006: scriptCode must match what sign.cpp uses when creating the sig.
+    // P006: scriptCode must match what sign.cpp uses when creating the sig.
     // The signing path passes the scriptPubKey (OP_1 <32-byte-hash>) to
     // SignatureHash. Passing scriptSig (empty for witness) produces a different
     // sighash, causing every Dilithium signature to fail verification.
-    // ⛔ SOQ-I010 / bead mpu9: APO SIGHASH TYPES ARE PERMANENTLY INVALID ON THIS
+    // ⛔ I010 / bead mpu9: APO SIGHASH TYPES ARE PERMANENTLY INVALID ON THIS
     // PATH, AND THIS REJECTION IS NOT GATED ON DEPLOYMENT_APO. Ruled 2026-09-08.
     //
     // This is the single-key Dilithium path, shared by v0/v1 (active from
@@ -2726,7 +2726,7 @@ bool TransactionSignatureChecker::CheckSig(const std::vector<unsigned char>& vch
     int nHashType = vchSigIn.back();
     std::vector<unsigned char> vchSig(vchSigIn.begin(), vchSigIn.end() - 1);
 
-    // SOQ-COV-009 [UPDATED — June 2026]: APO sighash types are now allowed.
+    // COV-009 [UPDATED — June 2026]: APO sighash types are now allowed.
     // =====================================================================
     // Previously, SIGHASH_ANYPREVOUT (0x41) and SIGHASH_ANYPREVOUTANYSCRIPT
     // (0x42) were unconditionally rejected here as defense-in-depth.
@@ -2734,13 +2734,13 @@ bool TransactionSignatureChecker::CheckSig(const std::vector<unsigned char>& vch
     // even though APO was BIP9 ALWAYS_ACTIVE and SignatureHash() (lines
     // 1040-1130) already has a complete, audited APO sighash computation path.
     //
-    // ⛔ SOQ-I010: THE SAFETY MODEL RECORDED HERE WAS WRONG. Corrected below;
+    // ⛔ I010: THE SAFETY MODEL RECORDED HERE WAS WRONG. Corrected below;
     // the original text is kept so the reasoning error stays legible.
     //
     //   ❌ "Policy layer: STANDARD_SCRIPT_VERIFY_FLAGS now includes
     //      SCRIPT_VERIFY_APO (policy.h)."
     //      FALSE. policy.h deliberately OMITS APO from
-    //      STANDARD_SCRIPT_VERIFY_FLAGS (SOQ-COV-012 explicitly lists it as one
+    //      STANDARD_SCRIPT_VERIFY_FLAGS (COV-012 explicitly lists it as one
     //      of the three covenant flags left out). The gate named as sufficient
     //      did not exist where it was said to be. Relay is gated instead by the
     //      ATMP DeploymentActiveAtHeight block in validation.cpp.
@@ -2769,7 +2769,7 @@ bool TransactionSignatureChecker::CheckSig(const std::vector<unsigned char>& vch
     // Pinned by src/test/apo_hashtype_gate_tests.cpp and
     // src/test/witness_v6_narrowing_tests.cpp.
     //
-    // Related: SOQ-COV-003 (SignatureHash) still rejects ANYONECANPAY+APO.
+    // Related: COV-003 (SignatureHash) still rejects ANYONECANPAY+APO.
 
     if (sigversion == SIGVERSION_WITNESS_V11) {
         // Witness version 11 has no message for an input index outside the
@@ -2884,7 +2884,7 @@ bool TransactionSignatureChecker::CheckTemplateVerify(const std::vector<unsigned
         fTemplateHashKnown = true;
     }
 
-    // SECURITY NOTE (SOQ-COV-002): the comparison is XOR-accumulate
+    // SECURITY NOTE (COV-002): the comparison is XOR-accumulate
     // (constant-time). memcmp short-circuits on first mismatch, enabling a
     // timing oracle attack to recover the expected template hash byte-by-byte.
     // diff==0 iff all bytes match.

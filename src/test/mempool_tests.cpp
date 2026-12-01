@@ -588,13 +588,13 @@ BOOST_AUTO_TEST_CASE(MempoolSizeLimitTest)
     SetMockTime(0);
 }
 
-// SOQ-USDSOQ-MEMPOOL-CRASH: a non-conserving USDSOQ spend produced
+// USDJOT-MEMPOOL-CRASH: a non-conserving USDJOT spend produced
 // inChainInputValue > (GetValueOut() + fee). The old CTxMemPoolEntry ctor
 // assert()ed on that and abort()ed the daemon — a remotely-triggerable crash.
 // The ctor now clamps instead of aborting. This test constructs that exact
 // condition and verifies (a) no abort and (b) inChainInputValue is clamped to
 // GetValueOut()+fee. Before the fix this test would kill the test binary.
-BOOST_AUTO_TEST_CASE(MempoolEntryNoCrashOnUsdsoqImbalance)
+BOOST_AUTO_TEST_CASE(MempoolEntryNoCrashOnUsdjotImbalance)
 {
     CMutableTransaction tx;
     tx.vin.resize(1);
@@ -605,8 +605,8 @@ BOOST_AUTO_TEST_CASE(MempoolEntryNoCrashOnUsdsoqImbalance)
 
     const CAmount fee = 0;
     // inChainInputValue far exceeds GetValueOut()+fee — the crash condition
-    // (mirrors a USDSOQ input whose raw value isn't reflected in the SOQ-only fee).
-    const CAmount inflatedInChain = 100000000000LL; // 1000 "USDSOQ"
+    // (mirrors a USDJOT input whose raw value isn't reflected in the JOT-only fee).
+    const CAmount inflatedInChain = 100000000000LL; // 1000 "USDJOT"
     LockPoints lp;
 
     CTxMemPoolEntry entry(MakeTransactionRef(tx), fee, /*nTime=*/0, /*prio=*/0.0,

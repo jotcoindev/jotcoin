@@ -22,7 +22,7 @@
 # USAGE
 #   bash contrib/f4-digest-sweep.sh                 # default levels
 #   bash contrib/f4-digest-sweep.sh -O0 -O2 -O3     # explicit levels
-#   SOQ_CONFIGURE_EXTRA="..." bash contrib/f4-digest-sweep.sh   # non-brew host
+#   JOT_CONFIGURE_EXTRA="..." bash contrib/f4-digest-sweep.sh   # non-brew host
 #
 # Each level gets a CLEAN EXPORT of HEAD via `git archive`, built in its own
 # directory. Not a VPATH build: autotools refuses an out-of-tree build against an
@@ -94,8 +94,8 @@ for lvl in "${LEVELS[@]}"; do
         # ⛔ THE LINUX CASE IS THE ONE THAT MATTERS FOR F4. nh6m was a GCC defect
         # at -O2/-Os, and the fleet builds on Ubuntu with gcc, so a sweep that
         # only ever runs on macOS/clang is evidence about the wrong toolchain.
-        # Override everything with SOQ_CONFIGURE_EXTRA / SOQ_LDFLAGS /
-        # SOQ_CPPFLAGS on an unusual host.
+        # Override everything with JOT_CONFIGURE_EXTRA / JOT_LDFLAGS /
+        # JOT_CPPFLAGS on an unusual host.
         if command -v brew >/dev/null 2>&1; then
             BREW_PREFIX="$(brew --prefix)"
             DEF_EXTRA="--with-incompatible-bdb --with-boost=${BREW_PREFIX}/opt/boost --without-gui"
@@ -107,9 +107,9 @@ for lvl in "${LEVELS[@]}"; do
             DEF_LD=""
             DEF_CPP=""
         fi
-        EXTRA="${SOQ_CONFIGURE_EXTRA:-$DEF_EXTRA}"
-        LD_EXTRA="${SOQ_LDFLAGS-$DEF_LD}"
-        CPP_EXTRA="${SOQ_CPPFLAGS-$DEF_CPP}"
+        EXTRA="${JOT_CONFIGURE_EXTRA:-$DEF_EXTRA}"
+        LD_EXTRA="${JOT_LDFLAGS-$DEF_LD}"
+        CPP_EXTRA="${JOT_CPPFLAGS-$DEF_CPP}"
         # shellcheck disable=SC2086
         ./configure $EXTRA \
             CXXFLAGS="${lvl} -g" CFLAGS="${lvl} -g" \

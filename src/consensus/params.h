@@ -24,16 +24,16 @@ enum DeploymentPos {
     DEPLOYMENT_SEGWIT, // Deployment of BIP141, BIP143, and BIP147.
     DEPLOYMENT_CHECKPATAGG,
     DEPLOYMENT_LATTICEFOLD,
-    DEPLOYMENT_SOQUOBSCURA,
-    DEPLOYMENT_USDSOQ,     // SOQ-AUD2-002: USDSOQ stablecoin (bit 6)
+    DEPLOYMENT_JOTPRIVACY,
+    DEPLOYMENT_USDJOT,     // AUD2-002: USDJOT stablecoin (bit 6)
     DEPLOYMENT_CTV,        // BIP 119: OP_CHECKTEMPLATEVERIFY (bit 7) — vaults, covenants
     DEPLOYMENT_APO,        // apo (bit 8) — one of the three deployments, with ctv and csfs, that each switch witness version 11 on; it enables no anyprevout signature
     DEPLOYMENT_CSFS,       // BIP 348: OP_CHECKSIGFROMSTACK (bit 9) — oracle contracts, bridge attestation
     DEPLOYMENT_P2WSH_DILITHIUM, // Witness v6: P2WSH with Dilithium (bit 10) — script execution
-    DEPLOYMENT_UTXO_COST,       // SOQ-ARCH-003: Consensus-enforced minimum UTXO value (bit 11) — Cardano-style utxoCostPerByte
+    DEPLOYMENT_UTXO_COST,       // ARCH-003: Consensus-enforced minimum UTXO value (bit 11) — Cardano-style utxoCostPerByte
     DEPLOYMENT_DILITHIUM_KEYHASH, // OP_CHECKDILITHIUMKEYHASH (bit 12) — key-committed Dilithium sig verify, 2-of-2 multisig
     DEPLOYMENT_V6_CONTROLFLOW, // DL-V6-CONTROLFLOW-RESTORE (bit 13) — IF/CLTV/CSV/DROP/SIZE/SHA256/EQUAL in v6 EvalScript (HTLC)
-    DEPLOYMENT_BTCSOQ,     // DL-BTCSOQ-CONSENSUS-NATIVE: Bitcoin-backed consensus asset (bit 14)
+    DEPLOYMENT_BTCJOT,     // DL-BTCJOT-CONSENSUS-NATIVE: Bitcoin-backed consensus asset (bit 14)
     // NOTE: Also add new deployments to VersionBitsDeploymentInfo in versionbits.cpp
     MAX_VERSION_BITS_DEPLOYMENTS
 };
@@ -163,21 +163,21 @@ struct Params {
     struct Params* pRight = nullptr; // Right hand branch
     const Consensus::Params* GetConsensus(uint32_t nTargetHeight) const;
 
-    /** USDSOQ authority key set (SOQ-AUD2-002, D4)
+    /** USDJOT authority key set (AUD2-002, D4)
      *  Initial M-of-N Dilithium public keys for MINT/BURN/FREEZE/ROTATE.
      *  Loaded from chainparams on BIP9 activation. Keys are hex-encoded
      *  1312-byte ML-DSA-44 public keys. Can be rotated on-chain via
-     *  OP_USDSOQ_ROTATE_AUTHORITY. Empty = no authority (mainnet at genesis). */
-    std::vector<std::string> usdsoqAuthorityKeys;
-    uint32_t usdsoqAuthorityThreshold = 0;
+     *  OP_USDJOT_ROTATE_AUTHORITY. Empty = no authority (mainnet at genesis). */
+    std::vector<std::string> usdjotAuthorityKeys;
+    uint32_t usdjotAuthorityThreshold = 0;
 
-    /** SOQ-I005-STAGENET: USDSOQ authority signature enforcement height.
-     *  Before this height, USDSOQ authority TXs (bootstrap or chain) are
+    /** I005-STAGENET: USDJOT authority signature enforcement height.
+     *  Before this height, USDJOT authority TXs (bootstrap or chain) are
      *  accepted WITHOUT authority signature verification. This exempts
      *  pre-enforcement authority txs on stagenet.
      *
      *  MAINNET: Set to 0 — authority signatures enforced from BIP9 activation.
-     *  No unsigned USDSOQ TX can exist before BIP9 activates USDSOQ, so the
+     *  No unsigned USDJOT TX can exist before BIP9 activates USDJOT, so the
      *  enforcement height is irrelevant (there are no blocks to exempt).
      *
      *  STAGENET: Set to 7700 (recalibrated 2026-07-04 for the reset chain;
@@ -185,10 +185,10 @@ struct Params {
      *  Authority signature verification AND freeze-registry application are
      *  required from block 7700 onward.
      *
-     *  See SECURITY_ISSUE_REGISTRY.md SOQ-I005-STAGENET for full rationale. */
-    int32_t nUSDSOQAuthorityEnforcementHeight = 0;
+     *  See SECURITY_ISSUE_REGISTRY.md I005-STAGENET for full rationale. */
+    int32_t nUSDJOTAuthorityEnforcementHeight = 0;
 
-    /** SOQ-I008: height from which a USDSOQ authority TX must SPEND the tracked
+    /** I008: height from which a USDJOT authority TX must SPEND the tracked
      *  authority outpoint (the Option D authority-UTXO chain). Before it, an
      *  authority TX that carries an OP_5 marker but spends no authority UTXO is
      *  accepted and merely re-points the tracker (BUG-16 replay exemption).
@@ -198,19 +198,19 @@ struct Params {
      *  mainnet. A fresh mainnet would have run its first 54,300 blocks with the
      *  authority-chain rule disabled. Now per-network: stagenet keeps 54300 so
      *  its history still validates; every other network enforces from 0. */
-    int32_t nUSDSOQAuthorityInputEnforcementHeight = 0;
+    int32_t nUSDJOTAuthorityInputEnforcementHeight = 0;
 
-    /** BTCSOQ issuer authority (DL-BTCSOQ-CONSENSUS-NATIVE). Mirrors the USDSOQ
+    /** BTCJOT issuer authority (DL-BTCJOT-CONSENSUS-NATIVE). Mirrors the USDJOT
      *  authority: M-of-N Dilithium ML-DSA-44 public keys (hex, 1312 bytes) for
      *  MINT/BURN/FREEZE/ROTATE, loaded on activation. Empty = no authority
      *  (mainnet at genesis, deployment NOT_SCHEDULED). */
-    std::vector<std::string> btcsoqAuthorityKeys;
-    uint32_t btcsoqAuthorityThreshold = 0;
-    /** Height before which BTCSOQ authority TXs skip signature verification
+    std::vector<std::string> btcjotAuthorityKeys;
+    uint32_t btcjotAuthorityThreshold = 0;
+    /** Height before which BTCJOT authority TXs skip signature verification
      *  (stagenet bootstrap exemption). Mainnet = 0 (enforced from activation). */
-    int32_t nBTCSOQAuthorityEnforcementHeight = 0;
+    int32_t nBTCJOTAuthorityEnforcementHeight = 0;
 
-    /** SOQ-I007-STAGENET: UTXO cost minimum enforcement height.
+    /** I007-STAGENET: UTXO cost minimum enforcement height.
      *  Before this height, the UTXO_COST_PER_BYTE minimum is not enforced
      *  even if DEPLOYMENT_UTXO_COST is ALWAYS_ACTIVE. This exempts
      *  pre-UTXO-cost blocks on stagenet.
@@ -219,12 +219,12 @@ struct Params {
      *  STAGENET: Set to 37201 — blocks 0-37200 exempt. */
     int32_t nUtxoCostEnforcementHeight = 0;
 
-    /** SOQ-H3: Lattice-BP++ privacy system consensus seed.
+    /** H3: Lattice-BP++ privacy system consensus seed.
      *  Deterministically generates matrix A for Ring-LWE Pedersen commitments.
      *  Derived via HKDF-SHA256(genesis_hash, domain, lattice_params).
      *  "Nothing up my sleeve": genesis hash predates privacy implementation.
      *  Different per-network: mainnet, stagenet, regtest each get unique A.
-     *  MUST match between jotcoind and soq-privacy-signer for proof verification. */
+     *  MUST match between jotcoind and external privacy signer for proof verification. */
     std::array<uint8_t, 32> latticeBPSeed = {};
 
     /** Genesis-migration one-shot allocation (DL-GENESIS-MIGRATION-IMPLEMENTATION §A).

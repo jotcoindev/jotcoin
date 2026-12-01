@@ -169,11 +169,11 @@ BITCOIN_TESTS =\
   test/witness_standardness_tests.cpp \
   test/consensus_validation_tests.cpp \
   test/latticefold_tests.cpp \
-  test/usdsoq_tests.cpp \
-  test/usdsoq_authority_tests.cpp \
-  test/btcsoq_tests.cpp \
-  test/btcsoq_lifecycle_harness_tests.cpp \
-  test/btcsoq_demo_loop_tests.cpp \
+  test/usdjot_tests.cpp \
+  test/usdjot_authority_tests.cpp \
+  test/btcjot_tests.cpp \
+  test/btcjot_lifecycle_harness_tests.cpp \
+  test/btcjot_demo_loop_tests.cpp \
   test/keyimage_tests.cpp \
   test/privacy_integration_tests.cpp \
   test/block_accumulator_tests.cpp \
@@ -181,15 +181,15 @@ BITCOIN_TESTS =\
   test/freeze_registry_tests.cpp \
   test/freeze_registry_harness_tests.cpp \
   test/ctxout_format_matrix_tests.cpp \
-  test/soquobscura_degenerate_witness_tests.cpp \
-  test/soquobscura_withdrawal_tests.cpp \
+  test/jotprivacy_degenerate_witness_tests.cpp \
+  test/jotprivacy_withdrawal_tests.cpp \
   test/covenant_tests.cpp \
   test/lightning_script_tests.cpp \
   test/dilithium_keyhash_tests.cpp \
   test/pqsecret_tests.cpp \
   test/dilithium_keyhash_committed_tests.cpp \
   test/keyhash_broadcast_tests.cpp \
-  test/usdsoq_v7_holding_tests.cpp \
+  test/usdjot_v7_holding_tests.cpp \
   test/authority_skip_gate_tests.cpp \
   test/witness_prune_tests.cpp \
   test/witness_version_reservation_tests.cpp \
@@ -206,15 +206,15 @@ BITCOIN_TESTS =\
   test/v6_witness_item_bounds_tests.cpp \
   test/apo_hashtype_gate_tests.cpp \
   test/dormancy_matrix_tests.cpp \
-  test/usdsoq_reorg_tests.cpp \
-  test/usdsoq_commit_discipline_tests.cpp \
-  test/usdsoq_marker_spend_tests.cpp \
-  test/usdsoq_freeze_rules_tests.cpp \
-  test/usdsoq_v7_conservation_harness_tests.cpp \
-  test/usdsoq_v10_reject_path_tests.cpp \
-  test/usdsoq_supply_and_bootstrap_reject_path_tests.cpp \
+  test/usdjot_reorg_tests.cpp \
+  test/usdjot_commit_discipline_tests.cpp \
+  test/usdjot_marker_spend_tests.cpp \
+  test/usdjot_freeze_rules_tests.cpp \
+  test/usdjot_v7_conservation_harness_tests.cpp \
+  test/usdjot_v10_reject_path_tests.cpp \
+  test/usdjot_supply_and_bootstrap_reject_path_tests.cpp \
   test/rpc_getblockstats_asset_tests.cpp \
-  test/soquobscura_keyimage_deadcode_tests.cpp \
+  test/jotprivacy_keyimage_deadcode_tests.cpp \
   test/witness_version_allocation_tests.cpp \
   test/unspendable_output_policy_tests.cpp \
   test/consensus_digest_tests.cpp \

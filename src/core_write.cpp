@@ -193,14 +193,14 @@ void TxToUniv(const CTransaction& tx, const uint256& hashBlock, UniValue& entry)
         ScriptPubKeyToUniv(txout.scriptPubKey, o, true);
         out.pushKV("scriptPubKey", o);
 
-        // SOQ-AUD2-002 / SOQ-ARCH-001: Expose asset and visibility metadata
+        // AUD2-002 / ARCH-001: Expose asset and visibility metadata
         // for auditor/explorer visibility. Only emitted when non-default.
         // Version-aware (CTxOut migration Phase 4): asset + visibility follow the witness
-        // VERSION, not bytes (the nVisibility/nAssetType bytes were removed). USDSOQ ⟺ v7,
+        // VERSION, not bytes (the nVisibility/nAssetType bytes were removed). USDJOT ⟺ v7,
         // confidential ⟺ v4. Freeze status is the DB registry (queried elsewhere), not a byte.
-        if (txout.IsUSDSOQ()) {
+        if (txout.IsUSDJOT()) {
             out.pushKV("assetType", 1);
-            out.pushKV("assetName", "usdsoq");
+            out.pushKV("assetName", "usdjot");
         }
         if (txout.IsConfidential()) {
             out.pushKV("visibility", 1);

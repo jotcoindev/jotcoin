@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Soqucoin Labs Inc.
 // Distributed under the MIT software license.
 //
-// PAT block attestation (SOQ-P001, phase 3 of the PAT completion epic).
+// PAT block attestation (P001, phase 3 of the PAT completion epic).
 //
 // Specification: doc/PAT_BLOCK_ATTESTATION.md. Every rule this module
 // implements is defined there; this header cites sections rather than
@@ -35,8 +35,8 @@ namespace patattest {
 //! the spec's disposition-table tests keep their shape; IsAttestedVersion no
 //! longer consults them.
 struct AttestedSetParams {
-    bool fUsdsoqActive = false;   // no longer consulted
-    bool fBtcsoqActive = false;   // no longer consulted
+    bool fUsdjotActive = false;   // no longer consulted
+    bool fBtcjotActive = false;   // no longer consulted
 };
 
 //! Witness version of the one canonical Jotcoin shape, OP_N <32 bytes>

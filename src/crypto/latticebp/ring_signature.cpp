@@ -4,7 +4,7 @@
 // Lattice-BP++: Ring Signature Implementation
 // Stage 3 R&D - LSAG-style anonymous signatures
 //
-// SECURITY NOTE (SOQ-D004 fix): The sign() function requires CSPRNG entropy.
+// SECURITY NOTE (D004 fix): The sign() function requires CSPRNG entropy.
 // Build modes:
 //   LATTICEBP_STANDALONE: std::random_device (R&D harness only)
 //   BUILD_BITCOIN_INTERNAL: assert-fail (prover not available in shared lib)
@@ -30,7 +30,7 @@ namespace latticebp
 {
 
 // ============================================================================
-// SOQ-D004 FIX: Replace non-cryptographic LCG stub with SHA256-based hash
+// D004 FIX: Replace non-cryptographic LCG stub with SHA256-based hash
 //
 // The original ring_signature.cpp contained an internal SHA3_256 function
 // that used an LCG (linear congruential generator) — a non-cryptographic
@@ -131,7 +131,7 @@ struct RingSHA256 {
 };
 
 // Hash to scalar: SHA256(domain || data) → RingElement challenge
-// SOQ-D005 FIX: Each call site uses its own domain string to prevent
+// D005 FIX: Each call site uses its own domain string to prevent
 // cross-operation challenge confusion (stealth vs. challenge generation).
 RingElement hashToScalarWithDomain(
     const char* domain,
@@ -161,12 +161,12 @@ RingElement hashToScalarWithDomain(
 }
 
 // Domain-separated wrappers — each operation has a unique domain string
-// to prevent cross-operation challenge confusion (SOQ-D005).
+// to prevent cross-operation challenge confusion (D005).
 
 // For Fiat-Shamir challenge generation in ring signatures
 RingElement hashToScalar(const std::vector<uint8_t>& data)
 {
-    // SOQ-D004: Previously used insecure LCG. Now uses SHA256 with distinct domain.
+    // D004: Previously used insecure LCG. Now uses SHA256 with distinct domain.
     return hashToScalarWithDomain(
         "jotcoin.ring.challenge.sha256.v1",
         sizeof("jotcoin.ring.challenge.sha256.v1") - 1,
@@ -174,10 +174,10 @@ RingElement hashToScalar(const std::vector<uint8_t>& data)
 }
 
 // Hash to point for key image: distinct domain from challenge generation
-// SOQ-D005 FIX: Separate domain prevents key image ↔ challenge confusion.
+// D005 FIX: Separate domain prevents key image ↔ challenge confusion.
 RingElement hashToPoint(const LatticePublicKey& pk)
 {
-    // SOQ-D005: Changed from shared "jotcoin.ring.h2s" to distinct domain.
+    // D005: Changed from shared "jotcoin.ring.h2s" to distinct domain.
     std::vector<uint8_t> data;
     data.reserve(pk.key.size() * LatticeParams::N * 8);
     for (const auto& elem : pk.key) {
@@ -224,7 +224,7 @@ LatticePublicKey LatticePublicKey::deriveStealthAddress(
     LatticePublicKey result;
 
     // P = H_stealth(R || pk) + pk
-    // SOQ-D005 FIX: Use dedicated stealth domain, distinct from challenge domain.
+    // D005 FIX: Use dedicated stealth domain, distinct from challenge domain.
     // Previously: hashToScalar() with "jotcoin.ring.h2s" — same domain as
     // Fiat-Shamir challenges. Now: distinct "jotcoin.ring.stealth.sha256.v1".
     static const char STEALTH_DOMAIN[] = "jotcoin.ring.stealth.sha256.v1";
@@ -294,7 +294,7 @@ KeyImage KeyImage::generate(
 
     // Key image I = x * H_p(P)
     // where x is private key, P is public key
-    // H_p uses distinct "keyimage" domain (SOQ-D005 fix in hashToPoint)
+    // H_p uses distinct "keyimage" domain (D005 fix in hashToPoint)
     RingElement hp = hashToPoint(public_key);
     result.image = private_key * hp;
 
@@ -345,11 +345,11 @@ LatticeRingSignature LatticeRingSignature::sign(
     assert(!"LatticeRingSignature::sign() not available in consensus shared lib");
     return sig;
 #else
-    // Generate key image (uses hashToPoint with distinct domain — SOQ-D005 fixed)
+    // Generate key image (uses hashToPoint with distinct domain — D005 fixed)
     sig.key_image = KeyImage::generate(private_key, ring[real_index]);
 
     // Generate random alpha (commitment randomness)
-    // SECURITY NOTE (SOQ-D004): Uses sampleGaussian() which routes through
+    // SECURITY NOTE (D004): Uses sampleGaussian() which routes through
     // GetStrongRandBytes() in production, std::random_device in R&D.
     RingElement alpha = RingElement::sampleGaussian(LatticeParams::SIGMA);
 
@@ -365,7 +365,7 @@ LatticeRingSignature LatticeRingSignature::sign(
 
     // Start challenge chain from real_index + 1
     // c_{i+1} = H(m || L_i || R_i)
-    // SOQ-D004: H now uses SHA256 via hashToScalar (not LCG)
+    // D004: H now uses SHA256 via hashToScalar (not LCG)
 
     // Compute initial challenge at position (real_index + 1)
     std::vector<uint8_t> hash_input;
@@ -388,10 +388,10 @@ LatticeRingSignature LatticeRingSignature::sign(
         }
 
         // R_i = s_i * H_p(P_i) + c_i * I
-        RingElement hp = hashToPoint(ring[idx]);  // uses distinct domain (SOQ-D005)
+        RingElement hp = hashToPoint(ring[idx]);  // uses distinct domain (D005)
         RingElement R = sig.responses[idx] * hp + challenges[idx] * sig.key_image.image;
 
-        // Next challenge (SOQ-D004: SHA256-based, not LCG)
+        // Next challenge (D004: SHA256-based, not LCG)
         hash_input.clear();
         hash_input.insert(hash_input.end(), message.begin(), message.end());
         auto L_ser = L.serialize();
@@ -425,7 +425,7 @@ bool LatticeRingSignature::verify(
     }
 
     // Verify the ring signature by reconstructing the challenge chain
-    // SOQ-D004: hashToScalar and hashToPoint now use SHA256 (not LCG)
+    // D004: hashToScalar and hashToPoint now use SHA256 (not LCG)
     RingElement c = challenge_seed;
 
     for (size_t i = 0; i < n; i++) {
@@ -436,11 +436,11 @@ bool LatticeRingSignature::verify(
         }
 
         // R_i = s_i * H_p(P_i) + c_i * I
-        // hashToPoint uses distinct "keyimage" domain (SOQ-D005)
+        // hashToPoint uses distinct "keyimage" domain (D005)
         RingElement hp = hashToPoint(ring[i]);
         RingElement R = responses[i] * hp + c * key_image.image;
 
-        // Next challenge (SHA256-based — SOQ-D004)
+        // Next challenge (SHA256-based — D004)
         std::vector<uint8_t> hash_input;
         hash_input.insert(hash_input.end(), message.begin(), message.end());
         auto L_ser = L.serialize();

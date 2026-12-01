@@ -7,7 +7,7 @@
 //
 // ⛔ DERIVE THE TABLE FROM interpreter.cpp, NEVER FROM A DESIGN DOCUMENT. That
 // instruction is on the bead because it has already cost us once: confidential
-// USDSOQ was allocated witness v6 while v6 was ALREADY P2WSH-Dilithium, and the
+// USDJOT was allocated witness v6 while v6 was ALREADY P2WSH-Dilithium, and the
 // two predicates were byte-for-byte identical. It was green in CI, because
 // nothing compared the two layers. It moved to v10.
 //
@@ -123,16 +123,16 @@ const Row TABLE[] = {
     {  1, "is_dilithium",           0,                                false,        true  },
     {  2, "is_pat",                 SCRIPT_VERIFY_PAT,                true,         false },
     {  3, "is_latticefold",         SCRIPT_VERIFY_LATTICEFOLD,        true,         false },
-    {  4, "is_latticebp_witness",   SCRIPT_VERIFY_SOQUOBSCURA,        true,         false },
-    {  5, "is_usdsoq_witness",      SCRIPT_VERIFY_USDSOQ,             true,         true  },
+    {  4, "is_latticebp_witness",   SCRIPT_VERIFY_JOTPRIVACY,        true,         false },
+    {  5, "is_usdjot_witness",      SCRIPT_VERIFY_USDJOT,             true,         true  },
     {  6, "is_p2wsh_dilithium",     SCRIPT_VERIFY_P2WSH_DILITHIUM,    true,         true  },
-    {  7, "is_usdsoq_holding",      SCRIPT_VERIFY_USDSOQ,             true,         true  },
-    {  8, "is_btcsoq_holding",      SCRIPT_VERIFY_BTCSOQ,             true,         true  },
-    {  9, "is_btcsoq_authority",    SCRIPT_VERIFY_BTCSOQ,             true,         true  },
-    // v10 is ALLOCATED (confidential USDSOQ) with a COMPOUND gate: both
-    // deployments must be active (bead jzg0; interpreter.cpp is_confidential_usdsoq_witness).
-    { 10, "is_confidential_usdsoq_witness",
-          SCRIPT_VERIFY_USDSOQ | SCRIPT_VERIFY_SOQUOBSCURA,           true,         false },
+    {  7, "is_usdjot_holding",      SCRIPT_VERIFY_USDJOT,             true,         true  },
+    {  8, "is_btcjot_holding",      SCRIPT_VERIFY_BTCJOT,             true,         true  },
+    {  9, "is_btcjot_authority",    SCRIPT_VERIFY_BTCJOT,             true,         true  },
+    // v10 is ALLOCATED (confidential USDJOT) with a COMPOUND gate: both
+    // deployments must be active (bead jzg0; interpreter.cpp is_confidential_usdjot_witness).
+    { 10, "is_confidential_usdjot_witness",
+          SCRIPT_VERIFY_USDJOT | SCRIPT_VERIFY_JOTPRIVACY,           true,         false },
     // v11 runs when ANY of its three deployments is active (IsWitnessV11Active
     // in script/interpreter.h); the gate column holds the three.
     { 11, "is_witness_v11",
@@ -186,9 +186,9 @@ BOOST_AUTO_TEST_CASE(gates_do_not_leak_across_versions)
         if (gated.gate == 0) continue;
         for (const Row& other : TABLE) {
             if (other.version == gated.version) continue;
-            // Versions sharing any deployment flag by design (v5/v7 on USDSOQ,
-            // v8/v9 on BTCSOQ, and v10 whose COMPOUND gate contains both the
-            // USDSOQ and SOQUOBSCURA flags) are expected to move together.
+            // Versions sharing any deployment flag by design (v5/v7 on USDJOT,
+            // v8/v9 on BTCJOT, and v10 whose COMPOUND gate contains both the
+            // USDJOT and JOTPRIVACY flags) are expected to move together.
             if ((other.gate & gated.gate) != 0) continue;
             if (!other.anyoneCanSpendWhenOff) continue;
             const ScriptError serr = ScriptVerdict(Program(other.version),
@@ -203,18 +203,18 @@ BOOST_AUTO_TEST_CASE(gates_do_not_leak_across_versions)
 
 // v10's gate is COMPOUND: either flag alone must leave it dormant, and with
 // both set it must fail CLOSED on the scaffolding error, because no
-// confidential verifier ships before activation (SOQ-I011; Gate 0 ruling
+// confidential verifier ships before activation (I011; Gate 0 ruling
 // r0vn). The activation release replaces the reject with real verification,
 // and this pin is the tripwire that makes that replacement deliberate.
 BOOST_AUTO_TEST_CASE(v10_fails_closed_when_both_gates_are_active)
 {
-    BOOST_CHECK_EQUAL(ScriptVerdict(Program(10), SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_USDSOQ),
+    BOOST_CHECK_EQUAL(ScriptVerdict(Program(10), SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_USDJOT),
                       SCRIPT_ERR_OK);
-    BOOST_CHECK_EQUAL(ScriptVerdict(Program(10), SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_SOQUOBSCURA),
+    BOOST_CHECK_EQUAL(ScriptVerdict(Program(10), SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_JOTPRIVACY),
                       SCRIPT_ERR_OK);
     BOOST_CHECK_EQUAL(ScriptVerdict(Program(10),
-                          SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_USDSOQ | SCRIPT_VERIFY_SOQUOBSCURA),
-                      SCRIPT_ERR_CONFIDENTIAL_USDSOQ_UNVERIFIED);
+                          SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_USDJOT | SCRIPT_VERIFY_JOTPRIVACY),
+                      SCRIPT_ERR_CONFIDENTIAL_USDJOT_UNVERIFIED);
 }
 
 // Shapes outside the allocated forms must fail CLOSED at the script layer, not
@@ -260,16 +260,16 @@ BOOST_AUTO_TEST_CASE(solver_named_set_matches_the_transcribed_table)
 }
 
 // ⚠️ THE MASK BITS FOR v2, v3 AND v4 ARE DEAD. validation.cpp computes them from
-// DEPLOYMENT_CHECKPATAGG, DEPLOYMENT_LATTICEFOLD and DEPLOYMENT_SOQUOBSCURA, and
+// DEPLOYMENT_CHECKPATAGG, DEPLOYMENT_LATTICEFOLD and DEPLOYMENT_JOTPRIVACY, and
 // IsStandard can never consult them, because Solver refuses those shapes first.
 //
-// The consequence is not cosmetic: when SoquObscura activates, a confidential v4
+// The consequence is not cosmetic: when JotPrivacy activates, a confidential v4
 // output will be consensus-valid and still non-standard, so it cannot propagate
 // through the mempool at all. The privacy layer would be switched on and unable
 // to relay a single transaction. Same for PAT (v2) and LatticeFold (v3).
 //
 // Pinned here rather than fixed: teaching Solver a v4 form is a relay-policy
-// change that belongs with the SoquObscura activation decision, not with a test
+// change that belongs with the JotPrivacy activation decision, not with a test
 // sweep. Bead v7xm F2.
 BOOST_AUTO_TEST_CASE(mask_bits_for_v2_v3_v4_cannot_affect_standardness)
 {
@@ -283,48 +283,48 @@ BOOST_AUTO_TEST_CASE(mask_bits_for_v2_v3_v4_cannot_affect_standardness)
 
 // The asset predicates in transaction.h must agree with the script layer about
 // which opcode means what. This is the exact comparison nobody was making when
-// confidential USDSOQ was given v6, a version P2WSH-Dilithium already owned.
+// confidential USDJOT was given v6, a version P2WSH-Dilithium already owned.
 BOOST_AUTO_TEST_CASE(asset_predicates_agree_with_the_script_layer)
 {
     CTxOut out;
     out.nValue = 1 * COIN;
 
-    struct Case { int version; bool usdsoq; bool btcsoq; bool confidential; bool nativeSOQ; };
+    struct Case { int version; bool usdjot; bool btcjot; bool confidential; bool nativeJOT; };
     const Case cases[] = {
-        //  v    IsUSDSOQ  IsBTCSOQ  IsConfidential  IsNativeJOT
+        //  v    IsUSDJOT  IsBTCJOT  IsConfidential  IsNativeJOT
         {   1,   false,    false,    false,          true  },   // plain Dilithium
         {   4,   false,    false,    true,           true  },   // confidential JOT, Tier B
-        {   6,   false,    false,    false,          true  },   // P2WSH-Dilithium, NOT confidential USDSOQ
-        {   7,   true,     false,    false,          false },   // transparent USDSOQ
-        {   8,   false,    true,     false,          false },   // BTCSOQ holding
-        {  10,   false,    false,    true,           false },   // confidential USDSOQ, Tier A
+        {   6,   false,    false,    false,          true  },   // P2WSH-Dilithium, NOT confidential USDJOT
+        {   7,   true,     false,    false,          false },   // transparent USDJOT
+        {   8,   false,    true,     false,          false },   // BTCJOT holding
+        {  10,   false,    false,    true,           false },   // confidential USDJOT, Tier A
         {  11,   false,    false,    false,          true  },   // key-hash and covenant script: holds JOT, claims no asset
         {  12,   false,    false,    false,          true  },   // unallocated: must claim nothing
     };
 
     for (const Case& c : cases) {
         out.scriptPubKey = Program(c.version);
-        BOOST_CHECK_MESSAGE(out.IsUSDSOQ() == c.usdsoq,
-            "IsUSDSOQ() disagrees with the table for witness v" + std::to_string(c.version));
-        BOOST_CHECK_MESSAGE(out.IsBTCSOQ() == c.btcsoq,
-            "IsBTCSOQ() disagrees with the table for witness v" + std::to_string(c.version));
+        BOOST_CHECK_MESSAGE(out.IsUSDJOT() == c.usdjot,
+            "IsUSDJOT() disagrees with the table for witness v" + std::to_string(c.version));
+        BOOST_CHECK_MESSAGE(out.IsBTCJOT() == c.btcjot,
+            "IsBTCJOT() disagrees with the table for witness v" + std::to_string(c.version));
         BOOST_CHECK_MESSAGE(out.IsConfidential() == c.confidential,
             "IsConfidential() disagrees with the table for witness v" + std::to_string(c.version));
-        BOOST_CHECK_MESSAGE(out.IsNativeJOT() == c.nativeSOQ,
+        BOOST_CHECK_MESSAGE(out.IsNativeJOT() == c.nativeJOT,
             "IsNativeJOT() disagrees with the table for witness v" + std::to_string(c.version) +
             ". This predicate decides what the miner may claim as fees, so a wrong answer here "
             "is an inflation bug, not a classification nit");
     }
 
     // The collision itself, stated directly: v6 and v10 must never be the same
-    // output. An earlier revision made IsV6ConfidentialUSDSOQ byte-for-byte
+    // output. An earlier revision made IsV6ConfidentialUSDJOT byte-for-byte
     // identical to is_p2wsh_dilithium, and CI was green.
     CTxOut v6; v6.scriptPubKey = Program(6);
     CTxOut v10; v10.scriptPubKey = Program(10);
-    BOOST_CHECK_MESSAGE(!v6.IsV10ConfidentialUSDSOQ(),
-        "a v6 P2WSH-Dilithium covenant output is being classified as confidential USDSOQ. "
+    BOOST_CHECK_MESSAGE(!v6.IsV10ConfidentialUSDJOT(),
+        "a v6 P2WSH-Dilithium covenant output is being classified as confidential USDJOT. "
         "That is the exact collision that was caught and moved to v10");
-    BOOST_CHECK_MESSAGE(v10.IsV10ConfidentialUSDSOQ(), "v10 must be confidential USDSOQ");
+    BOOST_CHECK_MESSAGE(v10.IsV10ConfidentialUSDJOT(), "v10 must be confidential USDJOT");
     BOOST_CHECK(!v6.IsConfidential());
 }
 
@@ -336,8 +336,8 @@ BOOST_AUTO_TEST_CASE(free_witness_versions_are_v12_through_v16)
 {
     // Every flag that starts a witness version's rules. A version the script
     // layer has claimed stops verifying a meaningless witness under them.
-    const unsigned int everyGate = SCRIPT_VERIFY_PAT | SCRIPT_VERIFY_LATTICEFOLD | SCRIPT_VERIFY_SOQUOBSCURA |
-                                   SCRIPT_VERIFY_USDSOQ | SCRIPT_VERIFY_P2WSH_DILITHIUM | SCRIPT_VERIFY_BTCSOQ |
+    const unsigned int everyGate = SCRIPT_VERIFY_PAT | SCRIPT_VERIFY_LATTICEFOLD | SCRIPT_VERIFY_JOTPRIVACY |
+                                   SCRIPT_VERIFY_USDJOT | SCRIPT_VERIFY_P2WSH_DILITHIUM | SCRIPT_VERIFY_BTCJOT |
                                    SCRIPT_VERIFY_CTV | SCRIPT_VERIFY_APO | SCRIPT_VERIFY_CSFS;
     std::vector<int> free_;
     for (int v = 2; v <= 16; ++v) {
@@ -345,17 +345,17 @@ BOOST_AUTO_TEST_CASE(free_witness_versions_are_v12_through_v16)
         txnouttype t;
         const bool claimedByScript  = ScriptVerdict(Program(v), SCRIPT_VERIFY_WITNESS | everyGate) != SCRIPT_ERR_OK;
         const bool claimedBySolver  = SolverNames(Program(v), t);
-        const bool claimedByAsset   = o.IsUSDSOQ() || o.IsBTCSOQ() || o.IsConfidential() ||
-                                      o.IsV10ConfidentialUSDSOQ() || o.IsV4ConfidentialSOQ();
+        const bool claimedByAsset   = o.IsUSDJOT() || o.IsBTCJOT() || o.IsConfidential() ||
+                                      o.IsV10ConfidentialUSDJOT() || o.IsV4ConfidentialJOT();
         if (!claimedByScript && !claimedBySolver && !claimedByAsset) free_.push_back(v);
     }
 
     const std::vector<int> expected = {12, 13, 14, 15, 16};
     BOOST_CHECK_MESSAGE(free_ == expected,
         "the free witness-version range has moved. v11 is TAKEN (the key-hash and covenant "
-        "script version, in the interpreter's is_witness_v11 dispatch). v10 is TAKEN (confidential USDSOQ, Tier A) "
+        "script version, in the interpreter's is_witness_v11 dispatch). v10 is TAKEN (confidential USDJOT, Tier A) "
         "in every layer: transaction.h, the activation mask in validation.cpp, and since FC4 the "
-        "interpreter's own is_confidential_usdsoq_witness dispatch (bead jzg0 closed the "
+        "interpreter's own is_confidential_usdjot_witness dispatch (bead jzg0 closed the "
         "half-allocation). Derive this list from the code before allocating anything, never "
         "from a design document");
 }
@@ -411,12 +411,12 @@ BOOST_AUTO_TEST_CASE(witness_v0_is_unspendable_and_not_standard)
 // ---------------------------------------------------------------------------
 // WITNESS v3 / LatticeFold+ IS RETIRED, ON EVERY NETWORK.
 //
-// Superseded by SoquObscura. The verifier reads its own statement fields out of
+// Superseded by JotPrivacy. The verifier reads its own statement fields out of
 // the untrusted proof blob and every algebraic check is homogeneous in the
 // witness, so an all-zero witness satisfies all of them: a proof carrying no
 // valid signature verifies. Mainnet withdrew it; testnet, regtest and stagenet
 // were left ALWAYS_ACTIVE and therefore validated under a rule mainnet refuses,
-// which is the same state bead 2pru withdrew SoquObscura from and the same
+// which is the same state bead 2pru withdrew JotPrivacy from and the same
 // reasoning. Retired on all four as of 2026-08-20.
 //
 // "Retired" is enforced here rather than asserted in a comment, because the
@@ -432,7 +432,7 @@ BOOST_AUTO_TEST_CASE(witness_v0_is_unspendable_and_not_standard)
 // somebody's explorer, SDK or document. That is the confusion class that produced
 // the v6 collision. Allocate upward from v12.
 // ---------------------------------------------------------------------------
-// ⛔⛔ SOQ-I011 TRIPWIRE. SoquObscura must stay NOT_SCHEDULED on every network
+// ⛔⛔ I011 TRIPWIRE. JotPrivacy must stay NOT_SCHEDULED on every network
 // until the range-proof verifier is made sound. Setting an activation height
 // here is the single action that converts a dormant unsoundness into live
 // inflation, so it must fail loudly rather than quietly work.
@@ -443,7 +443,7 @@ BOOST_AUTO_TEST_CASE(witness_v0_is_unspendable_and_not_standard)
 //   * Check 4 compares a PROVER-SUPPLIED t_reconstruction against
 //     z_response*A + z_randomness*S. Both sides are prover-controlled and the
 //     relation is homogeneous, so (z, z_r, t) = (0, 0, 0) with an honest
-//     Fiat-Shamir seed satisfies it. The SOQ-D001 comment claiming
+//     Fiat-Shamir seed satisfies it. The D001 comment claiming
 //     Schwartz-Zippel binding is an assertion, not a proof. Filling in Check 5
 //     as an upper bound would still accept z_randomness = 0.
 //   * On the OPCODE path it is worse. interpreter.cpp default-constructs
@@ -457,7 +457,7 @@ BOOST_AUTO_TEST_CASE(witness_v0_is_unspendable_and_not_standard)
 //     generate() has no consensus caller at all. The generators the verifier
 //     needs are never derived, so the opcode path was never going to bind.
 //
-// The three deliberate failures in soquobscura_degenerate_witness_tests.cpp
+// The three deliberate failures in jotprivacy_degenerate_witness_tests.cpp
 // are the live demonstration of this and must NOT be "fixed" by patching the
 // symptom. Correct order of work: seed PublicParams from consensus.
 // latticeBPSeed, make Check 4 bind against a verifier-derived value, then
@@ -525,7 +525,7 @@ void CheckDeploymentOnEveryTier(const std::string& net,
 
 } // namespace
 
-BOOST_AUTO_TEST_CASE(soquobscura_must_stay_dormant_on_every_network)
+BOOST_AUTO_TEST_CASE(jotprivacy_must_stay_dormant_on_every_network)
 {
     for (const std::string& net : {CBaseChainParams::MAIN, CBaseChainParams::TESTNET,
                                    CBaseChainParams::REGTEST, CBaseChainParams::STAGENET}) {
@@ -535,13 +535,13 @@ BOOST_AUTO_TEST_CASE(soquobscura_must_stay_dormant_on_every_network)
         // that reads one tier is passed by an edit to any other, and stagenet's
         // maturity mirror tier is the one the chain is about to enter.
         CheckDeploymentOnEveryTier(
-            net, Consensus::DEPLOYMENT_SOQUOBSCURA, "DEPLOYMENT_SOQUOBSCURA",
+            net, Consensus::DEPLOYMENT_JOTPRIVACY, "DEPLOYMENT_JOTPRIVACY",
             Consensus::BIP9Deployment::NOT_SCHEDULED,
             "It has left NOT_SCHEDULED. The Lattice-BP++ range proof does not bind "
             "the committed amount (see this test's comment and bead "
-            "soquobscura-verifier-epic-roadmap-y58a). Activating it makes confidential "
+            "jotprivacy-verifier-epic-roadmap-y58a). Activating it makes confidential "
             "outputs mintable from nothing. Do not schedule a height until the forgery "
-            "battery in soquobscura_degenerate_witness_tests.cpp passes for the right "
+            "battery in jotprivacy_degenerate_witness_tests.cpp passes for the right "
             "reason");
 
         // NO_HEIGHT_ACTIVATION would fall back to the BIP9 state machine, which is
@@ -550,10 +550,10 @@ BOOST_AUTO_TEST_CASE(soquobscura_must_stay_dormant_on_every_network)
         // excludes it; this states the intent for anyone editing the expected value.
         for (const Consensus::Params* tier : AllConsensusTiers()) {
             BOOST_CHECK_MESSAGE(
-                tier->vDeployments[Consensus::DEPLOYMENT_SOQUOBSCURA].nActivationHeight
+                tier->vDeployments[Consensus::DEPLOYMENT_JOTPRIVACY].nActivationHeight
                     != Consensus::BIP9Deployment::NO_HEIGHT_ACTIVATION,
                 net + " (tier effective from height " +
-                std::to_string(tier->nHeightEffective) + "): DEPLOYMENT_SOQUOBSCURA "
+                std::to_string(tier->nHeightEffective) + "): DEPLOYMENT_JOTPRIVACY "
                 "must not use NO_HEIGHT_ACTIVATION. That sentinel defers to "
                 "VersionBitsState and would re-open the feature");
         }
@@ -583,7 +583,7 @@ BOOST_AUTO_TEST_CASE(latticefold_is_retired_and_cannot_activate_on_any_network)
                 net + " (tier effective from height " +
                 std::to_string(tier->nHeightEffective) + "): DEPLOYMENT_LATTICEFOLD "
                 "must stay at nStartTime=0/nTimeout=0. It is RETIRED and superseded by "
-                "SoquObscura, and its verifier accepts an all-zero witness, so "
+                "JotPrivacy, and its verifier accepts an all-zero witness, so "
                 "activating it on any network is a forgery path");
         }
 
@@ -597,7 +597,7 @@ BOOST_AUTO_TEST_CASE(latticefold_is_retired_and_cannot_activate_on_any_network)
         // anyone-can-spend before the verifier is ever called.
         BOOST_CHECK_MESSAGE(d.nStartTime == 0 && d.nTimeout == 0,
             net + ": DEPLOYMENT_LATTICEFOLD must stay at nStartTime=0/nTimeout=0. It is "
-            "RETIRED and superseded by SoquObscura, and its verifier accepts an all-zero "
+            "RETIRED and superseded by JotPrivacy, and its verifier accepts an all-zero "
             "witness, so activating it on any network is a forgery path");
 
         // This deployment is queried through VersionBitsState, never through

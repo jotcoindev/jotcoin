@@ -1,21 +1,21 @@
 // Copyright (c) 2026 Soqucoin Labs Inc.
 // Distributed under the MIT software license.
 //
-// usdsoq_marker_spend_tests.cpp — SOQ-I015, FIXED in b9b4ccd04. Regression
-// guard for the rule that stops an ordinary transaction spending the USDSOQ
+// usdjot_marker_spend_tests.cpp — I015, FIXED in b9b4ccd04. Regression
+// guard for the rule that stops an ordinary transaction spending the USDJOT
 // authority marker.
 //
 // THE DEFECT, PAST TENSE
 // ──────────────────────
-// BTCSOQ forbids a non-authority spend of its v9 authority marker at three
-// layers: ConnectBlock (bad-btcsoq-marker-spend), the ATMP mirror, and
-// VerifyScript (SCRIPT_ERR_BTCSOQ_MARKER_SPEND). USDSOQ has no equivalent at
+// BTCJOT forbids a non-authority spend of its v9 authority marker at three
+// layers: ConnectBlock (bad-btcjot-marker-spend), the ATMP mirror, and
+// VerifyScript (SCRIPT_ERR_BTCJOT_MARKER_SPEND). USDJOT has no equivalent at
 // any layer.
 //
 // The v5 spend path did not require authority:
 //   * CheckInputs' authority skip needs an OP_5 *output*. A tx that spends the
 //     marker without creating one does not take the skip, so its scripts run.
-//   * VerifyScript routes v5 to EvalScript's USDSOQ handler, which validates
+//   * VerifyScript routes v5 to EvalScript's USDJOT handler, which validates
 //     STRUCTURE ONLY — a 1-byte tag, a non-empty payload, at least one blob of
 //     the right size, an authority-set item — and pushes true. Cryptographic
 //     M-of-N verification deliberately lives in ConnectBlock, not here.
@@ -23,39 +23,39 @@
 //     output. A tx that only SPENDS one is never verified by anybody.
 //
 // So the witness was fabricable from public data and the marker was spendable
-// by anyone. Now rejected as bad-usdsoq-marker-spend at ConnectBlock, with an
+// by anyone. Now rejected as bad-usdjot-marker-spend at ConnectBlock, with an
 // ATMP mirror so policy stays a strict subset of consensus.
 //
 // THE CONSEQUENCE, which is worse than losing 10000 sats
 // ──────────────────────────────────────────────────────
-// g_usdsoq_authority_outpoint is only advanced by authority transactions, so
+// g_usdjot_authority_outpoint is only advanced by authority transactions, so
 // after an ordinary spend it still points at the now-SPENT marker. Every
 // subsequent authority transaction must spend the tracked outpoint; none can,
 // because the UTXO is gone. Observed failure is bad-txns-inputs-missingorspent
-// — the transaction dies at input resolution, before any USDSOQ rule is even
-// consulted. More direct than the predicted bad-usdsoq-authority-outpoint, and
-// harder to recover from, because no USDSOQ code path is reached at all.
+// — the transaction dies at input resolution, before any USDJOT rule is even
+// consulted. More direct than the predicted bad-usdjot-authority-outpoint, and
+// harder to recover from, because no USDJOT code path is reached at all.
 //
-// USDSOQ mint, burn, freeze and unfreeze are dead from that block onward, for
+// USDJOT mint, burn, freeze and unfreeze are dead from that block onward, for
 // the cost of one ordinary transaction, by anyone. Recovery needs a code change
 // or a reindex against a hand-set outpoint — not an on-chain operation, because
 // every on-chain operation requires the marker that was just destroyed.
 //
-// Live on stagenet (USDSOQ active from height 0 with authority keys
+// Live on stagenet (USDJOT active from height 0 with authority keys
 // configured). Dormant on mainnet until activation.
 //
-// Credit: found by independent sweep of the USDSOQ/BTCSOQ asymmetry.
+// Credit: found by independent sweep of the USDJOT/BTCJOT asymmetry.
 
 #include "chainparams.h"
-#include "consensus/usdsoq.h"
+#include "consensus/usdjot.h"
 #include "consensus/validation.h"
 #include "test/dilithium_chain_setup.h"
 #include "validation.h"
 
 #include <boost/test/unit_test.hpp>
 
-struct UsdsoqMarkerSetup : public DilithiumChainSetup {
-    UsdsoqTestAuthority auth;
+struct UsdjotMarkerSetup : public DilithiumChainSetup {
+    UsdjotTestAuthority auth;
 
     CMutableTransaction BuildBootstrapAuthorityTx(const CTransaction& feeCoinbase)
     {
@@ -111,7 +111,7 @@ struct UsdsoqMarkerSetup : public DilithiumChainSetup {
     }
 };
 
-BOOST_FIXTURE_TEST_SUITE(usdsoq_marker_spend_tests, UsdsoqMarkerSetup)
+BOOST_FIXTURE_TEST_SUITE(usdjot_marker_spend_tests, UsdjotMarkerSetup)
 
 // ---------------------------------------------------------------------------
 // THE DEFECT.
@@ -126,17 +126,17 @@ BOOST_AUTO_TEST_CASE(an_ordinary_tx_must_not_spend_the_authority_marker)
     COutPoint marker(boot.GetHash(), 0);
     {
         LOCK(cs_main);
-        BOOST_REQUIRE(g_usdsoq_authority_outpoint == marker);
+        BOOST_REQUIRE(g_usdjot_authority_outpoint == marker);
     }
 
     CMutableTransaction steal = BuildOrdinaryMarkerSpend(marker, 100000, coinbaseTxns[1]);
     const std::string why = RejectReasonFor({steal});
     BOOST_TEST_MESSAGE("reject: '" << why << "'");
 
-    BOOST_CHECK_MESSAGE(why == "bad-usdsoq-marker-spend",
-        "SOQ-I015: an ordinary transaction spent the USDSOQ authority marker. "
-        "BTCSOQ rejects this with bad-btcsoq-marker-spend at three layers; "
-        "USDSOQ has no equivalent. The v5 witness above is fabricated from "
+    BOOST_CHECK_MESSAGE(why == "bad-usdjot-marker-spend",
+        "I015: an ordinary transaction spent the USDJOT authority marker. "
+        "BTCJOT rejects this with bad-btcjot-marker-spend at three layers; "
+        "USDJOT has no equivalent. The v5 witness above is fabricated from "
         "public data and is never cryptographically verified, because "
         "ConnectBlock only M-of-N-verifies transactions that CREATE an OP_5 "
         "output, and this one only spends one");
@@ -181,8 +181,8 @@ BOOST_AUTO_TEST_CASE(destroying_the_marker_must_not_brick_the_authority)
     BOOST_TEST_MESSAGE("post-destruction authority tx reject: '" << why << "'");
 
     BOOST_CHECK_MESSAGE(why.empty(),
-        "SOQ-I015 consequence: after an ordinary transaction destroyed the "
-        "marker, a correctly signed authority transaction is refused. USDSOQ "
+        "I015 consequence: after an ordinary transaction destroyed the "
+        "marker, a correctly signed authority transaction is refused. USDJOT "
         "mint/burn/freeze are dead from here on, for the price of one ordinary "
         "transaction, by anyone. Recovery is not an on-chain operation, because "
         "every on-chain operation needs the marker that was just destroyed");

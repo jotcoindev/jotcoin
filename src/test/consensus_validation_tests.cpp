@@ -390,7 +390,7 @@ BOOST_AUTO_TEST_CASE(block1_time_gate)
 /**
  * Chain id rule (Consensus::Params::nChainIdRequiredHeight, bead 0o4b0): from
  * the height every block that is not a legacy block must carry the chain id
- * 0x5351 in the high bits of its version, merge-mined or not; 0 = no rule, the
+ * 0x434e in the high bits of its version, merge-mined or not; 0 = no rule, the
  * regtest default (regtest arms it here as -chainidrequiredheight does).
  * Driven through ContextualCheckBlockHeader on regtest with the reject string
  * and the DoS score, one height either side of the arming height, on every
@@ -426,17 +426,17 @@ BOOST_AUTO_TEST_CASE(chainid_required_height)
 {
     const CChainParams& cp = Params();
     const CScript spk = CScript() << OP_1 << std::vector<unsigned char>(32, 0xA1);
-    BOOST_REQUIRE_EQUAL(cp.GetConsensus(0).nAuxpowChainId, 0x5351);
+    BOOST_REQUIRE_EQUAL(cp.GetConsensus(0).nAuxpowChainId, 0x434e);
     BOOST_REQUIRE_EQUAL(cp.GetConsensus(0).nChainIdRequiredHeight, 0);
     BOOST_REQUIRE_EQUAL(chainActive.Height(), 0);
 
     // The version layout (CPureBlockHeader): the base version in the low
     // byte, the auxpow flag at bit 8, the chain id from bit 16.
-    const int32_t kDirect = 0x53510004;            // base 4, chain id 0x5351; the miner adds the release mark, judged in block_version_mark_tests
+    const int32_t kDirect = 0x434e0004;            // base 4, chain id 0x434e; the miner adds the release mark, judged in block_version_mark_tests
     const int32_t kDirectNoId = 0x00000004;        // base 4, chain id 0: the -blockversion=4 shape
     const int32_t kDirectOtherId = 0x00620004;     // base 4, chain id 0x62
     const int32_t kSignBit = (int32_t)0x80000004;  // base 4 with the sign bit: GetChainId is negative
-    const int32_t kAuxpow = 0x53510104;            // merge-mined, chain id 0x5351
+    const int32_t kAuxpow = 0x434e0104;            // merge-mined, chain id 0x434e
     const int32_t kAuxpowNoId = 0x00000104;        // merge-mined, chain id 0
     const int32_t kLegacy = 1;                     // a legacy block: exempt, Dogecoin's form
 

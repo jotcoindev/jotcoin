@@ -58,7 +58,7 @@ bool IsAttestedVersion(int version, const AttestedSetParams& params)
     // that never changes cannot do that. Dormant v7/v8 spends are anyone-
     // can-spend two-item spends; attesting their (unverified) tuples commits
     // to bytes, not to validity, exactly as for every other tuple.
-    case 7: case 8: return true;                  // USDSOQ / BTCSOQ holding, fixed
+    case 7: case 8: return true;                  // USDJOT / BTCJOT holding, fixed
     default: return false;                        // spec §2 disposition table
     }
 }

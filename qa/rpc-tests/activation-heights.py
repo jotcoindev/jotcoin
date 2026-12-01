@@ -265,9 +265,9 @@ class ActivationHeightsTest(BitcoinTestFramework):
             assert_equal(log.count(line), 1)
 
         # 7. The argument's refusals on regtest. A name must be one the node
-        #    reports: "usdsoq" and "segwit" are deployments, and are refused
+        #    reports: "usdjot" and "segwit" are deployments, and are refused
         #    with the name that is none.
-        for value in ("nosuchdeployment:5", "usdsoq:5", "segwit:5", ":5"):
+        for value in ("nosuchdeployment:5", "usdjot:5", "segwit:5", ":5"):
             assert "Invalid -activationheight (%s): the deployment is not one listed under activation_heights" % value in self.refused(4, ["-activationheight=" + value])
         #    A value is <deployment>:<height> with a decimal height from 0 to
         #    2147483647. -1 is the stored number of a deployment that has no

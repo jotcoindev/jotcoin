@@ -2,20 +2,20 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-// SOQ-AUD2-002: USDSOQ Stablecoin Consensus Layer
-// Design Log: DL-USDSOQ-STABLECOIN.md
+// AUD2-002: USDJOT Stablecoin Consensus Layer
+// Design Log: DL-USDJOT-STABLECOIN.md
 //
-// USDSOQ is a fiat-reserve 1:1 USD-backed stablecoin issued natively on the
+// USDJOT is a fiat-reserve 1:1 USD-backed stablecoin issued natively on the
 // Jotcoin L1. Minting, burning, freezing, and authority rotation are
 // controlled by a Foundation-managed Dilithium M-of-N multisig.
 //
-// All operations are BIP9-gated via DEPLOYMENT_USDSOQ (bit 6) and are
+// All operations are BIP9-gated via DEPLOYMENT_USDJOT (bit 6) and are
 // NEVER_ACTIVE on mainnet at genesis. Activation requires miner signaling.
 //
-// Wire format: CTxOut.nAssetType == ASSET_TYPE_USDSOQ (0x01)
+// Wire format: CTxOut.nAssetType == ASSET_TYPE_USDJOT (0x01)
 
-#ifndef JOTCOIN_CONSENSUS_USDSOQ_H
-#define JOTCOIN_CONSENSUS_USDSOQ_H
+#ifndef JOTCOIN_CONSENSUS_USDJOT_H
+#define JOTCOIN_CONSENSUS_USDJOT_H
 
 #include "amount.h"
 #include "serialize.h"
@@ -25,17 +25,17 @@
 #include <vector>
 
 // =========================================================================
-// Asset type constants — shared between USDSOQ and privacy layers
+// Asset type constants — shared between USDJOT and privacy layers
 // =========================================================================
-static constexpr uint8_t ASSET_TYPE_SOQ    = 0x00;  // Native JOT
-static constexpr uint8_t ASSET_TYPE_USDSOQ = 0x01;  // USDSOQ stablecoin
+static constexpr uint8_t ASSET_TYPE_JOT    = 0x00;  // Native JOT
+static constexpr uint8_t ASSET_TYPE_USDJOT = 0x01;  // USDJOT stablecoin
 
 // Maximum valid asset type (for field validation in CheckTransaction)
-// 0x02 = ASSET_TYPE_BTCSOQ (consensus/btcsoq.h)
+// 0x02 = ASSET_TYPE_BTCJOT (consensus/btcjot.h)
 static constexpr uint8_t ASSET_TYPE_MAX    = 0x02;
 
 // =========================================================================
-// Visibility mode constants — shared between USDSOQ and privacy layers
+// Visibility mode constants — shared between USDJOT and privacy layers
 // =========================================================================
 static constexpr uint8_t VISIBILITY_TRANSPARENT  = 0x00;  // Default: cleartext amounts
 static constexpr uint8_t VISIBILITY_CONFIDENTIAL = 0x01;  // Lattice-BP++ hidden amounts
@@ -50,11 +50,11 @@ static constexpr uint8_t VISIBILITY_FROZEN_MASK   = 0x80;  // PHASE-4-REMOVE
 static constexpr uint8_t VISIBILITY_MAX          = 0x01;
 
 // =========================================================================
-// SOQ-FREEZE (CTxOut migration Phase 1): freeze-registry op encoding.
-// The OP_USDSOQ_FREEZE authority op carries an OP_RETURN payload:
+// FREEZE (CTxOut migration Phase 1): freeze-registry op encoding.
+// The OP_USDJOT_FREEZE authority op carries an OP_RETURN payload:
 //   [op:1][txid:32][vout:4 LE]  — single outpoint, named as data (not spent).
 // op selects freeze vs unfreeze; consensus adds/removes the outpoint from the
-// DB-backed frozen set (txdb DB_USDSOQ_FROZEN), replacing the overloaded
+// DB-backed frozen set (txdb DB_USDJOT_FROZEN), replacing the overloaded
 // nVisibility 0x80 bit. See design-log/DL-FREEZE-REGISTRY-DESIGN.md.
 // =========================================================================
 static constexpr uint8_t FREEZE_OP_FREEZE   = 0x00;  // add outpoint to frozen set
@@ -62,18 +62,18 @@ static constexpr uint8_t FREEZE_OP_UNFREEZE = 0x01;  // remove outpoint from fro
 static constexpr size_t  FREEZE_OP_PAYLOAD_LEN = 1 + 32 + 4;  // op + txid + vout
 
 // Short aliases for validation.cpp/ConnectBlock readability
-static constexpr uint8_t ASSET_SOQ    = ASSET_TYPE_SOQ;
-static constexpr uint8_t ASSET_USDSOQ = ASSET_TYPE_USDSOQ;
+static constexpr uint8_t ASSET_JOT    = ASSET_TYPE_JOT;
+static constexpr uint8_t ASSET_USDJOT = ASSET_TYPE_USDJOT;
 
 // =========================================================================
 // Authority configuration limits
 // =========================================================================
 
 //! Maximum number of authority keys in the M-of-N set
-static constexpr uint32_t USDSOQ_MAX_AUTHORITY_KEYS = 15;
+static constexpr uint32_t USDJOT_MAX_AUTHORITY_KEYS = 15;
 
 //! Minimum threshold for M-of-N (at least 2-of-N for security)
-static constexpr uint32_t USDSOQ_MIN_THRESHOLD = 2;
+static constexpr uint32_t USDJOT_MIN_THRESHOLD = 2;
 
 //! Dilithium ML-DSA-44 public key size (NIST FIPS 204)
 static constexpr size_t DILITHIUM_PUBKEY_SIZE = 1312;
@@ -82,23 +82,23 @@ static constexpr size_t DILITHIUM_PUBKEY_SIZE = 1312;
 static constexpr size_t DILITHIUM_SIG_SIZE = 2420;
 
 // =========================================================================
-// CUSDSOQSupply — Deterministic supply counter
+// CUSDJOTSupply — Deterministic supply counter
 // =========================================================================
 // Tracks total_minted and total_burned atomically in chainstate.
 // Outstanding() = total_minted - total_burned.
 // Invariant: Outstanding() >= 0 at all times.
 // Verified during -reindex by replaying all MINT/BURN transactions.
 
-class CUSDSOQSupply
+class CUSDJOTSupply
 {
 private:
     CAmount total_minted;
     CAmount total_burned;
 
 public:
-    CUSDSOQSupply() : total_minted(0), total_burned(0) {}
+    CUSDJOTSupply() : total_minted(0), total_burned(0) {}
 
-    //! Current outstanding USDSOQ supply
+    //! Current outstanding USDJOT supply
     CAmount Outstanding() const { return total_minted - total_burned; }
 
     //! Total ever minted
@@ -140,18 +140,18 @@ public:
 };
 
 // =========================================================================
-// CUSDSOQAuthority — M-of-N Dilithium authority key management
+// CUSDJOTAuthority — M-of-N Dilithium authority key management
 // =========================================================================
-// The authority key set controls all privileged USDSOQ operations:
-//   - MINT: Create new USDSOQ supply
-//   - BURN: Destroy USDSOQ supply
+// The authority key set controls all privileged USDJOT operations:
+//   - MINT: Create new USDJOT supply
+//   - BURN: Destroy USDJOT supply
 //   - FREEZE: Mark a UTXO as frozen (GENIUS Act compliance)
 //   - ROTATE_AUTHORITY: Replace the authority key set
 //
 // At genesis, the key set is empty. Keys are injected during BIP9 activation
 // via the deployment parameters in chainparams.cpp.
 
-class CUSDSOQAuthority
+class CUSDJOTAuthority
 {
 private:
     //! Ordered set of Dilithium ML-DSA-44 public keys
@@ -161,7 +161,7 @@ private:
     uint32_t threshold;
 
 public:
-    CUSDSOQAuthority() : threshold(0) {}
+    CUSDJOTAuthority() : threshold(0) {}
 
     //! Initialize with a key set and threshold
     bool Initialize(const std::vector<std::vector<uint8_t>>& keys, uint32_t m);
@@ -216,17 +216,17 @@ public:
 };
 
 // =========================================================================
-// SOQ-I005: Witness stack extraction helpers for ConnectBlock verification
+// I005: Witness stack extraction helpers for ConnectBlock verification
 // =========================================================================
 
-//! Extract the opcode tag (first byte of first witness item) from a USDSOQ
+//! Extract the opcode tag (first byte of first witness item) from a USDJOT
 //! witness stack. Returns 0x00 if the stack is empty or first item is empty.
-uint8_t GetUSDSOQWitnessTag(const std::vector<std::vector<uint8_t>>& witnessStack);
+uint8_t GetUSDJOTWitnessTag(const std::vector<std::vector<uint8_t>>& witnessStack);
 
-//! Extract all Dilithium signatures from a USDSOQ witness stack.
+//! Extract all Dilithium signatures from a USDJOT witness stack.
 //! Layout: [tag][payload][sig0][sig1]...[sigM][authority_set]
 //! Signatures are items at indices 2..N-2 that are exactly DILITHIUM_SIG_SIZE.
-std::vector<std::vector<uint8_t>> ExtractUSDSOQWitnessSignatures(
+std::vector<std::vector<uint8_t>> ExtractUSDJOTWitnessSignatures(
     const std::vector<std::vector<uint8_t>>& witnessStack);
 
 //! Compute SHA256 of the concatenated authority public keys.
@@ -234,17 +234,17 @@ std::vector<std::vector<uint8_t>> ExtractUSDSOQWitnessSignatures(
 uint256 ComputeAuthorityKeyHash(const std::vector<std::vector<uint8_t>>& keys);
 
 // =========================================================================
-// SOQ-FREEZE: Freeze-op parser for ConnectBlock/DisconnectBlock
+// FREEZE: Freeze-op parser for ConnectBlock/DisconnectBlock
 // =========================================================================
 
 class CTransaction;
 class COutPoint;
 
-//! Parse a USDSOQ freeze/unfreeze op from a transaction's OP_RETURN outputs.
+//! Parse a USDJOT freeze/unfreeze op from a transaction's OP_RETURN outputs.
 //! Returns true if a well-formed freeze op is found (exactly one per tx).
 //! On success, fills `op` (FREEZE_OP_FREEZE or FREEZE_OP_UNFREEZE) and `target`.
 //! Strict: rejects duplicate freeze OP_RETURNs (single-action invariant).
 //! Pure function — no state, safe to unit-test.
-bool ParseUSDSOQFreezeOp(const CTransaction& tx, uint8_t& op, COutPoint& target);
+bool ParseUSDJOTFreezeOp(const CTransaction& tx, uint8_t& op, COutPoint& target);
 
-#endif // JOTCOIN_CONSENSUS_USDSOQ_H
+#endif // JOTCOIN_CONSENSUS_USDJOT_H

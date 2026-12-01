@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Soqucoin Labs Inc.
 // Distributed under the MIT software license.
 //
-// covenant_tests.cpp — Test vectors for SOQ-COV adversarial audit
+// covenant_tests.cpp — Test vectors for COV adversarial audit
 // Covers: CTV (BIP119), APO (BIP118), CSFS (BIP348), OP_CAT, Satoshi restore
-// All findings SOQ-COV-001 through SOQ-COV-009 have regression tests here.
+// All findings COV-001 through COV-009 have regression tests here.
 
 #include "hash.h"
 #include "primitives/transaction.h"
@@ -82,7 +82,7 @@ static std::vector<unsigned char> ComputeCTVHash(const CMutableTransaction& tx, 
 }
 
 // =========================================================================
-// 1. CTV — OP_CHECKTEMPLATEVERIFY (SOQ-COV-001, 002)
+// 1. CTV — OP_CHECKTEMPLATEVERIFY (COV-001, 002)
 // =========================================================================
 
 BOOST_AUTO_TEST_CASE(ctv_correct_hash_passes)
@@ -125,7 +125,7 @@ BOOST_AUTO_TEST_CASE(ctv_wrong_hash_fails)
 
 BOOST_AUTO_TEST_CASE(ctv_nversion_change_breaks_hash)
 {
-    // SOQ-COV-001: changing nVersion changes the CTV hash (canonical LE serialization)
+    // COV-001: changing nVersion changes the CTV hash (canonical LE serialization)
     CMutableTransaction tx1 = MakeBaseTx();
     CMutableTransaction tx2 = MakeBaseTx();
     tx2.nVersion = 2;
@@ -217,11 +217,11 @@ BOOST_AUTO_TEST_CASE(ctv_wrong_hash_size_fails)
 
 BOOST_AUTO_TEST_CASE(ctv_asset_type_change_breaks_hash)
 {
-    // SOQ-COV-012 (Phase 4): CTV hash commits to scriptPubKey. Changing the
-    // script (e.g., from P2PKH to v7 witness = USDSOQ) changes the hash.
+    // COV-012 (Phase 4): CTV hash commits to scriptPubKey. Changing the
+    // script (e.g., from P2PKH to v7 witness = USDJOT) changes the hash.
     CMutableTransaction tx1 = MakeBaseTx(); // default: OP_RETURN script
     CMutableTransaction tx2 = MakeBaseTx();
-    // Change output to a v7 witness script (USDSOQ classification)
+    // Change output to a v7 witness script (USDJOT classification)
     CScript v7;
     v7 << OP_7 << std::vector<unsigned char>(32, 0xab);
     tx2.vout[0].scriptPubKey = v7;
@@ -229,7 +229,7 @@ BOOST_AUTO_TEST_CASE(ctv_asset_type_change_breaks_hash)
     auto hash1 = ComputeCTVHash(tx1, 0);
     auto hash2 = ComputeCTVHash(tx2, 0);
     BOOST_CHECK_MESSAGE(hash1 != hash2,
-        "CTV hash must differ when scriptPubKey changes (SOQ-COV-012 Phase 4)");
+        "CTV hash must differ when scriptPubKey changes (COV-012 Phase 4)");
 
     // tx1's hash fails when evaluated against tx2 (different script)
     CScript script;
@@ -245,7 +245,7 @@ BOOST_AUTO_TEST_CASE(ctv_asset_type_change_breaks_hash)
 
 BOOST_AUTO_TEST_CASE(ctv_visibility_change_breaks_hash)
 {
-    // SOQ-COV-012 (Phase 4): Changing from transparent (P2PKH) to confidential
+    // COV-012 (Phase 4): Changing from transparent (P2PKH) to confidential
     // (v4 witness) changes the scriptPubKey, which changes the CTV hash.
     CMutableTransaction tx1 = MakeBaseTx(); // default: OP_RETURN
     CMutableTransaction tx2 = MakeBaseTx();
@@ -257,16 +257,16 @@ BOOST_AUTO_TEST_CASE(ctv_visibility_change_breaks_hash)
     auto hash1 = ComputeCTVHash(tx1, 0);
     auto hash2 = ComputeCTVHash(tx2, 0);
     BOOST_CHECK_MESSAGE(hash1 != hash2,
-        "CTV hash must differ when visibility changes via scriptPubKey (SOQ-COV-012 Phase 4)");
+        "CTV hash must differ when visibility changes via scriptPubKey (COV-012 Phase 4)");
 }
 
 // =========================================================================
-// 2. APO — SIGHASH_ANYONECANPAY rejection (SOQ-COV-003, COV-009)
+// 2. APO — SIGHASH_ANYONECANPAY rejection (COV-003, COV-009)
 // =========================================================================
 
 BOOST_AUTO_TEST_CASE(apo_anyonecanpay_combination_rejected)
 {
-    // SOQ-COV-003: SIGHASH_ANYPREVOUT | SIGHASH_ANYONECANPAY (0xC1) returns sentinel
+    // COV-003: SIGHASH_ANYPREVOUT | SIGHASH_ANYONECANPAY (0xC1) returns sentinel
     CMutableTransaction tx = MakeBaseTx();
     CTransaction ctx(tx);
     CScript scriptCode;
@@ -297,7 +297,7 @@ BOOST_AUTO_TEST_CASE(apo_anyprevoutanyscript_anyonecanpay_rejected)
 
 BOOST_AUTO_TEST_CASE(checksig_rejects_apo_hashtype)
 {
-    // SOQ-COV-009: CheckSig must reject nHashType 0x41 and 0x42
+    // COV-009: CheckSig must reject nHashType 0x41 and 0x42
     // Build a fake sig with hash type byte 0x41 appended
     CMutableTransaction tx = MakeBaseTx();
     CTransaction ctx(tx);
@@ -339,7 +339,7 @@ BOOST_AUTO_TEST_CASE(checksig_rejects_apo_with_anyonecanpay)
 }
 
 // =========================================================================
-// 3. CSFS — OP_CHECKSIGFROMSTACK (SOQ-COV-005, COV-006)
+// 3. CSFS — OP_CHECKSIGFROMSTACK (COV-005, COV-006)
 // =========================================================================
 
 BOOST_AUTO_TEST_CASE(csfs_wrong_pubkey_size_fails)
@@ -389,7 +389,7 @@ BOOST_AUTO_TEST_CASE(csfs_empty_stack_fails)
 
 BOOST_AUTO_TEST_CASE(csfs_message_hashing_is_double_sha256)
 {
-    // SOQ-COV-006: verify that CSFS message hashing uses double-SHA256
+    // COV-006: verify that CSFS message hashing uses double-SHA256
     // We can verify this indirectly: Hash() (double) != single SHA256 for non-empty data
     std::vector<unsigned char> msg(32, 0xaa);
 
@@ -405,7 +405,7 @@ BOOST_AUTO_TEST_CASE(csfs_message_hashing_is_double_sha256)
 }
 
 // =========================================================================
-// 4. OP_CAT (SOQ-COV-008)
+// 4. OP_CAT (COV-008)
 // =========================================================================
 
 BOOST_AUTO_TEST_CASE(op_cat_basic_concatenation)
@@ -472,7 +472,7 @@ BOOST_AUTO_TEST_CASE(op_cat_empty_stack_fails)
 }
 
 // =========================================================================
-// 5. Satoshi Restore: OP_MUL / OP_DIV / OP_MOD (SOQ-COV-007 confirms clean)
+// 5. Satoshi Restore: OP_MUL / OP_DIV / OP_MOD (COV-007 confirms clean)
 // =========================================================================
 
 BOOST_AUTO_TEST_CASE(op_mul_basic)
@@ -671,7 +671,7 @@ BOOST_AUTO_TEST_CASE(apo_hashtype_constants)
 }
 
 // =========================================================================
-// 8. CountWitnessSigOps — DoS prevention (SOQ-COV-010)
+// 8. CountWitnessSigOps — DoS prevention (COV-010)
 // =========================================================================
 
 BOOST_AUTO_TEST_CASE(count_witness_sigops_no_witness_flag)
@@ -689,7 +689,7 @@ BOOST_AUTO_TEST_CASE(count_witness_sigops_no_witness_flag)
 
 BOOST_AUTO_TEST_CASE(count_witness_sigops_p2wpkh_returns_one)
 {
-    // SOQ-COV-010: P2WPKH (v0, 20-byte hash) = exactly 1 sigop
+    // COV-010: P2WPKH (v0, 20-byte hash) = exactly 1 sigop
     // This prevents batch-filling a block with cheap P2WPKH inputs
     CScript scriptSig;
     CScript scriptPubKey;
@@ -704,7 +704,7 @@ BOOST_AUTO_TEST_CASE(count_witness_sigops_p2wpkh_returns_one)
 
 BOOST_AUTO_TEST_CASE(count_witness_sigops_p2wsh_counts_checksig_in_script)
 {
-    // SOQ-COV-010: P2WSH (v0, 32-byte hash) counts OP_CHECKSIG in witness script
+    // COV-010: P2WSH (v0, 32-byte hash) counts OP_CHECKSIG in witness script
     // A script with 2x OP_CHECKSIG = 2 sigops
     CScript witnessScript;
     witnessScript << OP_CHECKSIG << OP_CHECKSIG;
@@ -725,7 +725,7 @@ BOOST_AUTO_TEST_CASE(count_witness_sigops_p2wsh_counts_checksig_in_script)
 
 BOOST_AUTO_TEST_CASE(count_witness_sigops_v1_through_v5_return_one)
 {
-    // SOQ-COV-010: Witness v1 (PAT), v2 (LatticeFold), v3..v5 = 1 sigop each
+    // COV-010: Witness v1 (PAT), v2 (LatticeFold), v3..v5 = 1 sigop each
     // These perform at most 1 aggregate verify per input.
     CScript scriptSig;
     CScriptWitness witness;
@@ -758,7 +758,7 @@ BOOST_AUTO_TEST_CASE(count_witness_sigops_non_witness_returns_zero)
 }
 
 // =========================================================================
-// 9. CheckSignatureEncoding — Dilithium encoding validator (SOQ-COV-011)
+// 9. CheckSignatureEncoding — Dilithium encoding validator (COV-011)
 // =========================================================================
 
 BOOST_AUTO_TEST_CASE(check_sig_encoding_empty_sig_passes)
@@ -791,7 +791,7 @@ BOOST_AUTO_TEST_CASE(check_sig_encoding_2421_bytes_passes)
 
 BOOST_AUTO_TEST_CASE(check_sig_encoding_wrong_size_fails)
 {
-    // SOQ-COV-011: Any size other than 0, 2420, 2421 must fail
+    // COV-011: Any size other than 0, 2420, 2421 must fail
     // Tests: classic ECDSA-sized (72), short (10), over-sized (3000)
     ScriptError serror;
 
@@ -821,7 +821,7 @@ BOOST_AUTO_TEST_CASE(check_sig_encoding_no_flags_still_validates)
 }
 
 // =========================================================================
-// P2WSH-Dilithium (witness v6) — SOQ-AUD2-009
+// P2WSH-Dilithium (witness v6) — AUD2-009
 // =========================================================================
 
 // Helper: build a v6 scriptPubKey from a witnessScript

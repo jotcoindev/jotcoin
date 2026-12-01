@@ -7,7 +7,7 @@
 # =============================================================================
 FROM ubuntu:22.04 AS builder
 
-LABEL maintainer="dev@soqu.org"
+LABEL org.opencontainers.image.source="https://github.com/jotcoindev/jotcoin"
 LABEL description="Jotcoin reproducible audit build"
 LABEL version="1.0"
 

@@ -12,7 +12,7 @@
 // Polynomial: x^128 + x^7 + x^2 + x + 1 (same as AES-GCM GHASH, NIST SP 800-38D)
 // All operations constant-time, no heap, Bitcoin-Core-style.
 //
-// SECURITY NOTE: The original polynomial x^128+x^7+1 was REDUCIBLE (SOQ-A001/FIND-001).
+// SECURITY NOTE: The original polynomial x^128+x^7+1 was REDUCIBLE (A001/FIND-001).
 // The NIST pentanomial is irreducible and has 15+ years of deployment in production TLS.
 
 class Binius64
@@ -59,7 +59,7 @@ public:
         return res;
     }
 
-    // SECURITY NOTE (SOQ-A006/FIND-006): batch_inverse() previously accepted
+    // SECURITY NOTE (A006/FIND-006): batch_inverse() previously accepted
     // const& and used const_cast to write back results — undefined behavior.
     // Changed to mutable reference. Callers must pass a non-const array.
     static void batch_inverse(std::array<Binius64, 64>& in) noexcept

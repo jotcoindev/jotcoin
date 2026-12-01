@@ -12,8 +12,8 @@
 #include "checkqueue.h"
 #include "consensus/consensus.h"
 #include "consensus/merkle.h"
-#include "consensus/usdsoq.h"
-#include "consensus/btcsoq.h"
+#include "consensus/usdjot.h"
+#include "consensus/btcjot.h"
 #include "consensus/privacy.h"
 #include "consensus/block_accumulator.h"
 #include "consensus/pat_attestation.h"
@@ -222,35 +222,35 @@ CBlockIndex* FindForkInGlobalIndex(const CChain& chain, const CBlockLocator& loc
 CCoinsViewCache* pcoinsTip = NULL;
 CBlockTreeDB* pblocktree = NULL;
 
-// SOQ-AUD2-002 D4: Global USDSOQ authority key set.
-// Initialized from Consensus::Params when DEPLOYMENT_USDSOQ becomes ACTIVE.
+// AUD2-002 D4: Global USDJOT authority key set.
+// Initialized from Consensus::Params when DEPLOYMENT_USDJOT becomes ACTIVE.
 // Protected by cs_main.
-CUSDSOQAuthority g_usdsoq_authority;
+CUSDJOTAuthority g_usdjot_authority;
 
-// SOQ-AUD2-002 D1: Global USDSOQ supply counter.
+// AUD2-002 D1: Global USDJOT supply counter.
 // Updated during ConnectBlock/DisconnectBlock, persisted to LevelDB.
 // Protected by cs_main.
-CUSDSOQSupply g_usdsoq_supply;
+CUSDJOTSupply g_usdjot_supply;
 
-// SOQ-I005: Tracked USDSOQ authority UTXO outpoint.
+// I005: Tracked USDJOT authority UTXO outpoint.
 // Points to the current authority UTXO that must be spent for mint/burn/freeze/rotate.
 // Updated in ConnectBlock (advance to new outpoint) and DisconnectBlock (revert).
 // Persisted to LevelDB. Protected by cs_main.
-COutPoint g_usdsoq_authority_outpoint;
+COutPoint g_usdjot_authority_outpoint;
 
-// DL-BTCSOQ-CONSENSUS-NATIVE: BTCSOQ consensus globals (mirror USDSOQ). Protected by cs_main.
-// Initialized from Consensus::Params on DEPLOYMENT_BTCSOQ activation; updated in
+// DL-BTCJOT-CONSENSUS-NATIVE: BTCJOT consensus globals (mirror USDJOT). Protected by cs_main.
+// Initialized from Consensus::Params on DEPLOYMENT_BTCJOT activation; updated in
 // ConnectBlock/DisconnectBlock (Step 2C); persisted to LevelDB.
-CBTCSOQAuthority g_btcsoq_authority;
-CBTCSOQSupply    g_btcsoq_supply;
-COutPoint        g_btcsoq_authority_outpoint;
+CBTCJOTAuthority g_btcjot_authority;
+CBTCJOTSupply    g_btcjot_supply;
+COutPoint        g_btcjot_authority_outpoint;
 
-// DL-BTCSOQ-CONSENSUS-NATIVE: the BTCSOQ authority marker is witness v9
-// (OP_9 <32-byte authority keyhash>) — deliberately DISTINCT from the USDSOQ
+// DL-BTCJOT-CONSENSUS-NATIVE: the BTCJOT authority marker is witness v9
+// (OP_9 <32-byte authority keyhash>) — deliberately DISTINCT from the USDJOT
 // v5 marker. Each asset's enforcement routes on its own unforgeable,
 // sighash-covered output marker; witness tags are never used for routing
 // (witness data is not signed and is therefore malleable in flight).
-static bool IsBTCSOQAuthorityMarker(const CScript& spk)
+static bool IsBTCJOTAuthorityMarker(const CScript& spk)
 {
     return spk.size() == 34 && spk[0] == OP_9 && spk[1] == 32;
 }
@@ -587,31 +587,31 @@ static bool CheckTransactionInternal(const CTransaction& tx, CValidationState& s
     // Phase 4: Validate asset classification via witness-version predicates.
     // No nVisibility/nAssetType bytes exist; classification is structural.
     {
-        bool hasUSDSOQ = false;
-        bool hasBTCSOQ = false;
-        bool hasUSDSOQAuthority = false;
-        bool hasBTCSOQAuthority = false;
+        bool hasUSDJOT = false;
+        bool hasBTCJOT = false;
+        bool hasUSDJOTAuthority = false;
+        bool hasBTCJOTAuthority = false;
 
         for (const auto& txout : tx.vout) {
-            // IsAnyUSDSOQ(), not IsUSDSOQ(): the coinbase ban must cover the
+            // IsAnyUSDJOT(), not IsUSDJOT(): the coinbase ban must cover the
             // confidential v10 form as well as v7. Since witness-version
-            // creation is no longer consensus-reserved (see the SOQ-I009 note
+            // creation is no longer consensus-reserved (see the I009 note
             // in ConnectBlock), a coinbase is the ONE path that could create an
             // asset-shaped output carrying JOT value without passing the
             // per-asset conservation rule in CheckTxInputs. That rule and the
             // per-asset fee filter are both satisfied trivially only while no
             // asset-shaped output ever holds value before its deployment
             // activates; this ban is what keeps that true.
-            if (txout.IsAnyUSDSOQ()) hasUSDSOQ = true;
-            if (txout.IsBTCSOQ()) hasBTCSOQ = true;
+            if (txout.IsAnyUSDJOT()) hasUSDJOT = true;
+            if (txout.IsBTCJOT()) hasBTCJOT = true;
             const CScript& spk = txout.scriptPubKey;
-            if (spk.size() == 34 && spk[0] == OP_5 && spk[1] == 32) hasUSDSOQAuthority = true;
-            if (IsBTCSOQAuthorityMarker(spk)) hasBTCSOQAuthority = true;
+            if (spk.size() == 34 && spk[0] == OP_5 && spk[1] == 32) hasUSDJOTAuthority = true;
+            if (IsBTCJOTAuthorityMarker(spk)) hasBTCJOTAuthority = true;
         }
 
-        // Coinbase outputs must be native JOT — cannot mint USDSOQ via mining.
+        // Coinbase outputs must be native JOT — cannot mint USDJOT via mining.
         // The v5 authority marker is forbidden in a coinbase for the same
-        // reason the v9 marker is (see the BTCSOQ rule below): with witness-
+        // reason the v9 marker is (see the BTCJOT rule below): with witness-
         // version creation no longer consensus-reserved, a coinbase-born v5
         // UTXO costs the miner nothing and would sit in the UTXO set as a
         // candidate prevout for the bootstrap fallback in ConnectBlock, which
@@ -640,28 +640,28 @@ static bool CheckTransactionInternal(const CTransaction& tx, CValidationState& s
         //
         // Unconditional on purpose: a rejection the genesis binary carries is
         // one every later release keeps.
-        if (tx.IsCoinBase() && (hasUSDSOQ || hasUSDSOQAuthority)) {
-            return state.DoS(100, false, REJECT_INVALID, "bad-cb-usdsoq-asset");
+        if (tx.IsCoinBase() && (hasUSDJOT || hasUSDJOTAuthority)) {
+            return state.DoS(100, false, REJECT_INVALID, "bad-cb-usdjot-asset");
         }
 
-        // DL-BTCSOQ-CONSENSUS-NATIVE: same rule for BTCSOQ (v8), and the v9
+        // DL-BTCJOT-CONSENSUS-NATIVE: same rule for BTCJOT (v8), and the v9
         // authority marker is also forbidden in a coinbase. NOT for the reason
-        // the v5 ban above exists: BTCSOQ's bootstrap pins
-        // nAuthorityInputIndex = 0 (see the BTCSOQ block in ConnectBlock) and
+        // the v5 ban above exists: BTCJOT's bootstrap pins
+        // nAuthorityInputIndex = 0 (see the BTCJOT block in ConnectBlock) and
         // never scans inputs for a v9 prevout, so a coinbase-born v9 marker is
         // inert, unlike a v5 one. This ban is a tightening in its own right,
         // kept because a free miner-only asset-shaped UTXO has no legitimate
-        // use. (Unlike USDSOQ, BTCSOQ has no legacy chain, so this is strict
+        // use. (Unlike USDJOT, BTCJOT has no legacy chain, so this is strict
         // from genesis on every network.)
-        if (tx.IsCoinBase() && (hasBTCSOQ || hasBTCSOQAuthority)) {
-            return state.DoS(100, false, REJECT_INVALID, "bad-cb-btcsoq-asset");
+        if (tx.IsCoinBase() && (hasBTCJOT || hasBTCJOTAuthority)) {
+            return state.DoS(100, false, REJECT_INVALID, "bad-cb-btcjot-asset");
         }
 
         // A transaction may carry at most ONE asset's authority marker. Each
         // marker grants that asset's ex-nihilo exemption and routes to that
         // asset's ConnectBlock enforcement; allowing both on one tx would
         // require reasoning about stacked exemptions, so it is simply invalid.
-        if (hasUSDSOQAuthority && hasBTCSOQAuthority) {
+        if (hasUSDJOTAuthority && hasBTCJOTAuthority) {
             return state.DoS(100, false, REJECT_INVALID, "bad-txns-dual-authority-marker");
         }
     }
@@ -766,27 +766,27 @@ static unsigned int NextBlockDeploymentScriptFlags()
     if (v6active(Consensus::DEPLOYMENT_DILITHIUM_KEYHASH)) flags |= SCRIPT_VERIFY_DILITHIUM_KEYHASH;
     if (v6active(Consensus::DEPLOYMENT_V6_CONTROLFLOW))    flags |= SCRIPT_VERIFY_V6_CONTROLFLOW;
 
-    // SOQ-P001 / SOQ-P002 / SOQ-ARCH-001 / SOQ-AUD2-002: mirror the PQ + asset
-    // script flags that ConnectBlock enforces (interpreter.cpp gates the v7 USDSOQ,
+    // P001 / P002 / ARCH-001 / AUD2-002: mirror the PQ + asset
+    // script flags that ConnectBlock enforces (interpreter.cpp gates the v7 USDJOT,
     // PAT-aggregate, LatticeFold and Lattice-BP++ verification on these exact flags).
-    // Without them the mempool verifies those inputs LENIENTLY — a v7 USDSOQ input is
+    // Without them the mempool verifies those inputs LENIENTLY — a v7 USDJOT input is
     // effectively anyone-can-spend at accept time — so a tx that ConnectBlock will
     // REJECT is accepted and relayed, then sits in the mempool poisoning every block
     // template until it expires: the pool mines empty (coinbase-only) blocks. That is
-    // exactly what a mis-signed v7 USDSOQ send (wrong scriptCode → NULLFAIL) did on
+    // exactly what a mis-signed v7 USDJOT send (wrong scriptCode → NULLFAIL) did on
     // stagenet (live bug daf9fd85). This is the same policy≡consensus fix the V6
     // covenant flags above already apply. Match ConnectBlock's activation exactly:
     //   PAT / LATTICEFOLD  → BIP9 VersionBitsState at the tip (= the next block's pprev)
-    //   LATTICEBP / USDSOQ → height-gated (p96/Option D) at the next block
+    //   LATTICEBP / USDJOT → height-gated (p96/Option D) at the next block
     if (VersionBitsState(chainActive.Tip(), cons, Consensus::DEPLOYMENT_CHECKPATAGG, versionbitscache) == THRESHOLD_ACTIVE)
         flags |= SCRIPT_VERIFY_PAT;
     if (VersionBitsState(chainActive.Tip(), cons, Consensus::DEPLOYMENT_LATTICEFOLD, versionbitscache) == THRESHOLD_ACTIVE)
         flags |= SCRIPT_VERIFY_LATTICEFOLD;
-    if (v6active(Consensus::DEPLOYMENT_SOQUOBSCURA))         flags |= SCRIPT_VERIFY_SOQUOBSCURA;
-    if (v6active(Consensus::DEPLOYMENT_USDSOQ))            flags |= SCRIPT_VERIFY_USDSOQ;
-    // DL-BTCSOQ-CONSENSUS-NATIVE: same height-gated (p96/Option D)
-    // activation model as USDSOQ — mempool flags match ConnectBlock.
-    if (v6active(Consensus::DEPLOYMENT_BTCSOQ))            flags |= SCRIPT_VERIFY_BTCSOQ;
+    if (v6active(Consensus::DEPLOYMENT_JOTPRIVACY))         flags |= SCRIPT_VERIFY_JOTPRIVACY;
+    if (v6active(Consensus::DEPLOYMENT_USDJOT))            flags |= SCRIPT_VERIFY_USDJOT;
+    // DL-BTCJOT-CONSENSUS-NATIVE: same height-gated (p96/Option D)
+    // activation model as USDJOT — mempool flags match ConnectBlock.
+    if (v6active(Consensus::DEPLOYMENT_BTCJOT))            flags |= SCRIPT_VERIFY_BTCJOT;
     return flags;
 }
 
@@ -831,13 +831,13 @@ WitnessVersionMask NextBlockWitnessVersionMask(const CBlockIndex* pindexPrev)
     // that contradicts consensus is exactly the kind of disagreement this
     // mask exists to prevent. Bead pat-v2-anyone-can-spend-ae6u.
     if (bip9Active(Consensus::DEPLOYMENT_LATTICEFOLD))     activeWitnessVersions |= WitnessVersionBit(3);
-    if (heightActive(Consensus::DEPLOYMENT_SOQUOBSCURA))   activeWitnessVersions |= WitnessVersionBit(4);
-    // USDSOQ governs both the v5 authority marker and the v7 holding form.
-    if (heightActive(Consensus::DEPLOYMENT_USDSOQ))        activeWitnessVersions |= WitnessVersionBit(5) | WitnessVersionBit(7);
+    if (heightActive(Consensus::DEPLOYMENT_JOTPRIVACY))   activeWitnessVersions |= WitnessVersionBit(4);
+    // USDJOT governs both the v5 authority marker and the v7 holding form.
+    if (heightActive(Consensus::DEPLOYMENT_USDJOT))        activeWitnessVersions |= WitnessVersionBit(5) | WitnessVersionBit(7);
     if (heightActive(Consensus::DEPLOYMENT_P2WSH_DILITHIUM)) activeWitnessVersions |= WitnessVersionBit(6);
-    // BTCSOQ governs both the v8 holding form and the v9 authority marker.
-    if (heightActive(Consensus::DEPLOYMENT_BTCSOQ))        activeWitnessVersions |= WitnessVersionBit(8) | WitnessVersionBit(9);
-    // v10 is ALLOCATED (confidential USDSOQ, gated on SOQUOBSCURA + USDSOQ
+    // BTCJOT governs both the v8 holding form and the v9 authority marker.
+    if (heightActive(Consensus::DEPLOYMENT_BTCJOT))        activeWitnessVersions |= WitnessVersionBit(8) | WitnessVersionBit(9);
+    // v10 is ALLOCATED (confidential USDJOT, gated on JOTPRIVACY + USDJOT
     // together) but deliberately stays out of this mask: its Solver form and
     // verifier ship with the activation release, and nothing is standard
     // that Solver cannot name.
@@ -1080,7 +1080,7 @@ bool AcceptToMemoryPoolWorker(CTxMemPool& pool, CValidationState& state, const C
         if (tx.HasWitness() && fRequireStandard && !IsWitnessStandard(tx, view, activeWitnessVersions))
             return state.DoS(0, false, REJECT_NONSTANDARD, "bad-witness-nonstandard", true);
 
-        // SOQ-I005-MEMPOOL: Reject authority TXs that don't spend the tracked
+        // I005-MEMPOOL: Reject authority TXs that don't spend the tracked
         // authority outpoint. This prevents mempool-poison attacks where a TX
         // passes relay validation but fails ConnectBlock's authority outpoint
         // check, causing CreateNewBlock/TestBlockValidity to abort and halting
@@ -1099,32 +1099,32 @@ bool AcceptToMemoryPoolWorker(CTxMemPool& pool, CValidationState& state, const C
                 }
             }
 
-            if (hasAuthorityOutput && !g_usdsoq_authority_outpoint.IsNull()) {
+            if (hasAuthorityOutput && !g_usdjot_authority_outpoint.IsNull()) {
                 // Non-bootstrap: TX must spend the tracked authority outpoint
                 bool spendsAuthorityOutpoint = false;
                 for (const auto& txin : tx.vin) {
-                    if (txin.prevout == g_usdsoq_authority_outpoint) {
+                    if (txin.prevout == g_usdjot_authority_outpoint) {
                         spendsAuthorityOutpoint = true;
                         break;
                     }
                 }
                 if (!spendsAuthorityOutpoint) {
                     return state.DoS(100, false, REJECT_INVALID,
-                        "bad-usdsoq-authority-outpoint-mempool",
+                        "bad-usdjot-authority-outpoint-mempool",
                         false,
-                        strprintf("USDSOQ authority TX %s rejected from mempool: "
+                        strprintf("USDJOT authority TX %s rejected from mempool: "
                             "does not spend tracked authority UTXO %s:%u",
                             hash.ToString(),
-                            g_usdsoq_authority_outpoint.hash.ToString(),
-                            g_usdsoq_authority_outpoint.n));
+                            g_usdjot_authority_outpoint.hash.ToString(),
+                            g_usdjot_authority_outpoint.n));
                 }
             }
         }
 
         // =====================================================================
-        // DL-BTCSOQ-CONSENSUS-NATIVE: BTCSOQ authority-tx mempool guards.
-        // Mirrors the USDSOQ outpoint-chain check above, PLUS the checks that
-        // ConnectBlock enforces but USDSOQ policy historically did not mirror
+        // DL-BTCJOT-CONSENSUS-NATIVE: BTCJOT authority-tx mempool guards.
+        // Mirrors the USDJOT outpoint-chain check above, PLUS the checks that
+        // ConnectBlock enforces but USDJOT policy historically did not mirror
         // (the accept-then-reject template-poison class — an invalid authority
         // tx sitting in the mempool makes TestBlockValidity fail and the pool
         // mine empty blocks): op-envelope validity, double-mint anti-replay,
@@ -1133,10 +1133,10 @@ bool AcceptToMemoryPoolWorker(CTxMemPool& pool, CValidationState& state, const C
         // remains a strict subset of consensus.
         // =====================================================================
         {
-            bool isBTCSOQAuthorityTx = false;
+            bool isBTCJOTAuthorityTx = false;
             for (const auto& txout : tx.vout) {
-                if (IsBTCSOQAuthorityMarker(txout.scriptPubKey)) {
-                    isBTCSOQAuthorityTx = true;
+                if (IsBTCJOTAuthorityMarker(txout.scriptPubKey)) {
+                    isBTCJOTAuthorityTx = true;
                     break;
                 }
             }
@@ -1146,57 +1146,57 @@ bool AcceptToMemoryPoolWorker(CTxMemPool& pool, CValidationState& state, const C
             // too — otherwise the mempool rejects (with a ban score) a tx that
             // consensus would accept. Evaluated at the next block's height,
             // matching the mempool script-flag computation below.
-            const int nBTCSOQNextHeight = chainActive.Height() + 1;
-            const bool fBTCSOQActive = Consensus::DeploymentActiveAtHeight(
-                nBTCSOQNextHeight, Params().GetConsensus(nBTCSOQNextHeight),
-                Consensus::DEPLOYMENT_BTCSOQ);
+            const int nBTCJOTNextHeight = chainActive.Height() + 1;
+            const bool fBTCJOTActive = Consensus::DeploymentActiveAtHeight(
+                nBTCJOTNextHeight, Params().GetConsensus(nBTCJOTNextHeight),
+                Consensus::DEPLOYMENT_BTCJOT);
 
-            if (isBTCSOQAuthorityTx && fBTCSOQActive) {
+            if (isBTCJOTAuthorityTx && fBTCJOTActive) {
                 // Default-deny: no configured authority ⇒ no valid authority tx.
-                if (!g_btcsoq_authority.IsInitialized()) {
+                if (!g_btcjot_authority.IsInitialized()) {
                     return state.DoS(100, false, REJECT_INVALID,
-                        "bad-btcsoq-authority-unavailable", false,
-                        "BTCSOQ authority TX rejected: authority key set not initialized");
+                        "bad-btcjot-authority-unavailable", false,
+                        "BTCJOT authority TX rejected: authority key set not initialized");
                 }
 
                 // Non-bootstrap: must spend the tracked authority outpoint.
-                if (!g_btcsoq_authority_outpoint.IsNull()) {
-                    bool spendsBTCSOQAuthOutpoint = false;
+                if (!g_btcjot_authority_outpoint.IsNull()) {
+                    bool spendsBTCJOTAuthOutpoint = false;
                     for (const auto& txin : tx.vin) {
-                        if (txin.prevout == g_btcsoq_authority_outpoint) {
-                            spendsBTCSOQAuthOutpoint = true;
+                        if (txin.prevout == g_btcjot_authority_outpoint) {
+                            spendsBTCJOTAuthOutpoint = true;
                             break;
                         }
                     }
-                    if (!spendsBTCSOQAuthOutpoint) {
+                    if (!spendsBTCJOTAuthOutpoint) {
                         return state.DoS(100, false, REJECT_INVALID,
-                            "bad-btcsoq-authority-outpoint-mempool", false,
-                            strprintf("BTCSOQ authority TX %s rejected from mempool: "
+                            "bad-btcjot-authority-outpoint-mempool", false,
+                            strprintf("BTCJOT authority TX %s rejected from mempool: "
                                 "does not spend tracked authority UTXO %s:%u",
                                 hash.ToString(),
-                                g_btcsoq_authority_outpoint.hash.ToString(),
-                                g_btcsoq_authority_outpoint.n));
+                                g_btcjot_authority_outpoint.hash.ToString(),
+                                g_btcjot_authority_outpoint.n));
                     }
                 } else if (pcoinsdbview) {
                     // Bootstrap re-entry guard (H2 pattern): if LevelDB already
                     // has an outpoint while memory is null, this node's state is
                     // damaged — never let a bootstrap tx into the mempool.
                     COutPoint dbOutpoint;
-                    if (pcoinsdbview->ReadBTCSOQAuthorityOutpoint(dbOutpoint) &&
+                    if (pcoinsdbview->ReadBTCJOTAuthorityOutpoint(dbOutpoint) &&
                         !dbOutpoint.IsNull()) {
                         return state.DoS(100, false, REJECT_INVALID,
-                            "bad-btcsoq-bootstrap-reentry", false,
-                            "BTCSOQ bootstrap rejected: authority outpoint exists in DB");
+                            "bad-btcjot-bootstrap-reentry", false,
+                            "BTCJOT bootstrap rejected: authority outpoint exists in DB");
                     }
                 }
 
                 // The signed op envelope must parse to exactly one op.
-                uint8_t btcsoqTag = 0;
-                std::vector<uint8_t> btcsoqPayload;
-                if (!ParseBTCSOQAuthorityOp(tx, btcsoqTag, btcsoqPayload)) {
+                uint8_t btcjotTag = 0;
+                std::vector<uint8_t> btcjotPayload;
+                if (!ParseBTCJOTAuthorityOp(tx, btcjotTag, btcjotPayload)) {
                     return state.DoS(100, false, REJECT_INVALID,
-                        "bad-btcsoq-missing-op", false,
-                        "BTCSOQ authority TX lacks a single well-formed op OP_RETURN");
+                        "bad-btcjot-missing-op", false,
+                        "BTCJOT authority TX lacks a single well-formed op OP_RETURN");
                 }
 
                 // Op-binding mirrors of ConnectBlock (review finding: without
@@ -1209,10 +1209,10 @@ bool AcceptToMemoryPoolWorker(CTxMemPool& pool, CValidationState& state, const C
                 for (size_t o = 0; o < tx.vout.size(); ++o) {
                     if (tx.vout[o].IsConfidential()) {
                         return state.DoS(100, false, REJECT_INVALID,
-                            "bad-btcsoq-authority-must-be-transparent", false,
-                            "BTCSOQ authority TX carries a confidential output");
+                            "bad-btcjot-authority-must-be-transparent", false,
+                            "BTCJOT authority TX carries a confidential output");
                     }
-                    if (tx.vout[o].IsBTCSOQ()) {
+                    if (tx.vout[o].IsBTCJOT()) {
                         nAtmpV8Out += tx.vout[o].nValue;
                         nAtmpV8OutputIndex = static_cast<int>(o);
                         ++nAtmpV8OutputCount;
@@ -1222,71 +1222,71 @@ bool AcceptToMemoryPoolWorker(CTxMemPool& pool, CValidationState& state, const C
                 for (const auto& txin : tx.vin) {
                     const CCoins* c = view.AccessCoins(txin.prevout.hash);
                     if (c && c->IsAvailable(txin.prevout.n) &&
-                        c->vout[txin.prevout.n].IsBTCSOQ()) {
+                        c->vout[txin.prevout.n].IsBTCJOT()) {
                         nAtmpV8In += c->vout[txin.prevout.n].nValue;
                     }
                 }
-                if (nAtmpV8Out > 0 && btcsoqTag != BTCSOQ_OP_MINT) {
+                if (nAtmpV8Out > 0 && btcjotTag != BTCJOT_OP_MINT) {
                     return state.DoS(100, false, REJECT_INVALID,
-                        "bad-btcsoq-unbound-mint", false,
-                        "BTCSOQ authority TX creates v8 outputs under a non-MINT op");
+                        "bad-btcjot-unbound-mint", false,
+                        "BTCJOT authority TX creates v8 outputs under a non-MINT op");
                 }
-                if (nAtmpV8In > 0 && btcsoqTag != BTCSOQ_OP_BURN) {
+                if (nAtmpV8In > 0 && btcjotTag != BTCJOT_OP_BURN) {
                     return state.DoS(100, false, REJECT_INVALID,
-                        "bad-btcsoq-unbound-burn", false,
-                        "BTCSOQ authority TX spends v8 inputs under a non-BURN op");
+                        "bad-btcjot-unbound-burn", false,
+                        "BTCJOT authority TX spends v8 inputs under a non-BURN op");
                 }
 
-                if (btcsoqTag == BTCSOQ_OP_MINT) {
+                if (btcjotTag == BTCJOT_OP_MINT) {
                     uint256 btcTxid, mintRecipient;
                     uint32_t btcVout = 0;
                     CAmount mintSats = 0;
-                    if (!ParseBTCSOQMintPayload(btcsoqPayload, btcTxid, btcVout,
+                    if (!ParseBTCJOTMintPayload(btcjotPayload, btcTxid, btcVout,
                                                 mintSats, mintRecipient)) {
                         return state.DoS(100, false, REJECT_INVALID,
-                            "bad-btcsoq-mint-payload", false,
-                            "BTCSOQ MINT payload malformed");
+                            "bad-btcjot-mint-payload", false,
+                            "BTCJOT MINT payload malformed");
                     }
                     if (nAtmpV8OutputCount != 1) {
                         return state.DoS(100, false, REJECT_INVALID,
-                            "bad-btcsoq-mint-outputs", false,
-                            "BTCSOQ MINT must create exactly one v8 output");
+                            "bad-btcjot-mint-outputs", false,
+                            "BTCJOT MINT must create exactly one v8 output");
                     }
                     if (tx.vout[nAtmpV8OutputIndex].nValue != mintSats) {
                         return state.DoS(100, false, REJECT_INVALID,
-                            "bad-btcsoq-mint-amount", false,
-                            "BTCSOQ MINT output value != attested deposit sats");
+                            "bad-btcjot-mint-amount", false,
+                            "BTCJOT MINT output value != attested deposit sats");
                     }
-                    if (ComputeBTCSOQRecipientCommitment(
+                    if (ComputeBTCJOTRecipientCommitment(
                             tx.vout[nAtmpV8OutputIndex].scriptPubKey) != mintRecipient) {
                         return state.DoS(100, false, REJECT_INVALID,
-                            "bad-btcsoq-mint-recipient", false,
-                            "BTCSOQ MINT recipient script does not match signed commitment");
+                            "bad-btcjot-mint-recipient", false,
+                            "BTCJOT MINT recipient script does not match signed commitment");
                     }
                     if (pcoinsdbview &&
-                        pcoinsdbview->IsBTCSOQMinted(COutPoint(btcTxid, btcVout))) {
+                        pcoinsdbview->IsBTCJOTMinted(COutPoint(btcTxid, btcVout))) {
                         return state.DoS(100, false, REJECT_INVALID,
-                            "bad-btcsoq-double-mint", false,
+                            "bad-btcjot-double-mint", false,
                             strprintf("Bitcoin deposit %s:%u already minted",
                                 btcTxid.ToString(), btcVout));
                     }
-                } else if (btcsoqTag == BTCSOQ_OP_BURN) {
+                } else if (btcjotTag == BTCJOT_OP_BURN) {
                     uint256 releaseScriptHash;
                     CAmount burnSats = 0;
-                    if (!ParseBTCSOQBurnPayload(btcsoqPayload, releaseScriptHash, burnSats)) {
+                    if (!ParseBTCJOTBurnPayload(btcjotPayload, releaseScriptHash, burnSats)) {
                         return state.DoS(100, false, REJECT_INVALID,
-                            "bad-btcsoq-burn-payload", false,
-                            "BTCSOQ BURN payload malformed");
+                            "bad-btcjot-burn-payload", false,
+                            "BTCJOT BURN payload malformed");
                     }
                     if (nAtmpV8In <= 0) {
                         return state.DoS(100, false, REJECT_INVALID,
-                            "bad-btcsoq-burn-empty", false,
-                            "BTCSOQ BURN spends no v8 inputs");
+                            "bad-btcjot-burn-empty", false,
+                            "BTCJOT BURN spends no v8 inputs");
                     }
                     if (nAtmpV8In != burnSats) {
                         return state.DoS(100, false, REJECT_INVALID,
-                            "bad-btcsoq-burn-amount", false,
-                            "BTCSOQ BURN release intent != v8 input sum");
+                            "bad-btcjot-burn-amount", false,
+                            "BTCJOT BURN release intent != v8 input sum");
                     }
                 }
 
@@ -1294,70 +1294,70 @@ bool AcceptToMemoryPoolWorker(CTxMemPool& pool, CValidationState& state, const C
                 // mirror of the ConnectBlock check). The authority input is
                 // the tracked-outpoint spender, or — bootstrap only — input 0
                 // signed against this tx's own v9 marker output script.
-                int nBTCSOQAuthInput = -1;
-                CScript btcsoqScriptCode;
-                if (!g_btcsoq_authority_outpoint.IsNull()) {
+                int nBTCJOTAuthInput = -1;
+                CScript btcjotScriptCode;
+                if (!g_btcjot_authority_outpoint.IsNull()) {
                     for (unsigned int k = 0; k < tx.vin.size(); ++k) {
-                        if (tx.vin[k].prevout == g_btcsoq_authority_outpoint) {
-                            nBTCSOQAuthInput = static_cast<int>(k);
+                        if (tx.vin[k].prevout == g_btcjot_authority_outpoint) {
+                            nBTCJOTAuthInput = static_cast<int>(k);
                             const CCoins* ac = view.AccessCoins(tx.vin[k].prevout.hash);
                             if (ac && ac->IsAvailable(tx.vin[k].prevout.n)) {
-                                btcsoqScriptCode = ac->vout[tx.vin[k].prevout.n].scriptPubKey;
+                                btcjotScriptCode = ac->vout[tx.vin[k].prevout.n].scriptPubKey;
                             } else {
                                 uint256 keyHash = ComputeAuthorityKeyHash(
-                                    g_btcsoq_authority.GetKeys());
-                                btcsoqScriptCode.clear();
-                                btcsoqScriptCode << OP_9;
-                                btcsoqScriptCode << std::vector<unsigned char>(
+                                    g_btcjot_authority.GetKeys());
+                                btcjotScriptCode.clear();
+                                btcjotScriptCode << OP_9;
+                                btcjotScriptCode << std::vector<unsigned char>(
                                     keyHash.begin(), keyHash.end());
                             }
                             break;
                         }
                     }
                 } else {
-                    nBTCSOQAuthInput = 0;
+                    nBTCJOTAuthInput = 0;
                     for (const auto& txout : tx.vout) {
-                        if (IsBTCSOQAuthorityMarker(txout.scriptPubKey)) {
-                            btcsoqScriptCode = txout.scriptPubKey;
+                        if (IsBTCJOTAuthorityMarker(txout.scriptPubKey)) {
+                            btcjotScriptCode = txout.scriptPubKey;
                             break;
                         }
                     }
                 }
-                if (nBTCSOQAuthInput < 0 ||
-                    static_cast<size_t>(nBTCSOQAuthInput) >= tx.vin.size() ||
-                    tx.vin[nBTCSOQAuthInput].scriptWitness.IsNull()) {
+                if (nBTCJOTAuthInput < 0 ||
+                    static_cast<size_t>(nBTCJOTAuthInput) >= tx.vin.size() ||
+                    tx.vin[nBTCJOTAuthInput].scriptWitness.IsNull()) {
                     return state.DoS(100, false, REJECT_INVALID,
-                        "bad-btcsoq-authority-sig", false,
-                        "BTCSOQ authority TX has no verifiable authority input witness");
+                        "bad-btcjot-authority-sig", false,
+                        "BTCJOT authority TX has no verifiable authority input witness");
                 }
-                const CScriptWitness& btcsoqWit = tx.vin[nBTCSOQAuthInput].scriptWitness;
+                const CScriptWitness& btcjotWit = tx.vin[nBTCJOTAuthInput].scriptWitness;
 
                 // The (unsigned) witness tag must agree with the signed
                 // OP_RETURN tag — one source of truth for the op selector.
-                if (GetBTCSOQWitnessTag(btcsoqWit.stack) != btcsoqTag) {
+                if (GetBTCJOTWitnessTag(btcjotWit.stack) != btcjotTag) {
                     return state.DoS(100, false, REJECT_INVALID,
-                        "bad-btcsoq-tag-mismatch", false,
-                        "BTCSOQ witness tag does not match signed op tag");
+                        "bad-btcjot-tag-mismatch", false,
+                        "BTCJOT witness tag does not match signed op tag");
                 }
 
-                std::vector<std::vector<uint8_t>> btcsoqSigs =
-                    ExtractBTCSOQWitnessSignatures(btcsoqWit.stack);
-                if (btcsoqSigs.empty()) {
+                std::vector<std::vector<uint8_t>> btcjotSigs =
+                    ExtractBTCJOTWitnessSignatures(btcjotWit.stack);
+                if (btcjotSigs.empty()) {
                     return state.DoS(100, false, REJECT_INVALID,
-                        "bad-btcsoq-authority-sig", false,
-                        "BTCSOQ authority TX has no signatures in witness");
+                        "bad-btcjot-authority-sig", false,
+                        "BTCJOT authority TX has no signatures in witness");
                 }
-                PrecomputedTransactionData btcsoqTxdata(tx);
-                uint256 btcsoqSighash = SignatureHash(
-                    btcsoqScriptCode, tx, nBTCSOQAuthInput, SIGHASH_ALL,
-                    CAmount(0), SIGVERSION_WITNESS_V0, &btcsoqTxdata);
-                std::vector<uint8_t> btcsoqSighashBytes(
-                    btcsoqSighash.begin(), btcsoqSighash.end());
-                if (!g_btcsoq_authority.VerifyAuthoritySignatures(
-                        btcsoqSighashBytes, btcsoqSigs)) {
+                PrecomputedTransactionData btcjotTxdata(tx);
+                uint256 btcjotSighash = SignatureHash(
+                    btcjotScriptCode, tx, nBTCJOTAuthInput, SIGHASH_ALL,
+                    CAmount(0), SIGVERSION_WITNESS_V0, &btcjotTxdata);
+                std::vector<uint8_t> btcjotSighashBytes(
+                    btcjotSighash.begin(), btcjotSighash.end());
+                if (!g_btcjot_authority.VerifyAuthoritySignatures(
+                        btcjotSighashBytes, btcjotSigs)) {
                     return state.DoS(100, false, REJECT_INVALID,
-                        "bad-btcsoq-authority-sig", false,
-                        "BTCSOQ authority signature verification failed (M-of-N not met)");
+                        "bad-btcjot-authority-sig", false,
+                        "BTCJOT authority signature verification failed (M-of-N not met)");
                 }
             }
         }
@@ -1371,38 +1371,38 @@ bool AcceptToMemoryPoolWorker(CTxMemPool& pool, CValidationState& state, const C
         const unsigned int nextBlockFlags = NextBlockDeploymentScriptFlags();
         int64_t nSigOpsCost = GetTransactionSigOpCost(tx, view, STANDARD_SCRIPT_VERIFY_FLAGS | nextBlockFlags);
 
-        // SOQ-ARCH-002: Asset-aware fee computation.
-        // SOQ-ARCH-003 FIX: Always compute fee using SOQ-only inputs and outputs.
+        // ARCH-002: Asset-aware fee computation.
+        // ARCH-003 FIX: Always compute fee using JOT-only inputs and outputs.
         // This matches ConnectBlock's per-asset fee computation exactly.
         //
         // Previous bug: hasMixedAssets only checked outputs, missing the case
-        // where USDSOQ inputs exist but outputs are all JOT (e.g., burn TXs
+        // where USDJOT inputs exist but outputs are all JOT (e.g., burn TXs
         // with OP_RETURN outputs). This caused the mempool to store the full
         // input sum as fee, inflating the miner's coinbase claim and triggering
         // TestBlockValidity → bad-cb-amount.
         //
-        // The SOQ-filtered path is always correct:
-        //   - Pure JOT TX: nSOQIn == nValueIn, nSOQOut == nValueOut → same result
-        //   - Mixed TX: correctly excludes USDSOQ from fee
-        //   - Burn TX: USDSOQ input excluded, fee = JOT fee input only
+        // The JOT-filtered path is always correct:
+        //   - Pure JOT TX: nJOTIn == nValueIn, nJOTOut == nValueOut → same result
+        //   - Mixed TX: correctly excludes USDJOT from fee
+        //   - Burn TX: USDJOT input excluded, fee = JOT fee input only
         CAmount nFees = 0;
         {
-            CAmount nSOQIn = 0;
-            CAmount nSOQOut = 0;
+            CAmount nJOTIn = 0;
+            CAmount nJOTOut = 0;
             for (unsigned int i = 0; i < tx.vin.size(); i++) {
                 const CCoins* coins = view.AccessCoins(tx.vin[i].prevout.hash);
                 if (coins && coins->IsAvailable(tx.vin[i].prevout.n)) {
                     if (coins->vout[tx.vin[i].prevout.n].IsNativeJOT()) {
-                        nSOQIn += coins->vout[tx.vin[i].prevout.n].nValue;
+                        nJOTIn += coins->vout[tx.vin[i].prevout.n].nValue;
                     }
                 }
             }
             for (const auto& txout : tx.vout) {
                 if (txout.IsNativeJOT()) {
-                    nSOQOut += txout.nValue;
+                    nJOTOut += txout.nValue;
                 }
             }
-            nFees = nSOQIn - nSOQOut;
+            nFees = nJOTIn - nJOTOut;
         }
         // nModifiedFees includes any fee deltas from PrioritiseTransaction
         CAmount nModifiedFees = nFees;
@@ -1412,17 +1412,17 @@ bool AcceptToMemoryPoolWorker(CTxMemPool& pool, CValidationState& state, const C
         CAmount inChainInputValue;
         double dPriority = view.GetPriority(tx, chainActive.Height(), inChainInputValue);
 
-        // SOQ-USDSOQ-MEMPOOL-CRASH: Enforce USDSOQ per-asset conservation HERE, before
+        // USDJOT-MEMPOOL-CRASH: Enforce USDJOT per-asset conservation HERE, before
         // constructing the CTxMemPoolEntry below. The full conservation check lives in
         // Consensus::CheckTxInputs (via CheckInputs), but that does not run until ~200
         // lines later — and CTxMemPoolEntry's `assert(inChainInputValue <= nValueIn)`
-        // fires first for a non-conserving USDSOQ spend (inChainInputValue sums raw coin
-        // value incl. USDSOQ, while nValueIn = GetValueOut() + SOQ-only fee; the delta is
-        // exactly USDSOQ_in − USDSOQ_out). A non-conserving USDSOQ tx from any peer would
+        // fires first for a non-conserving USDJOT spend (inChainInputValue sums raw coin
+        // value incl. USDJOT, while nValueIn = GetValueOut() + JOT-only fee; the delta is
+        // exactly USDJOT_in − USDJOT_out). A non-conserving USDJOT tx from any peer would
         // therefore abort() the daemon — a remotely-triggerable crash. Reject it cleanly
         // here, mirroring the ConnectBlock rule, so mempool policy matches consensus.
         // Authority txs (OP_5 marker) mint ex nihilo and are exempt, exactly as in
-        // CheckTxInputs; they give USDSOQ_out ≥ USDSOQ_in so the assert never trips.
+        // CheckTxInputs; they give USDJOT_out ≥ USDJOT_in so the assert never trips.
         {
             bool isAuthorityTx = false;
             for (const auto& txout : tx.vout) {
@@ -1433,122 +1433,122 @@ bool AcceptToMemoryPoolWorker(CTxMemPool& pool, CValidationState& state, const C
                 }
             }
             if (!isAuthorityTx) {
-                CAmount nUSDSOQIn = 0, nUSDSOQOut = 0;
+                CAmount nUSDJOTIn = 0, nUSDJOTOut = 0;
                 for (const auto& txin : tx.vin) {
                     const CCoins* c = view.AccessCoins(txin.prevout.hash);
                     if (c && c->IsAvailable(txin.prevout.n) &&
-                        c->vout[txin.prevout.n].IsUSDSOQ()) {
-                        nUSDSOQIn += c->vout[txin.prevout.n].nValue;
+                        c->vout[txin.prevout.n].IsUSDJOT()) {
+                        nUSDJOTIn += c->vout[txin.prevout.n].nValue;
                     }
                 }
                 for (const auto& txout : tx.vout) {
-                    if (txout.IsUSDSOQ()) nUSDSOQOut += txout.nValue;
+                    if (txout.IsUSDJOT()) nUSDJOTOut += txout.nValue;
                 }
-                if (nUSDSOQIn != nUSDSOQOut) {
+                if (nUSDJOTIn != nUSDJOTOut) {
                     return state.DoS(100, false, REJECT_INVALID,
-                        "bad-txns-usdsoq-not-conserved", false,
-                        strprintf("USDSOQ in (%s) != USDSOQ out (%s)",
-                            FormatMoney(nUSDSOQIn), FormatMoney(nUSDSOQOut)));
+                        "bad-txns-usdjot-not-conserved", false,
+                        strprintf("USDJOT in (%s) != USDJOT out (%s)",
+                            FormatMoney(nUSDJOTIn), FormatMoney(nUSDJOTOut)));
                 }
             }
         }
 
-        // DL-BTCSOQ-CONSENSUS-NATIVE: the identical remotely-triggerable crash
-        // class exists for BTCSOQ — a non-conserving v8 spend would trip
+        // DL-BTCJOT-CONSENSUS-NATIVE: the identical remotely-triggerable crash
+        // class exists for BTCJOT — a non-conserving v8 spend would trip
         // CTxMemPoolEntry's `assert(inChainInputValue <= nValueIn)` below and
         // abort() the daemon. Enforce v8 conservation HERE, before the entry
-        // is constructed, exactly as the USDSOQ guard above. Authority txs
+        // is constructed, exactly as the USDJOT guard above. Authority txs
         // (v9 marker) mint/burn ex nihilo and are exempt, matching
         // Consensus::CheckTxInputs.
         {
-            bool isBTCSOQAuthTx = false;
+            bool isBTCJOTAuthTx = false;
             for (const auto& txout : tx.vout) {
-                if (IsBTCSOQAuthorityMarker(txout.scriptPubKey)) {
-                    isBTCSOQAuthTx = true;
+                if (IsBTCJOTAuthorityMarker(txout.scriptPubKey)) {
+                    isBTCJOTAuthTx = true;
                     break;
                 }
             }
             // The marker-chain guard mirrors a ConnectBlock rule that sits inside
-            // `flags & SCRIPT_VERIFY_BTCSOQ`, so it is gated the same way. While
+            // `flags & SCRIPT_VERIFY_BTCJOT`, so it is gated the same way. While
             // the deployment is dormant a v9 marker is plain anyone-can-spend JOT
             // (additive-asset genesis door); rejecting its spend here with
             // DoS(100) would ban the relayer of a transaction consensus accepts.
             // The conservation mirror stays ungated, like the CheckTxInputs rule.
-            const int nBTCSOQMirrorHeight = chainActive.Height() + 1;
-            const bool fBTCSOQMirrorActive = Consensus::DeploymentActiveAtHeight(
-                nBTCSOQMirrorHeight, Params().GetConsensus(nBTCSOQMirrorHeight),
-                Consensus::DEPLOYMENT_BTCSOQ);
-            if (!isBTCSOQAuthTx) {
-                CAmount nBTCSOQIn = 0, nBTCSOQOut = 0;
+            const int nBTCJOTMirrorHeight = chainActive.Height() + 1;
+            const bool fBTCJOTMirrorActive = Consensus::DeploymentActiveAtHeight(
+                nBTCJOTMirrorHeight, Params().GetConsensus(nBTCJOTMirrorHeight),
+                Consensus::DEPLOYMENT_BTCJOT);
+            if (!isBTCJOTAuthTx) {
+                CAmount nBTCJOTIn = 0, nBTCJOTOut = 0;
                 for (const auto& txin : tx.vin) {
                     const CCoins* c = view.AccessCoins(txin.prevout.hash);
                     if (!c || !c->IsAvailable(txin.prevout.n)) continue;
                     // Marker-chain guard (mempool mirror of the ConnectBlock
-                    // bad-btcsoq-marker-spend rule): only an authority tx may
+                    // bad-btcjot-marker-spend rule): only an authority tx may
                     // spend a v9 marker UTXO — once the deployment is active.
-                    if (fBTCSOQMirrorActive &&
-                        IsBTCSOQAuthorityMarker(c->vout[txin.prevout.n].scriptPubKey)) {
+                    if (fBTCJOTMirrorActive &&
+                        IsBTCJOTAuthorityMarker(c->vout[txin.prevout.n].scriptPubKey)) {
                         return state.DoS(100, false, REJECT_INVALID,
-                            "bad-btcsoq-marker-spend", false,
-                            strprintf("non-authority tx spends BTCSOQ authority marker %s:%u",
+                            "bad-btcjot-marker-spend", false,
+                            strprintf("non-authority tx spends BTCJOT authority marker %s:%u",
                                 txin.prevout.hash.ToString(), txin.prevout.n));
                     }
-                    if (c->vout[txin.prevout.n].IsBTCSOQ()) {
-                        nBTCSOQIn += c->vout[txin.prevout.n].nValue;
+                    if (c->vout[txin.prevout.n].IsBTCJOT()) {
+                        nBTCJOTIn += c->vout[txin.prevout.n].nValue;
                     }
                 }
                 for (const auto& txout : tx.vout) {
-                    if (txout.IsBTCSOQ()) nBTCSOQOut += txout.nValue;
+                    if (txout.IsBTCJOT()) nBTCJOTOut += txout.nValue;
                 }
-                if (nBTCSOQIn != nBTCSOQOut) {
+                if (nBTCJOTIn != nBTCJOTOut) {
                     return state.DoS(100, false, REJECT_INVALID,
-                        "bad-txns-btcsoq-not-conserved", false,
-                        strprintf("BTCSOQ in (%s) != BTCSOQ out (%s)",
-                            FormatMoney(nBTCSOQIn), FormatMoney(nBTCSOQOut)));
+                        "bad-txns-btcjot-not-conserved", false,
+                        strprintf("BTCJOT in (%s) != BTCJOT out (%s)",
+                            FormatMoney(nBTCJOTIn), FormatMoney(nBTCJOTOut)));
                 }
             }
         }
 
         // BUG-22: Frozen-UTXO guard must ALSO run at mempool acceptance.
-        // ConnectBlock rejects any spend of a registry-frozen USDSOQ output
-        // (bad-txns-spend-frozen-usdsoq), but without this mirror a frozen-coin
+        // ConnectBlock rejects any spend of a registry-frozen USDJOT output
+        // (bad-txns-spend-frozen-usdjot), but without this mirror a frozen-coin
         // spend is script-valid, relays, and sits in the mempool poisoning
         // every block template (TestBlockValidity fails) — the same
         // mempool/consensus divergence class as BUG-21. Mirrors the
         // ConnectBlock input loop exactly: applies to ALL txs (authority txs
         // included — a freeze blocks even authority burns of that outpoint),
-        // USDSOQ prevouts only, registry lookup via pcoinsdbview. The registry
+        // USDJOT prevouts only, registry lookup via pcoinsdbview. The registry
         // is empty until the first post-enforcement freeze, so this adds
-        // nothing until freezes exist (mainnet-inert until USDSOQ activation).
-        // SOQ-I015: mempool mirror of the ConnectBlock bad-usdsoq-marker-spend
+        // nothing until freezes exist (mainnet-inert until USDJOT activation).
+        // I015: mempool mirror of the ConnectBlock bad-usdjot-marker-spend
         // rule, so policy stays a strict subset of consensus. Without it a
         // marker-destroying tx would relay and sit in every block template until
         // it expired, which is the accept-then-reject template-stall shape.
         // An authority tx here is identified the same way ConnectBlock does it:
         // by carrying an OP_5 output of its own.
         {
-            bool hasUsdsoqMarkerOut = false;
+            bool hasUsdjotMarkerOut = false;
             for (const auto& o : tx.vout) {
                 if (o.scriptPubKey.size() == 34 && o.scriptPubKey[0] == OP_5 &&
-                    o.scriptPubKey[1] == 32) { hasUsdsoqMarkerOut = true; break; }
+                    o.scriptPubKey[1] == 32) { hasUsdjotMarkerOut = true; break; }
             }
             // Gated on the deployment exactly like its ConnectBlock twin (inside
-            // `flags & SCRIPT_VERIFY_USDSOQ`): while USDSOQ is dormant a v5 marker
+            // `flags & SCRIPT_VERIFY_USDJOT`): while USDJOT is dormant a v5 marker
             // is plain anyone-can-spend JOT and its spend must not earn the
             // relayer a DoS(100) for a consensus-valid transaction.
-            const int nUSDSOQMirrorHeight = chainActive.Height() + 1;
-            const bool fUSDSOQMirrorActive = Consensus::DeploymentActiveAtHeight(
-                nUSDSOQMirrorHeight, Params().GetConsensus(nUSDSOQMirrorHeight),
-                Consensus::DEPLOYMENT_USDSOQ);
-            if (fUSDSOQMirrorActive && !hasUsdsoqMarkerOut) {
+            const int nUSDJOTMirrorHeight = chainActive.Height() + 1;
+            const bool fUSDJOTMirrorActive = Consensus::DeploymentActiveAtHeight(
+                nUSDJOTMirrorHeight, Params().GetConsensus(nUSDJOTMirrorHeight),
+                Consensus::DEPLOYMENT_USDJOT);
+            if (fUSDJOTMirrorActive && !hasUsdjotMarkerOut) {
                 for (const auto& txin : tx.vin) {
                     const CCoins* c = view.AccessCoins(txin.prevout.hash);
                     if (!c || !c->IsAvailable(txin.prevout.n)) continue;
                     const CScript& spk = c->vout[txin.prevout.n].scriptPubKey;
                     if (spk.size() == 34 && spk[0] == OP_5 && spk[1] == 32) {
                         return state.DoS(100, false, REJECT_INVALID,
-                            "bad-usdsoq-marker-spend", false,
-                            strprintf("non-authority tx spends USDSOQ authority marker %s:%u",
+                            "bad-usdjot-marker-spend", false,
+                            strprintf("non-authority tx spends USDJOT authority marker %s:%u",
                                 txin.prevout.hash.ToString(), txin.prevout.n));
                     }
                 }
@@ -1557,28 +1557,28 @@ bool AcceptToMemoryPoolWorker(CTxMemPool& pool, CValidationState& state, const C
 
         for (const auto& txin : tx.vin) {
             const CCoins* c = view.AccessCoins(txin.prevout.hash);
-            // IsAnyUSDSOQ(): must match the ConnectBlock freeze-spend guard,
+            // IsAnyUSDJOT(): must match the ConnectBlock freeze-spend guard,
             // which was widened to v7 AND v10 so a frozen confidential outpoint
-            // is unspendable too. With IsUSDSOQ() (v7 only) here, a spend of a
+            // is unspendable too. With IsUSDJOT() (v7 only) here, a spend of a
             // frozen v10 outpoint relayed and then rejected in-block — the
             // accept-then-reject/template-poison class. Phase A audit, lane A3.
             if (c && c->IsAvailable(txin.prevout.n) &&
-                c->vout[txin.prevout.n].IsAnyUSDSOQ() &&
+                c->vout[txin.prevout.n].IsAnyUSDJOT() &&
                 pcoinsdbview && pcoinsdbview->IsFrozenOutpoint(txin.prevout)) {
                 return state.DoS(100, false, REJECT_INVALID,
-                    "bad-txns-spend-frozen-usdsoq", false,
-                    strprintf("input %s:%u is a frozen USDSOQ outpoint",
+                    "bad-txns-spend-frozen-usdjot", false,
+                    strprintf("input %s:%u is a frozen USDJOT outpoint",
                         txin.prevout.hash.ToString(), txin.prevout.n));
             }
-            // DL-BTCSOQ-CONSENSUS-NATIVE: mirror for the BTCSOQ frozen
+            // DL-BTCJOT-CONSENSUS-NATIVE: mirror for the BTCJOT frozen
             // registry (same BUG-22 template-poison class; applies to ALL
             // txs, v8 prevouts only, registry lookup via pcoinsdbview).
             if (c && c->IsAvailable(txin.prevout.n) &&
-                c->vout[txin.prevout.n].IsBTCSOQ() &&
-                pcoinsdbview && pcoinsdbview->IsBTCSOQFrozen(txin.prevout)) {
+                c->vout[txin.prevout.n].IsBTCJOT() &&
+                pcoinsdbview && pcoinsdbview->IsBTCJOTFrozen(txin.prevout)) {
                 return state.DoS(100, false, REJECT_INVALID,
-                    "bad-txns-spend-frozen-btcsoq", false,
-                    strprintf("input %s:%u is a frozen BTCSOQ outpoint",
+                    "bad-txns-spend-frozen-btcjot", false,
+                    strprintf("input %s:%u is a frozen BTCJOT outpoint",
                         txin.prevout.hash.ToString(), txin.prevout.n));
             }
         }
@@ -2244,7 +2244,7 @@ bool CheckTxInputs(const CChainParams& params, const CTransaction& tx, CValidati
         nValueIn += value;
     }
 
-    // SOQ-I009: an authority marker buys an exemption from value conservation,
+    // I009: an authority marker buys an exemption from value conservation,
     // and the operation it exempts is only ever VERIFIED (M-of-N ML-DSA + op
     // binding) inside ConnectBlock's `flags & SCRIPT_VERIFY_*` blocks. Granting
     // the exemption while the verifier is dormant is the asymmetry that made a
@@ -2259,20 +2259,20 @@ bool CheckTxInputs(const CChainParams& params, const CTransaction& tx, CValidati
     // this is deterministic within the connect path. On mainnet, where no
     // authority keyset is configured at all, they are never initialised and no
     // marker can ever buy the ex-nihilo exemption.
-    const bool fUSDSOQActiveHere = DeploymentActiveAtHeight(
-        nSpendHeight, spendCons, Consensus::DEPLOYMENT_USDSOQ) &&
-        g_usdsoq_authority.IsInitialized();
-    const bool fBTCSOQActiveHere = DeploymentActiveAtHeight(
-        nSpendHeight, spendCons, Consensus::DEPLOYMENT_BTCSOQ) &&
-        g_btcsoq_authority.IsInitialized();
+    const bool fUSDJOTActiveHere = DeploymentActiveAtHeight(
+        nSpendHeight, spendCons, Consensus::DEPLOYMENT_USDJOT) &&
+        g_usdjot_authority.IsInitialized();
+    const bool fBTCJOTActiveHere = DeploymentActiveAtHeight(
+        nSpendHeight, spendCons, Consensus::DEPLOYMENT_BTCJOT) &&
+        g_btcjot_authority.IsInitialized();
 
-    // SOQ-AUD2-002: For authority transactions (witness v5 / OP_5 output),
-    // the USDSOQ outputs are minted ex nihilo — they must NOT count in the
+    // AUD2-002: For authority transactions (witness v5 / OP_5 output),
+    // the USDJOT outputs are minted ex nihilo — they must NOT count in the
     // input-output value balance. Only JOT outputs (fee change + marker) count.
     CAmount nValueOut = tx.GetValueOut();
     bool isAuthorityTx = false;
     for (const auto& txout : tx.vout) {
-        if (fUSDSOQActiveHere &&
+        if (fUSDJOTActiveHere &&
             txout.scriptPubKey.size() == 34 &&
             txout.scriptPubKey[0] == OP_5 &&
             txout.scriptPubKey[1] == 32) {
@@ -2281,23 +2281,23 @@ bool CheckTxInputs(const CChainParams& params, const CTransaction& tx, CValidati
         }
     }
 
-    // DL-BTCSOQ-CONSENSUS-NATIVE: BTCSOQ authority txs (witness v9 marker) mint
-    // v8 outputs ex nihilo exactly as USDSOQ authority txs mint v7, so the same
-    // SOQ-only value-balance recompute applies. The exemptions are PER-ASSET:
-    // a v9 marker does NOT exempt a tx from USDSOQ conservation below, and a v5
-    // marker does NOT exempt BTCSOQ conservation — each exemption is granted
+    // DL-BTCJOT-CONSENSUS-NATIVE: BTCJOT authority txs (witness v9 marker) mint
+    // v8 outputs ex nihilo exactly as USDJOT authority txs mint v7, so the same
+    // JOT-only value-balance recompute applies. The exemptions are PER-ASSET:
+    // a v9 marker does NOT exempt a tx from USDJOT conservation below, and a v5
+    // marker does NOT exempt BTCJOT conservation — each exemption is granted
     // only by that asset's own unforgeable marker, whose operation is then
     // fully verified (M-of-N ML-DSA + op binding) in ConnectBlock. A tx cannot
     // carry both markers (bad-txns-dual-authority-marker in CheckTransaction).
-    bool isBTCSOQAuthorityTx = false;
+    bool isBTCJOTAuthorityTx = false;
     for (const auto& txout : tx.vout) {
-        if (fBTCSOQActiveHere && IsBTCSOQAuthorityMarker(txout.scriptPubKey)) {
-            isBTCSOQAuthorityTx = true;
+        if (fBTCJOTActiveHere && IsBTCJOTAuthorityMarker(txout.scriptPubKey)) {
+            isBTCJOTAuthorityTx = true;
             break;
         }
     }
 
-    if (isAuthorityTx || isBTCSOQAuthorityTx) {
+    if (isAuthorityTx || isBTCJOTAuthorityTx) {
         // Recompute output value counting only JOT outputs
         nValueOut = 0;
         for (const auto& txout : tx.vout) {
@@ -2305,11 +2305,11 @@ bool CheckTxInputs(const CChainParams& params, const CTransaction& tx, CValidati
                 nValueOut += txout.nValue;
             }
         }
-        // SOQ-HOTFIX-001: Also recompute input value counting only JOT inputs.
-        // Without this, USDSOQ input values are counted as fee surplus,
+        // HOTFIX-001: Also recompute input value counting only JOT inputs.
+        // Without this, USDJOT input values are counted as fee surplus,
         // inflating the miner's coinbase claim and causing:
         //   ERROR: ConnectBlock(): coinbase pays too much
-        // This halted block production on all SOQUPOOL nodes for 5.5 hours
+        // This halted block production on all upstream pool nodes for 5.5 hours
         // on June 7, 2026. See fleet_health_report_june7.md.
         nValueIn = 0;
         for (unsigned int i = 0; i < tx.vin.size(); i++) {
@@ -2357,24 +2357,24 @@ bool CheckTxInputs(const CChainParams& params, const CTransaction& tx, CValidati
     if (!MoneyRange(nFees))
         return state.DoS(100, false, REJECT_INVALID, "bad-txns-fee-outofrange");
 
-    // SOQ-ARCH-002: Per-asset conservation enforcement.
-    // For non-authority transactions, USDSOQ must be strictly conserved:
-    //   USDSOQ_in == USDSOQ_out  (no surplus, no deficit)
-    // JOT surplus (SOQ_in - SOQ_out) is the miner fee.
+    // ARCH-002: Per-asset conservation enforcement.
+    // For non-authority transactions, USDJOT must be strictly conserved:
+    //   USDJOT_in == USDJOT_out  (no surplus, no deficit)
+    // JOT surplus (JOT_in - JOT_out) is the miner fee.
     // This prevents cross-asset conversion while allowing JOT fee payment
-    // alongside USDSOQ transfers.
-    // On mainnet (USDSOQ NEVER_ACTIVE): no USDSOQ UTXOs exist, so
-    // nUSDSOQIn == nUSDSOQOut == 0, and this check always passes.
+    // alongside USDJOT transfers.
+    // On mainnet (USDJOT NEVER_ACTIVE): no USDJOT UTXOs exist, so
+    // nUSDJOTIn == nUSDJOTOut == 0, and this check always passes.
     if (!isAuthorityTx) {
-        // IsAnyUSDSOQ(), i.e. BOTH modes: transparent v7 and confidential v10.
+        // IsAnyUSDJOT(), i.e. BOTH modes: transparent v7 and confidential v10.
         //
-        // ⛔ WITH THE v7-ONLY PREDICATE, CONFIDENTIAL USDSOQ COULD BE CONJURED FROM
-        // ORDINARY JOT. A v10 output was invisible to this rule (nUSDSOQOut stayed 0,
+        // ⛔ WITH THE v7-ONLY PREDICATE, CONFIDENTIAL USDJOT COULD BE CONJURED FROM
+        // ORDINARY JOT. A v10 output was invisible to this rule (nUSDJOTOut stayed 0,
         // so 0 == 0 conserved) AND invisible to the per-asset fee filters, which key
         // on IsNativeJOT() and correctly exclude it. The two blind spots compose: the
-        // tx minted USDSOQ from nothing and donated the same value to nFees for the
+        // tx minted USDJOT from nothing and donated the same value to nFees for the
         // miner to claim. This is exactly the hole Phase 3 closed for v7 (see
-        // usdsoq_v7_conservation_harness_tests::v7_minted_from_soq_is_rejected); it
+        // usdjot_v7_conservation_harness_tests::v7_minted_from_jot_is_rejected); it
         // was simply never extended when v10 was allocated.
         //
         // Like the v7 and v8 rules, this is STRUCTURAL and deliberately NOT
@@ -2390,35 +2390,35 @@ bool CheckTxInputs(const CChainParams& params, const CTransaction& tx, CValidati
         // day nValue becomes a commitment, a plaintext sum stops being meaningful
         // and this rule must be replaced by a commitment-balance check, not merely
         // widened again.
-        CAmount nUSDSOQIn = 0;
-        CAmount nUSDSOQOut = 0;
+        CAmount nUSDJOTIn = 0;
+        CAmount nUSDJOTOut = 0;
         for (unsigned int i = 0; i < tx.vin.size(); i++) {
             const COutPoint& prevout = tx.vin[i].prevout;
             const CCoins* coins = inputs.AccessCoins(prevout.hash);
             assert(coins);
-            if (coins->vout[prevout.n].IsAnyUSDSOQ()) {
-                nUSDSOQIn += coins->vout[prevout.n].nValue;
+            if (coins->vout[prevout.n].IsAnyUSDJOT()) {
+                nUSDJOTIn += coins->vout[prevout.n].nValue;
             }
         }
         for (const auto& txout : tx.vout) {
-            if (txout.IsAnyUSDSOQ()) {
-                nUSDSOQOut += txout.nValue;
+            if (txout.IsAnyUSDJOT()) {
+                nUSDJOTOut += txout.nValue;
             }
         }
-        if (nUSDSOQIn != nUSDSOQOut) {
+        if (nUSDJOTIn != nUSDJOTOut) {
             return state.DoS(100, false, REJECT_INVALID,
-                "bad-txns-usdsoq-not-conserved", false,
-                strprintf("USDSOQ in (%s) != USDSOQ out (%s)",
-                    FormatMoney(nUSDSOQIn), FormatMoney(nUSDSOQOut)));
+                "bad-txns-usdjot-not-conserved", false,
+                strprintf("USDJOT in (%s) != USDJOT out (%s)",
+                    FormatMoney(nUSDJOTIn), FormatMoney(nUSDJOTOut)));
         }
 
-        // Input-type isolation (Option B — beads 0r2/e2n). A transparent USDSOQ
+        // Input-type isolation (Option B — beads 0r2/e2n). A transparent USDJOT
         // transfer (any v7 output) may spend ONLY:
-        //   * v7 USDSOQ inputs (the asset being moved), and
+        //   * v7 USDJOT inputs (the asset being moved), and
         //   * transparent native-JOT (v1) inputs (to pay the JOT fee).
-        // Conservation (above) already guarantees USDSOQ cannot be forged or
+        // Conservation (above) already guarantees USDJOT cannot be forged or
         // converted; this additionally forbids exotic inputs (e.g. confidential
-        // v4) being mixed into a transparent USDSOQ transfer, keeping such
+        // v4) being mixed into a transparent USDJOT transfer, keeping such
         // transfers wholly transparent.
         //
         // WHY HERE (not ConnectBlock): CheckTxInputs runs with inputs still
@@ -2429,22 +2429,22 @@ bool CheckTxInputs(const CChainParams& params, const CTransaction& tx, CValidati
         // The prior ConnectBlock-only rule lived in the SECOND pass, after
         // UpdateCoins had already spent every input, so its
         // `!coins->IsAvailable() → continue` guard made it DEAD CODE — it never
-        // rejected anything, which is why a SOQ-fee transfer already connected
+        // rejected anything, which is why a JOT-fee transfer already connected
         // and why there was never an actual mempool-poison from it (bead 0r2).
         // Authority (mint/burn/freeze/rotate) txs are exempt (outer guard).
-        if (nUSDSOQOut > 0) {
+        if (nUSDJOTOut > 0) {
             for (unsigned int i = 0; i < tx.vin.size(); i++) {
                 const COutPoint& prevout = tx.vin[i].prevout;
                 const CTxOut& prevOut = inputs.AccessCoins(prevout.hash)->vout[prevout.n];
-                // IsAnyUSDSOQ() must match the conservation predicate above. If this
+                // IsAnyUSDJOT() must match the conservation predicate above. If this
                 // stayed v7-only while conservation counted both modes, a legitimate
                 // v10 transfer would conserve and then be rejected here for spending
                 // its own asset.
-                if (!prevOut.IsAnyUSDSOQ() &&
+                if (!prevOut.IsAnyUSDJOT() &&
                     !(prevOut.IsNativeJOT() && prevOut.IsTransparent())) {
                     return state.DoS(100, false, REJECT_INVALID,
-                        "bad-txns-usdsoq-input-mismatch", false,
-                        strprintf("USDSOQ transfer input %s:%u is neither a USDSOQ "
+                        "bad-txns-usdjot-input-mismatch", false,
+                        strprintf("USDJOT transfer input %s:%u is neither a USDJOT "
                             "input (v7 or v10) nor a transparent JOT fee input",
                             prevout.hash.ToString(), prevout.n));
                 }
@@ -2452,55 +2452,55 @@ bool CheckTxInputs(const CChainParams& params, const CTransaction& tx, CValidati
         }
     }
 
-    // DL-BTCSOQ-CONSENSUS-NATIVE: per-asset conservation for BTCSOQ, mirroring
-    // the USDSOQ rule above. For non-authority (no v9 marker) transactions:
-    //   BTCSOQ_in == BTCSOQ_out  (no surplus, no deficit)
+    // DL-BTCJOT-CONSENSUS-NATIVE: per-asset conservation for BTCJOT, mirroring
+    // the USDJOT rule above. For non-authority (no v9 marker) transactions:
+    //   BTCJOT_in == BTCJOT_out  (no surplus, no deficit)
     // Enforced from this single chokepoint in BOTH the connect path
     // (ConnectBlock → CheckInputs) and mempool accept (ATMP → CheckInputs),
     // so policy and consensus can never diverge (Option B pattern).
-    // DEPLOYMENT POSTURE: like the USDSOQ rule above, this is structural and
-    // NOT deployment-gated. On mainnet (BTCSOQ NOT_SCHEDULED) no v8 UTXOs
+    // DEPLOYMENT POSTURE: like the USDJOT rule above, this is structural and
+    // NOT deployment-gated. On mainnet (BTCJOT NOT_SCHEDULED) no v8 UTXOs
     // carrying value exist, so any tx CREATING a v8 output with nValue > 0
     // fails this rule (out > in = 0) — i.e. the v8 VALUE is RESERVED from
-    // genesis, exactly the USDSOQ v7 posture. Fleet upgrades are coordinated
+    // genesis, exactly the USDJOT v7 posture. Fleet upgrades are coordinated
     // flag-day releases, so there is no mixed-version mining window.
-    if (!isBTCSOQAuthorityTx) {
-        CAmount nBTCSOQIn = 0;
-        CAmount nBTCSOQOut = 0;
+    if (!isBTCJOTAuthorityTx) {
+        CAmount nBTCJOTIn = 0;
+        CAmount nBTCJOTOut = 0;
         for (unsigned int i = 0; i < tx.vin.size(); i++) {
             const COutPoint& prevout = tx.vin[i].prevout;
             const CCoins* coins = inputs.AccessCoins(prevout.hash);
             assert(coins);
-            if (coins->vout[prevout.n].IsBTCSOQ()) {
-                nBTCSOQIn += coins->vout[prevout.n].nValue;
+            if (coins->vout[prevout.n].IsBTCJOT()) {
+                nBTCJOTIn += coins->vout[prevout.n].nValue;
             }
         }
         for (const auto& txout : tx.vout) {
-            if (txout.IsBTCSOQ()) {
-                nBTCSOQOut += txout.nValue;
+            if (txout.IsBTCJOT()) {
+                nBTCJOTOut += txout.nValue;
             }
         }
-        if (nBTCSOQIn != nBTCSOQOut) {
+        if (nBTCJOTIn != nBTCJOTOut) {
             return state.DoS(100, false, REJECT_INVALID,
-                "bad-txns-btcsoq-not-conserved", false,
-                strprintf("BTCSOQ in (%s) != BTCSOQ out (%s)",
-                    FormatMoney(nBTCSOQIn), FormatMoney(nBTCSOQOut)));
+                "bad-txns-btcjot-not-conserved", false,
+                strprintf("BTCJOT in (%s) != BTCJOT out (%s)",
+                    FormatMoney(nBTCJOTIn), FormatMoney(nBTCJOTOut)));
         }
 
-        // Input-type isolation, mirroring the USDSOQ Option B rule: a BTCSOQ
-        // transfer (any v8 output) may spend ONLY v8 BTCSOQ inputs (the asset
+        // Input-type isolation, mirroring the USDJOT Option B rule: a BTCJOT
+        // transfer (any v8 output) may spend ONLY v8 BTCJOT inputs (the asset
         // being moved) and transparent native-JOT inputs (the fee). This keeps
-        // v7/v4 and other exotic input types out of BTCSOQ transfers entirely.
-        if (nBTCSOQOut > 0) {
+        // v7/v4 and other exotic input types out of BTCJOT transfers entirely.
+        if (nBTCJOTOut > 0) {
             for (unsigned int i = 0; i < tx.vin.size(); i++) {
                 const COutPoint& prevout = tx.vin[i].prevout;
                 const CTxOut& prevOut = inputs.AccessCoins(prevout.hash)->vout[prevout.n];
-                if (!prevOut.IsBTCSOQ() &&
+                if (!prevOut.IsBTCJOT() &&
                     !(prevOut.IsNativeJOT() && prevOut.IsTransparent())) {
                     return state.DoS(100, false, REJECT_INVALID,
-                        "bad-txns-btcsoq-input-mismatch", false,
-                        strprintf("BTCSOQ transfer input %s:%u is neither a v8 "
-                            "BTCSOQ input nor a transparent JOT fee input",
+                        "bad-txns-btcjot-input-mismatch", false,
+                        strprintf("BTCJOT transfer input %s:%u is neither a v8 "
+                            "BTCJOT input nor a transparent JOT fee input",
                             prevout.hash.ToString(), prevout.n));
                 }
             }
@@ -2530,7 +2530,7 @@ bool CheckInputs(const CTransaction& tx, CValidationState& state, const CCoinsVi
         // Of course, if an assumed valid block is invalid due to false scriptSigs
         // this optimization would allow an invalid chain to be accepted.
         if (fScriptChecks) {
-            // SOQ-I005: If this TX has ANY USDSOQ authority witness input,
+            // I005: If this TX has ANY USDJOT authority witness input,
             // skip standard script verification for the ENTIRE TX.
             // Authority TXs have their own M-of-N Dilithium consensus
             // verification in ConnectBlock (stronger than per-input checks).
@@ -2572,46 +2572,46 @@ bool CheckInputs(const CTransaction& tx, CValidationState& state, const CCoinsVi
                 }
             }
 
-            // DL-BTCSOQ-CONSENSUS-NATIVE: identical skip for BTCSOQ authority
+            // DL-BTCJOT-CONSENSUS-NATIVE: identical skip for BTCJOT authority
             // txs. H1 pattern preserved: the unforgeable v9 marker OUTPUT is
             // required before the witness layout is even examined, so a
             // non-authority tx cannot forge the witness shape to bypass
             // standard script verification. The M-of-N ML-DSA consensus
-            // verification for these txs runs in ConnectBlock's BTCSOQ block
+            // verification for these txs runs in ConnectBlock's BTCJOT block
             // (and is mirrored at mempool accept).
-            bool isBTCSOQAuthorityTx = false;
-            bool hasBTCSOQAuthorityOutput = false;
+            bool isBTCJOTAuthorityTx = false;
+            bool hasBTCJOTAuthorityOutput = false;
             for (const auto& txout : tx.vout) {
-                if (IsBTCSOQAuthorityMarker(txout.scriptPubKey)) {
-                    hasBTCSOQAuthorityOutput = true;
+                if (IsBTCJOTAuthorityMarker(txout.scriptPubKey)) {
+                    hasBTCJOTAuthorityOutput = true;
                     break;
                 }
             }
-            if (hasBTCSOQAuthorityOutput) {
+            if (hasBTCJOTAuthorityOutput) {
                 for (unsigned int i = 0; i < tx.vin.size(); i++) {
                     const auto& wit = tx.vin[i].scriptWitness;
                     if (!wit.IsNull() && wit.stack.size() >= 6 &&
                         wit.stack[2].size() == 1 &&
-                        wit.stack[2][0] >= BTCSOQ_OP_MINT &&
-                        wit.stack[2][0] <= BTCSOQ_OP_FREEZE) {
+                        wit.stack[2][0] >= BTCJOT_OP_MINT &&
+                        wit.stack[2][0] <= BTCJOT_OP_FREEZE) {
                         for (size_t j = 4; j < wit.stack.size() - 1; ++j) {
                             if (wit.stack[j].size() == 2420) {
-                                isBTCSOQAuthorityTx = true;
+                                isBTCJOTAuthorityTx = true;
                                 break;
                             }
                         }
-                        if (isBTCSOQAuthorityTx) break;
+                        if (isBTCJOTAuthorityTx) break;
                     }
                 }
             }
 
             // =============================================================
-            // SOQ-I009: the skip must never outlive the thing that replaces
+            // I009: the skip must never outlive the thing that replaces
             // it. Both flags above are pure SHAPE tests over attacker-chosen
             // data (a marker output plus a witness layout), while the M-of-N
             // ML-DSA verification that justifies skipping per-input scripts
-            // runs in ConnectBlock behind `flags & SCRIPT_VERIFY_USDSOQ` and
-            // `g_usdsoq_authority.IsInitialized()`. With the deployment
+            // runs in ConnectBlock behind `flags & SCRIPT_VERIFY_USDJOT` and
+            // `g_usdjot_authority.IsInitialized()`. With the deployment
             // dormant, or with no authority keyset configured, that verifier
             // never runs — and the skip did, so a forged authority-shaped tx
             // spent every one of its inputs with no signature check at all.
@@ -2636,25 +2636,25 @@ bool CheckInputs(const CTransaction& tx, CValidationState& state, const CCoinsVi
             // the keyset with it.
             // =============================================================
             if (isAuthorityTx) {
-                if (!(flags & SCRIPT_VERIFY_USDSOQ)) {
+                if (!(flags & SCRIPT_VERIFY_USDJOT)) {
                     isAuthorityTx = false;   // dormant: verify every input like any other tx
-                } else if (!g_usdsoq_authority.IsInitialized()) {
+                } else if (!g_usdjot_authority.IsInitialized()) {
                     return state.DoS(100, false, REJECT_INVALID,
-                        "bad-usdsoq-authority-unavailable", false,
-                        "USDSOQ authority TX rejected: authority key set not initialized");
+                        "bad-usdjot-authority-unavailable", false,
+                        "USDJOT authority TX rejected: authority key set not initialized");
                 }
             }
-            if (isBTCSOQAuthorityTx) {
-                if (!(flags & SCRIPT_VERIFY_BTCSOQ)) {
-                    isBTCSOQAuthorityTx = false;   // dormant: verify every input like any other tx
-                } else if (!g_btcsoq_authority.IsInitialized()) {
+            if (isBTCJOTAuthorityTx) {
+                if (!(flags & SCRIPT_VERIFY_BTCJOT)) {
+                    isBTCJOTAuthorityTx = false;   // dormant: verify every input like any other tx
+                } else if (!g_btcjot_authority.IsInitialized()) {
                     return state.DoS(100, false, REJECT_INVALID,
-                        "bad-btcsoq-authority-unavailable", false,
-                        "BTCSOQ authority TX rejected: authority key set not initialized");
+                        "bad-btcjot-authority-unavailable", false,
+                        "BTCJOT authority TX rejected: authority key set not initialized");
                 }
             }
 
-            if (!isAuthorityTx && !isBTCSOQAuthorityTx) {
+            if (!isAuthorityTx && !isBTCJOTAuthorityTx) {
                 for (unsigned int i = 0; i < tx.vin.size(); i++) {
                     const COutPoint& prevout = tx.vin[i].prevout;
                     const CCoins* coins = inputs.AccessCoins(prevout.hash);
@@ -2784,7 +2784,7 @@ bool ApplyTxInUndo(const CTxInUndo& undo, CCoinsViewCache& view, const COutPoint
 
     CCoinsModifier coins = view.ModifyCoins(out.hash);
 
-    // SECURITY NOTE: Defensive null guard (SOQ-INFRA-005)
+    // SECURITY NOTE: Defensive null guard (INFRA-005)
     // The CCoinsModifier wraps a boost::unordered_map iterator. Under high-frequency
     // block processing, map rehashes can invalidate iterators, causing operator->()
     // to return a dangling pointer. This guard prevents SEGFAULT by detecting invalid
@@ -2837,7 +2837,7 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
 
     bool fClean = true;
 
-    // SOQ-I014: is this a REAL disconnect, or a verification scratch pass?
+    // I014: is this a REAL disconnect, or a verification scratch pass?
     //
     // VerifyDB runs at every startup (DEFAULT_CHECKLEVEL=3, DEFAULT_CHECKBLOCKS=6)
     // and calls us on the last N blocks against a SCRATCH CCoinsViewCache,
@@ -2845,16 +2845,16 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
     // blocks are never re-applied. The coins changes go to the scratch view and
     // are thrown away — but the asset reversals below mutate process globals and
     // write straight to pcoinsdbview, neither of which is that scratch view. An
-    // ordinary restart therefore rewound USDSOQ/BTCSOQ supply, the authority
+    // ordinary restart therefore rewound USDJOT/BTCJOT supply, the authority
     // outpoint, the freeze registry and the minted-deposit set by up to six
     // blocks, persistently, and never put them back.
     //
     // Every consequence was silent: supply drifting below the chain, the
-    // authority tracker rewinding into the SOQ-I012 wedge, freezes inside the
+    // authority tracker rewinding into the I012 wedge, freezes inside the
     // window being ERASED (a compliance control lifted by restarting the node),
-    // and BTCSOQ minted deposits being erased so double-mint protection lapsed.
+    // and BTCJOT minted deposits being erased so double-mint protection lapsed.
     //
-    // ⚠️ This was seen once and mis-diagnosed. init.cpp SOQ-HOTFIX-002 records
+    // ⚠️ This was seen once and mis-diagnosed. init.cpp HOTFIX-002 records
     // the June 15 2026 Broadcast VPS crash loop — 360 restarts in ~3 hours —
     // caused by UndoMint failing against a still-zeroed counter during exactly
     // this pass. The fix loaded the globals BEFORE VerifyDB so UndoMint would
@@ -2876,12 +2876,12 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
     // over such a block must not reverse supply, restore an authority outpoint
     // or write a freeze-registry entry that ConnectBlock never applied.
     const Consensus::Params& disconnectParams = Params().GetConsensus(pindex->nHeight);
-    const bool fUSDSOQActiveAtHeight = Consensus::DeploymentActiveAtHeight(
-        pindex->nHeight, disconnectParams, Consensus::DEPLOYMENT_USDSOQ);
-    const bool fBTCSOQActiveAtHeight = Consensus::DeploymentActiveAtHeight(
-        pindex->nHeight, disconnectParams, Consensus::DEPLOYMENT_BTCSOQ);
-    const bool fSoquObscuraActiveAtHeight = Consensus::DeploymentActiveAtHeight(
-        pindex->nHeight, disconnectParams, Consensus::DEPLOYMENT_SOQUOBSCURA);
+    const bool fUSDJOTActiveAtHeight = Consensus::DeploymentActiveAtHeight(
+        pindex->nHeight, disconnectParams, Consensus::DEPLOYMENT_USDJOT);
+    const bool fBTCJOTActiveAtHeight = Consensus::DeploymentActiveAtHeight(
+        pindex->nHeight, disconnectParams, Consensus::DEPLOYMENT_BTCJOT);
+    const bool fJotPrivacyActiveAtHeight = Consensus::DeploymentActiveAtHeight(
+        pindex->nHeight, disconnectParams, Consensus::DEPLOYMENT_JOTPRIVACY);
 
 
     CBlockUndo blockUndo;
@@ -2904,7 +2904,7 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
         {
             CCoinsModifier outs = view.ModifyCoins(hash);
 
-            // SECURITY NOTE: Defensive null guard (SOQ-INFRA-005)
+            // SECURITY NOTE: Defensive null guard (INFRA-005)
             if (outs.operator->() == nullptr) {
                 error("DisconnectBlock(): coins modifier returned null for %s — possible UTXO cache corruption", hash.ToString());
                 fClean = false;
@@ -2941,7 +2941,7 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
     }
 
     // =========================================================================
-    // SOQ-AUD2-002: USDSOQ supply reversal on reorg
+    // AUD2-002: USDJOT supply reversal on reorg
     //
     // C1/C2 FIX (June 3, 2026): The original code was circular — it read
     // LevelDB to "reload" the supply, but LevelDB had already been updated
@@ -2951,12 +2951,12 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
     // apply the INVERSE operations (UndoMint, UndoBurn) to the in-memory
     // supply counter. Persist the corrected counter to LevelDB.
     //
-    // Reversed mint = USDSOQ output being removed → UndoMint(amount)
-    // Reversed burn = USDSOQ input being restored → UndoBurn(amount)
+    // Reversed mint = USDJOT output being removed → UndoMint(amount)
+    // Reversed burn = USDJOT input being restored → UndoBurn(amount)
     // =========================================================================
-    if (fRealDisconnect && fUSDSOQActiveAtHeight) {
-        CAmount nUSDSOQReversedMint = 0;
-        CAmount nUSDSOQReversedBurn = 0;
+    if (fRealDisconnect && fUSDJOTActiveAtHeight) {
+        CAmount nUSDJOTReversedMint = 0;
+        CAmount nUSDJOTReversedBurn = 0;
 
         for (int i = block.vtx.size() - 1; i >= 0; i--) {
             const CTransaction& tx = *(block.vtx[i]);
@@ -2976,14 +2976,14 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
             }
             if (!isAuthorityTx) continue;
 
-            // Count USDSOQ outputs being removed (reverses mints)
+            // Count USDJOT outputs being removed (reverses mints)
             for (const auto& txout : tx.vout) {
-                if (txout.IsUSDSOQ()) {
-                    nUSDSOQReversedMint += txout.nValue;
+                if (txout.IsUSDJOT()) {
+                    nUSDJOTReversedMint += txout.nValue;
                 }
             }
 
-            // Count USDSOQ inputs being restored (reverses burns)
+            // Count USDJOT inputs being restored (reverses burns)
             // After ApplyTxInUndo above, the coins being restored are back
             // in the view. We use blockUndo to get the original output data
             // for each input that was spent.
@@ -2993,64 +2993,64 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
                     if (j < txundo.vprevout.size()) {
                         const CTxOut& restoredOut = txundo.vprevout[j].txout;
                         // Must match the CONNECT-side predicate at the supply
-                        // accounting loop, which counts IsAnyUSDSOQ() (v7 AND
-                        // v10). Both sides use IsAnyUSDSOQ() (the n1vf widening
+                        // accounting loop, which counts IsAnyUSDJOT() (v7 AND
+                        // v10). Both sides use IsAnyUSDJOT() (the n1vf widening
                         // reached this mirror too; an earlier revision of this
                         // comment claimed otherwise and was stale). If either
                         // side ever changes, THE TWO PREDICATES MUST MOVE
                         // TOGETHER, or a v10 burn would inflate total_burned
                         // permanently on reorg.
-                        if (restoredOut.IsAnyUSDSOQ()) {
-                            nUSDSOQReversedBurn += restoredOut.nValue;
+                        if (restoredOut.IsAnyUSDJOT()) {
+                            nUSDJOTReversedBurn += restoredOut.nValue;
                         }
                     }
                 }
             }
         }
 
-        if (nUSDSOQReversedMint > 0 || nUSDSOQReversedBurn > 0) {
-            LogPrintf("USDSOQ: reorg reversal at block %d: reversed_mint=%d reversed_burn=%d\n",
-                pindex->nHeight, nUSDSOQReversedMint, nUSDSOQReversedBurn);
+        if (nUSDJOTReversedMint > 0 || nUSDJOTReversedBurn > 0) {
+            LogPrintf("USDJOT: reorg reversal at block %d: reversed_mint=%d reversed_burn=%d\n",
+                pindex->nHeight, nUSDJOTReversedMint, nUSDJOTReversedBurn);
 
             // Apply inverse operations to supply counter
-            if (nUSDSOQReversedMint > 0) {
-                if (!g_usdsoq_supply.UndoMint(nUSDSOQReversedMint)) {
-                    LogPrintf("ERROR: USDSOQ: UndoMint(%d) failed at block %d — supply invariant violation\n",
-                        nUSDSOQReversedMint, pindex->nHeight);
+            if (nUSDJOTReversedMint > 0) {
+                if (!g_usdjot_supply.UndoMint(nUSDJOTReversedMint)) {
+                    LogPrintf("ERROR: USDJOT: UndoMint(%d) failed at block %d — supply invariant violation\n",
+                        nUSDJOTReversedMint, pindex->nHeight);
                     fClean = false;
                 }
             }
-            if (nUSDSOQReversedBurn > 0) {
-                if (!g_usdsoq_supply.UndoBurn(nUSDSOQReversedBurn)) {
-                    LogPrintf("ERROR: USDSOQ: UndoBurn(%d) failed at block %d — supply invariant violation\n",
-                        nUSDSOQReversedBurn, pindex->nHeight);
+            if (nUSDJOTReversedBurn > 0) {
+                if (!g_usdjot_supply.UndoBurn(nUSDJOTReversedBurn)) {
+                    LogPrintf("ERROR: USDJOT: UndoBurn(%d) failed at block %d — supply invariant violation\n",
+                        nUSDJOTReversedBurn, pindex->nHeight);
                     fClean = false;
                 }
             }
 
             // Persist corrected supply to LevelDB
             if (pcoinsdbview) {
-                if (!pcoinsdbview->WriteUSDSOQSupply(g_usdsoq_supply)) {
-                    LogPrintf("ERROR: USDSOQ: Failed to persist supply after reorg at block %d\n",
+                if (!pcoinsdbview->WriteUSDJOTSupply(g_usdjot_supply)) {
+                    LogPrintf("ERROR: USDJOT: Failed to persist supply after reorg at block %d\n",
                         pindex->nHeight);
                 }
             }
 
-            LogPrintf("USDSOQ: supply after reorg reversal: total_minted=%d total_burned=%d outstanding=%d\n",
-                g_usdsoq_supply.TotalMinted(), g_usdsoq_supply.TotalBurned(),
-                g_usdsoq_supply.Outstanding());
+            LogPrintf("USDJOT: supply after reorg reversal: total_minted=%d total_burned=%d outstanding=%d\n",
+                g_usdjot_supply.TotalMinted(), g_usdjot_supply.TotalBurned(),
+                g_usdjot_supply.Outstanding());
         }
     }
 
     // =========================================================================
-    // SOQ-I005: Authority UTXO outpoint reversal on reorg
-    // If the disconnected block contained a USDSOQ authority TX, the
-    // g_usdsoq_authority_outpoint was advanced. We must revert it.
+    // I005: Authority UTXO outpoint reversal on reorg
+    // If the disconnected block contained a USDJOT authority TX, the
+    // g_usdjot_authority_outpoint was advanced. We must revert it.
     // We find the authority TX in this block (OP_5 output), then look for
     // the input that spent the prior authority outpoint. That input's prevout
     // is the outpoint we need to restore.
     // =========================================================================
-    if (fRealDisconnect && fUSDSOQActiveAtHeight) {
+    if (fRealDisconnect && fUSDJOTActiveAtHeight) {
         for (const auto& ptx : block.vtx) {
             const CTransaction& tx = *ptx;
             if (tx.IsCoinBase()) continue;
@@ -3076,22 +3076,22 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
                         const CScript& prevSpk = coins->vout[tx.vin[k].prevout.n].scriptPubKey;
                         if (prevSpk.size() == 34 && prevSpk[0] == OP_5 && prevSpk[1] == 32) {
                             // Revert: the authority outpoint goes back to this input's prevout
-                            g_usdsoq_authority_outpoint = tx.vin[k].prevout;
+                            g_usdjot_authority_outpoint = tx.vin[k].prevout;
 
                             if (pcoinsdbview) {
-                                pcoinsdbview->WriteUSDSOQAuthorityOutpoint(g_usdsoq_authority_outpoint);
+                                pcoinsdbview->WriteUSDJOTAuthorityOutpoint(g_usdjot_authority_outpoint);
                             }
 
-                            LogPrintf("USDSOQ: reorg reversal — authority outpoint reverted to %s:%u\n",
-                                g_usdsoq_authority_outpoint.hash.ToString(),
-                                g_usdsoq_authority_outpoint.n);
+                            LogPrintf("USDJOT: reorg reversal — authority outpoint reverted to %s:%u\n",
+                                g_usdjot_authority_outpoint.hash.ToString(),
+                                g_usdjot_authority_outpoint.n);
                             fRevertedToPrevout = true;
                             break;
                         }
                     }
                 }
                 if (!fRevertedToPrevout) {
-                    // SOQ-I012: no v5 marker input was restored, so this was the
+                    // I012: no v5 marker input was restored, so this was the
                     // BOOTSTRAP authority tx and there is no prior outpoint to go
                     // back to. Disconnecting it must return the tracker to NULL so
                     // the next authority tx takes the bootstrap path again.
@@ -3100,26 +3100,26 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
                     // block's marker — an outpoint that no longer exists on any
                     // chain. ConnectBlock then sees a NON-null tracked outpoint,
                     // finds no input spending it, and rejects the replacement
-                    // block with bad-usdsoq-authority-outpoint. The node forks
+                    // block with bad-usdjot-authority-outpoint. The node forks
                     // itself off the network, and because the tracker is written
                     // through to LevelDB a restart does not clear it: recovery is
                     // -reindex.
                     //
-                    // Reachable the day USDSOQ activates on mainnet, because the
+                    // Reachable the day USDJOT activates on mainnet, because the
                     // first authority tx after activation IS a bootstrap and a
                     // one-block reorg is routine. Dormant until then: v5 outputs
-                    // cannot be created pre-activation (SOQ-I009).
+                    // cannot be created pre-activation (I009).
                     //
-                    // ⚠️ This exact gap was found during the BTCSOQ 2D review,
-                    // fixed for BTCSOQ, and recorded ONLY in a comment on the
-                    // BTCSOQ reversal below saying "the USDSOQ reversal inherits
+                    // ⚠️ This exact gap was found during the BTCJOT 2D review,
+                    // fixed for BTCJOT, and recorded ONLY in a comment on the
+                    // BTCJOT reversal below saying "the USDJOT reversal inherits
                     // this gap". A known defect written as prose instead of a bead
-                    // or a test stays unfixed. See usdsoq_reorg_tests.
-                    g_usdsoq_authority_outpoint = COutPoint();
+                    // or a test stays unfixed. See usdjot_reorg_tests.
+                    g_usdjot_authority_outpoint = COutPoint();
                     if (pcoinsdbview) {
-                        pcoinsdbview->WriteUSDSOQAuthorityOutpoint(g_usdsoq_authority_outpoint);
+                        pcoinsdbview->WriteUSDJOTAuthorityOutpoint(g_usdjot_authority_outpoint);
                     }
-                    LogPrintf("USDSOQ: reorg reversal — bootstrap disconnected, "
+                    LogPrintf("USDJOT: reorg reversal — bootstrap disconnected, "
                               "authority outpoint reverted to null\n");
                 }
                 break;  // first authority tx spends the pre-block outpoint
@@ -3128,7 +3128,7 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
     }
 
     // =========================================================================
-    // SOQ-ARCH-001 Phase 2: Key-Image Erasure on Reorg
+    // ARCH-001 Phase 2: Key-Image Erasure on Reorg
     // When disconnecting a block, erase all key-images that were recorded
     // during ConnectBlock. This allows confidential outputs to be re-spent
     // on the new chain tip after a reorg.
@@ -3136,7 +3136,7 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
     // We re-extract key-images from the block's witness data using the same
     // logic as ConnectBlock (last witness stack element for confidential inputs).
     // =========================================================================
-    if (fRealDisconnect && pcoinsdbview && fSoquObscuraActiveAtHeight) {
+    if (fRealDisconnect && pcoinsdbview && fJotPrivacyActiveAtHeight) {
         unsigned int nErasedKeyImages = 0;
         for (const auto& ptx : block.vtx) {
             const CTransaction& tx = *ptx;
@@ -3172,7 +3172,7 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
     }
 
     // =========================================================================
-    // SOQ-FREEZE: Freeze-Registry Reversal on Reorg
+    // FREEZE: Freeze-Registry Reversal on Reorg
     // When disconnecting a block, reverse all freeze/unfreeze ops that were
     // applied during ConnectBlock. This mirrors the key-image erasure pattern:
     // re-parse the tx's OP_RETURN, then invert the operation.
@@ -3181,14 +3181,14 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
     //
     // R1 FIX: Mirror ConnectBlock apply's guards.
     // Only reverse freeze ops for txs that are authority txs (have OP_5 <32>
-    // output) AND are at/after nUSDSOQAuthorityEnforcementHeight. Without
+    // output) AND are at/after nUSDJOTAuthorityEnforcementHeight. Without
     // these guards, an attacker can craft a non-authority tx with a FREEZE
     // OP_RETURN, get it into a block that reorgs out, and the reverse would
     // erase a legitimate freeze (bypass) or write a phantom freeze (griefing).
     // Key-image reverse doesn't need this because key-images aren't
     // plaintext-forgeable; freeze ops are.
     // =========================================================================
-    if (fRealDisconnect && pcoinsdbview && fUSDSOQActiveAtHeight) {
+    if (fRealDisconnect && pcoinsdbview && fUSDJOTActiveAtHeight) {
         const Consensus::Params& disconnectConsensus = Params().GetConsensus(pindex->nHeight);
         unsigned int nReversedFreezeOps = 0;
         for (const auto& ptx : block.vtx) {
@@ -3197,7 +3197,7 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
 
             // R1 Guard 1: Height gate — mirror ConnectBlock apply.
             // Pre-enforcement blocks never had freeze ops applied.
-            if (pindex->nHeight < disconnectConsensus.nUSDSOQAuthorityEnforcementHeight)
+            if (pindex->nHeight < disconnectConsensus.nUSDJOTAuthorityEnforcementHeight)
                 continue;
 
             // R1 Guard 2: Authority gate — only authority txs can apply freeze ops.
@@ -3214,7 +3214,7 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
 
             uint8_t freezeOp = 0;
             COutPoint freezeTarget;
-            if (ParseUSDSOQFreezeOp(tx, freezeOp, freezeTarget)) {
+            if (ParseUSDJOTFreezeOp(tx, freezeOp, freezeTarget)) {
                 if (freezeOp == FREEZE_OP_FREEZE) {
                     // ConnectBlock added this to the frozen set → remove it
                     pcoinsdbview->EraseFrozenOutpoint(freezeTarget);
@@ -3227,15 +3227,15 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
         }
 
         if (nReversedFreezeOps > 0) {
-            LogPrintf("USDSOQ: reorg at block %d reversed %u freeze-registry ops\n",
+            LogPrintf("USDJOT: reorg at block %d reversed %u freeze-registry ops\n",
                 pindex->nHeight, nReversedFreezeOps);
         }
     }
 
     // =========================================================================
-    // DL-BTCSOQ-CONSENSUS-NATIVE: BTCSOQ reversal on reorg.
-    // Symmetric inverse of ConnectBlock's BTCSOQ enforcement block, mirroring
-    // the USDSOQ reversal sections above (C1/C2, BUG-19, R1 patterns):
+    // DL-BTCJOT-CONSENSUS-NATIVE: BTCJOT reversal on reorg.
+    // Symmetric inverse of ConnectBlock's BTCJOT enforcement block, mirroring
+    // the USDJOT reversal sections above (C1/C2, BUG-19, R1 patterns):
     //   1. Supply: count the same deltas ConnectBlock counted (v8 outputs of
     //      v9-authority txs = mints, v8 inputs from undo = burns) and apply the
     //      INVERSE ops to the in-memory counter, then persist.
@@ -3247,27 +3247,27 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
     //      never reconnect on the new chain after a reorg (its deposit would
     //      still be marked minted), forking any node that replayed it.
     // =========================================================================
-    if (fRealDisconnect && fBTCSOQActiveAtHeight) {
-        CAmount nBTCSOQReversedMint = 0;
-        CAmount nBTCSOQReversedBurn = 0;
+    if (fRealDisconnect && fBTCJOTActiveAtHeight) {
+        CAmount nBTCJOTReversedMint = 0;
+        CAmount nBTCJOTReversedBurn = 0;
 
         for (int i = block.vtx.size() - 1; i >= 0; i--) {
             const CTransaction& tx = *(block.vtx[i]);
             if (tx.IsCoinBase()) continue;
 
             // Only v9-authority txs moved the supply counter (BUG-19 mirror).
-            bool isBTCSOQAuthorityTx = false;
+            bool isBTCJOTAuthorityTx = false;
             for (const auto& txout : tx.vout) {
-                if (IsBTCSOQAuthorityMarker(txout.scriptPubKey)) {
-                    isBTCSOQAuthorityTx = true;
+                if (IsBTCJOTAuthorityMarker(txout.scriptPubKey)) {
+                    isBTCJOTAuthorityTx = true;
                     break;
                 }
             }
-            if (!isBTCSOQAuthorityTx) continue;
+            if (!isBTCJOTAuthorityTx) continue;
 
             for (const auto& txout : tx.vout) {
-                if (txout.IsBTCSOQ()) {
-                    nBTCSOQReversedMint += txout.nValue;
+                if (txout.IsBTCJOT()) {
+                    nBTCJOTReversedMint += txout.nValue;
                 }
             }
             if (i > 0) {
@@ -3275,78 +3275,78 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
                 for (unsigned int j = 0; j < tx.vin.size(); j++) {
                     if (j < txundo.vprevout.size()) {
                         const CTxOut& restoredOut = txundo.vprevout[j].txout;
-                        if (restoredOut.IsBTCSOQ()) {
-                            nBTCSOQReversedBurn += restoredOut.nValue;
+                        if (restoredOut.IsBTCJOT()) {
+                            nBTCJOTReversedBurn += restoredOut.nValue;
                         }
                     }
                 }
             }
         }
 
-        if (nBTCSOQReversedMint > 0 || nBTCSOQReversedBurn > 0) {
-            LogPrintf("BTCSOQ: reorg reversal at block %d: reversed_mint=%d reversed_burn=%d\n",
-                pindex->nHeight, nBTCSOQReversedMint, nBTCSOQReversedBurn);
+        if (nBTCJOTReversedMint > 0 || nBTCJOTReversedBurn > 0) {
+            LogPrintf("BTCJOT: reorg reversal at block %d: reversed_mint=%d reversed_burn=%d\n",
+                pindex->nHeight, nBTCJOTReversedMint, nBTCJOTReversedBurn);
 
-            if (nBTCSOQReversedMint > 0) {
-                if (!g_btcsoq_supply.UndoMint(nBTCSOQReversedMint)) {
-                    LogPrintf("ERROR: BTCSOQ: UndoMint(%d) failed at block %d — supply invariant violation\n",
-                        nBTCSOQReversedMint, pindex->nHeight);
+            if (nBTCJOTReversedMint > 0) {
+                if (!g_btcjot_supply.UndoMint(nBTCJOTReversedMint)) {
+                    LogPrintf("ERROR: BTCJOT: UndoMint(%d) failed at block %d — supply invariant violation\n",
+                        nBTCJOTReversedMint, pindex->nHeight);
                     fClean = false;
                 }
             }
-            if (nBTCSOQReversedBurn > 0) {
-                if (!g_btcsoq_supply.UndoBurn(nBTCSOQReversedBurn)) {
-                    LogPrintf("ERROR: BTCSOQ: UndoBurn(%d) failed at block %d — supply invariant violation\n",
-                        nBTCSOQReversedBurn, pindex->nHeight);
+            if (nBTCJOTReversedBurn > 0) {
+                if (!g_btcjot_supply.UndoBurn(nBTCJOTReversedBurn)) {
+                    LogPrintf("ERROR: BTCJOT: UndoBurn(%d) failed at block %d — supply invariant violation\n",
+                        nBTCJOTReversedBurn, pindex->nHeight);
                     fClean = false;
                 }
             }
 
             if (pcoinsdbview) {
-                if (!pcoinsdbview->WriteBTCSOQSupply(g_btcsoq_supply)) {
-                    LogPrintf("ERROR: BTCSOQ: Failed to persist supply after reorg at block %d\n",
+                if (!pcoinsdbview->WriteBTCJOTSupply(g_btcjot_supply)) {
+                    LogPrintf("ERROR: BTCJOT: Failed to persist supply after reorg at block %d\n",
                         pindex->nHeight);
                 }
             }
 
-            LogPrintf("BTCSOQ: supply after reorg reversal: total_minted=%d total_burned=%d outstanding=%d\n",
-                g_btcsoq_supply.TotalMinted(), g_btcsoq_supply.TotalBurned(),
-                g_btcsoq_supply.Outstanding());
+            LogPrintf("BTCJOT: supply after reorg reversal: total_minted=%d total_burned=%d outstanding=%d\n",
+                g_btcjot_supply.TotalMinted(), g_btcjot_supply.TotalBurned(),
+                g_btcjot_supply.Outstanding());
         }
     }
 
-    // BTCSOQ authority outpoint reversal: the block's FIRST v9-authority tx
+    // BTCJOT authority outpoint reversal: the block's FIRST v9-authority tx
     // spent the pre-block tracked outpoint (ConnectBlock enforces this), so
     // reverting to that input's prevout restores the pre-block chain state.
     // ApplyTxInUndo above has already restored the spent coins to the view.
-    if (fRealDisconnect && fBTCSOQActiveAtHeight) {
+    if (fRealDisconnect && fBTCJOTActiveAtHeight) {
         for (const auto& ptx : block.vtx) {
             const CTransaction& tx = *ptx;
             if (tx.IsCoinBase()) continue;
 
-            bool hasBTCSOQAuthorityOutput = false;
+            bool hasBTCJOTAuthorityOutput = false;
             for (const auto& txout : tx.vout) {
-                if (IsBTCSOQAuthorityMarker(txout.scriptPubKey)) {
-                    hasBTCSOQAuthorityOutput = true;
+                if (IsBTCJOTAuthorityMarker(txout.scriptPubKey)) {
+                    hasBTCJOTAuthorityOutput = true;
                     break;
                 }
             }
 
-            if (hasBTCSOQAuthorityOutput) {
+            if (hasBTCJOTAuthorityOutput) {
                 bool fRevertedToPrevout = false;
                 for (unsigned int k = 0; k < tx.vin.size(); ++k) {
                     const CCoins* coins = view.AccessCoins(tx.vin[k].prevout.hash);
                     if (coins && coins->IsAvailable(tx.vin[k].prevout.n)) {
                         const CScript& prevSpk = coins->vout[tx.vin[k].prevout.n].scriptPubKey;
-                        if (IsBTCSOQAuthorityMarker(prevSpk)) {
-                            g_btcsoq_authority_outpoint = tx.vin[k].prevout;
+                        if (IsBTCJOTAuthorityMarker(prevSpk)) {
+                            g_btcjot_authority_outpoint = tx.vin[k].prevout;
                             if (pcoinsdbview) {
-                                pcoinsdbview->WriteBTCSOQAuthorityOutpoint(
-                                    g_btcsoq_authority_outpoint);
+                                pcoinsdbview->WriteBTCJOTAuthorityOutpoint(
+                                    g_btcjot_authority_outpoint);
                             }
-                            LogPrintf("BTCSOQ: reorg reversal — authority outpoint reverted to %s:%u\n",
-                                g_btcsoq_authority_outpoint.hash.ToString(),
-                                g_btcsoq_authority_outpoint.n);
+                            LogPrintf("BTCJOT: reorg reversal — authority outpoint reverted to %s:%u\n",
+                                g_btcjot_authority_outpoint.hash.ToString(),
+                                g_btcjot_authority_outpoint.n);
                             fRevertedToPrevout = true;
                             break;
                         }
@@ -3357,15 +3357,15 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
                     // authority tx. Disconnecting it must return the chain to
                     // the pre-bootstrap state: a NULL outpoint, so the next
                     // authority tx takes the bootstrap path again. (Review
-                    // finding. The USDSOQ reversal had the same gap; it was
-                    // recorded here in prose and stayed unfixed until SOQ-I012.
+                    // finding. The USDJOT reversal had the same gap; it was
+                    // recorded here in prose and stayed unfixed until I012.
                     // Both sides now null-restore.)
-                    g_btcsoq_authority_outpoint = COutPoint();
+                    g_btcjot_authority_outpoint = COutPoint();
                     if (pcoinsdbview) {
-                        pcoinsdbview->WriteBTCSOQAuthorityOutpoint(
-                            g_btcsoq_authority_outpoint);
+                        pcoinsdbview->WriteBTCJOTAuthorityOutpoint(
+                            g_btcjot_authority_outpoint);
                     }
-                    LogPrintf("BTCSOQ: reorg reversal — bootstrap disconnected, "
+                    LogPrintf("BTCJOT: reorg reversal — bootstrap disconnected, "
                               "authority outpoint reverted to null\n");
                 }
                 break;  // first authority tx spends the pre-block outpoint
@@ -3373,69 +3373,69 @@ bool DisconnectBlock(const CBlock& block, CValidationState& state, const CBlockI
         }
     }
 
-    // BTCSOQ freeze-registry inversion + minted-deposit erasure. Both reverse
+    // BTCJOT freeze-registry inversion + minted-deposit erasure. Both reverse
     // only what ConnectBlock actually applied, so both carry the R1 guards:
     // v9-authority txs only, at/after the enforcement height (pre-enforcement
     // blocks never had ops applied — a forged envelope in a non-authority tx
     // must not be able to erase a legitimate freeze or minted-deposit entry).
-    if (fRealDisconnect && pcoinsdbview && fBTCSOQActiveAtHeight) {
-        const Consensus::Params& btcsoqDisconnectConsensus =
+    if (fRealDisconnect && pcoinsdbview && fBTCJOTActiveAtHeight) {
+        const Consensus::Params& btcjotDisconnectConsensus =
             Params().GetConsensus(pindex->nHeight);
-        unsigned int nBTCSOQReversedOps = 0;
+        unsigned int nBTCJOTReversedOps = 0;
         for (const auto& ptx : block.vtx) {
             const CTransaction& tx = *ptx;
             if (tx.IsCoinBase()) continue;
 
-            if (pindex->nHeight < btcsoqDisconnectConsensus.nBTCSOQAuthorityEnforcementHeight)
+            if (pindex->nHeight < btcjotDisconnectConsensus.nBTCJOTAuthorityEnforcementHeight)
                 continue;
 
-            bool isBTCSOQAuthorityTx = false;
+            bool isBTCJOTAuthorityTx = false;
             for (const auto& o : tx.vout) {
-                if (IsBTCSOQAuthorityMarker(o.scriptPubKey)) {
-                    isBTCSOQAuthorityTx = true;
+                if (IsBTCJOTAuthorityMarker(o.scriptPubKey)) {
+                    isBTCJOTAuthorityTx = true;
                     break;
                 }
             }
-            if (!isBTCSOQAuthorityTx) continue;
+            if (!isBTCJOTAuthorityTx) continue;
 
-            uint8_t btcsoqTag = 0;
-            std::vector<uint8_t> btcsoqPayload;
-            if (!ParseBTCSOQAuthorityOp(tx, btcsoqTag, btcsoqPayload)) continue;
+            uint8_t btcjotTag = 0;
+            std::vector<uint8_t> btcjotPayload;
+            if (!ParseBTCJOTAuthorityOp(tx, btcjotTag, btcjotPayload)) continue;
 
-            if (btcsoqTag == BTCSOQ_OP_MINT) {
+            if (btcjotTag == BTCJOT_OP_MINT) {
                 uint256 btcTxid, mintRecipient;
                 uint32_t btcVout = 0;
                 CAmount mintSats = 0;
-                if (ParseBTCSOQMintPayload(btcsoqPayload, btcTxid, btcVout,
+                if (ParseBTCJOTMintPayload(btcjotPayload, btcTxid, btcVout,
                                            mintSats, mintRecipient)) {
                     // The mint is being disconnected — the Bitcoin deposit is
                     // no longer consumed and MUST become mintable again.
-                    pcoinsdbview->EraseBTCSOQMinted(COutPoint(btcTxid, btcVout));
-                    nBTCSOQReversedOps++;
+                    pcoinsdbview->EraseBTCJOTMinted(COutPoint(btcTxid, btcVout));
+                    nBTCJOTReversedOps++;
                 }
-            } else if (btcsoqTag == BTCSOQ_OP_FREEZE) {
-                uint8_t freezeOp = btcsoqPayload[0];
+            } else if (btcjotTag == BTCJOT_OP_FREEZE) {
+                uint8_t freezeOp = btcjotPayload[0];
                 if (freezeOp != FREEZE_OP_FREEZE && freezeOp != FREEZE_OP_UNFREEZE)
                     continue;
                 uint256 freezeTxid;
-                memcpy(freezeTxid.begin(), &btcsoqPayload[1], 32);
-                uint32_t freezeVout = (uint32_t)btcsoqPayload[33]
-                                    | ((uint32_t)btcsoqPayload[34] << 8)
-                                    | ((uint32_t)btcsoqPayload[35] << 16)
-                                    | ((uint32_t)btcsoqPayload[36] << 24);
+                memcpy(freezeTxid.begin(), &btcjotPayload[1], 32);
+                uint32_t freezeVout = (uint32_t)btcjotPayload[33]
+                                    | ((uint32_t)btcjotPayload[34] << 8)
+                                    | ((uint32_t)btcjotPayload[35] << 16)
+                                    | ((uint32_t)btcjotPayload[36] << 24);
                 COutPoint freezeTarget(freezeTxid, freezeVout);
                 if (freezeOp == FREEZE_OP_FREEZE) {
-                    pcoinsdbview->EraseBTCSOQFrozen(freezeTarget);   // undo the freeze
+                    pcoinsdbview->EraseBTCJOTFrozen(freezeTarget);   // undo the freeze
                 } else {
-                    pcoinsdbview->WriteBTCSOQFrozen(freezeTarget);   // re-freeze
+                    pcoinsdbview->WriteBTCJOTFrozen(freezeTarget);   // re-freeze
                 }
-                nBTCSOQReversedOps++;
+                nBTCJOTReversedOps++;
             }
         }
 
-        if (nBTCSOQReversedOps > 0) {
-            LogPrintf("BTCSOQ: reorg at block %d reversed %u registry ops\n",
-                pindex->nHeight, nBTCSOQReversedOps);
+        if (nBTCJOTReversedOps > 0) {
+            LogPrintf("BTCJOT: reorg at block %d reversed %u registry ops\n",
+                pindex->nHeight, nBTCJOTReversedOps);
         }
     }
 
@@ -3672,17 +3672,17 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
         flags |= SCRIPT_VERIFY_NULLDUMMY;
     }
 
-    // SOQ-P001: Start enforcing PAT aggregation verification
+    // P001: Start enforcing PAT aggregation verification
     if (VersionBitsState(pindex->pprev, consensus, Consensus::DEPLOYMENT_CHECKPATAGG, versionbitscache) == THRESHOLD_ACTIVE) {
         flags |= SCRIPT_VERIFY_PAT;
     }
 
-    // SOQ-P002: Start enforcing LatticeFold privacy proof verification
+    // P002: Start enforcing LatticeFold privacy proof verification
     if (VersionBitsState(pindex->pprev, consensus, Consensus::DEPLOYMENT_LATTICEFOLD, versionbitscache) == THRESHOLD_ACTIVE) {
         flags |= SCRIPT_VERIFY_LATTICEFOLD;
     }
 
-    // SOQ-ARCH-001: Start enforcing Lattice-BP++ privacy proof verification
+    // ARCH-001: Start enforcing Lattice-BP++ privacy proof verification
     // and confidential transaction output validation. When active, witness v4
     // outputs are no longer anyone-can-spend — range proofs are verified.
     // When NOT active, confidential outputs (nVisibility != 0x00) are rejected
@@ -3694,61 +3694,61 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
     // (active from genesis); mainnet ships them NOT_SCHEDULED (dormant) until a
     // coordinated release sets a real height. CHECKPATAGG/LATTICEFOLD (always-
     // active) and CSV/SegWit (historical) remain on the BIP9 state machine above.
-    if (Consensus::DeploymentActiveAtHeight(pindex->nHeight, consensus, Consensus::DEPLOYMENT_SOQUOBSCURA)) {
-        flags |= SCRIPT_VERIFY_SOQUOBSCURA;
+    if (Consensus::DeploymentActiveAtHeight(pindex->nHeight, consensus, Consensus::DEPLOYMENT_JOTPRIVACY)) {
+        flags |= SCRIPT_VERIFY_JOTPRIVACY;
     }
 
-    // SOQ-AUD2-002: Start enforcing USDSOQ stablecoin authority opcodes
-    if (Consensus::DeploymentActiveAtHeight(pindex->nHeight, consensus, Consensus::DEPLOYMENT_USDSOQ)) {
-        flags |= SCRIPT_VERIFY_USDSOQ;
+    // AUD2-002: Start enforcing USDJOT stablecoin authority opcodes
+    if (Consensus::DeploymentActiveAtHeight(pindex->nHeight, consensus, Consensus::DEPLOYMENT_USDJOT)) {
+        flags |= SCRIPT_VERIFY_USDJOT;
 
-        // SOQ-AUD2-002 D4: Lazy-initialize authority from Consensus::Params.
+        // AUD2-002 D4: Lazy-initialize authority from Consensus::Params.
         // Only runs once — subsequent blocks skip if already initialized.
-        if (!g_usdsoq_authority.IsInitialized() && !consensus.usdsoqAuthorityKeys.empty()) {
+        if (!g_usdjot_authority.IsInitialized() && !consensus.usdjotAuthorityKeys.empty()) {
             std::vector<std::vector<uint8_t>> keys;
-            for (const auto& hexKey : consensus.usdsoqAuthorityKeys) {
+            for (const auto& hexKey : consensus.usdjotAuthorityKeys) {
                 std::vector<uint8_t> key = ParseHex(hexKey);
                 if (key.size() == DILITHIUM_PUBKEY_SIZE) {
                     keys.push_back(key);
                 } else {
-                    LogPrintf("USDSOQ: WARNING: Skipping authority key with invalid size %u (expected %u)\n",
+                    LogPrintf("USDJOT: WARNING: Skipping authority key with invalid size %u (expected %u)\n",
                               key.size(), DILITHIUM_PUBKEY_SIZE);
                 }
             }
-            if (g_usdsoq_authority.Initialize(keys, consensus.usdsoqAuthorityThreshold)) {
-                LogPrintf("USDSOQ: Authority initialized: %u-of-%u Dilithium multisig\n",
-                          consensus.usdsoqAuthorityThreshold, keys.size());
+            if (g_usdjot_authority.Initialize(keys, consensus.usdjotAuthorityThreshold)) {
+                LogPrintf("USDJOT: Authority initialized: %u-of-%u Dilithium multisig\n",
+                          consensus.usdjotAuthorityThreshold, keys.size());
             } else {
-                LogPrintf("USDSOQ: WARNING: Authority initialization failed (threshold=%u, keys=%u)\n",
-                          consensus.usdsoqAuthorityThreshold, keys.size());
+                LogPrintf("USDJOT: WARNING: Authority initialization failed (threshold=%u, keys=%u)\n",
+                          consensus.usdjotAuthorityThreshold, keys.size());
             }
         }
     }
 
-    // DL-BTCSOQ-CONSENSUS-NATIVE: Start enforcing the BTCSOQ money-path.
-    // Same height-gated activation model as USDSOQ (mainnet ships
+    // DL-BTCJOT-CONSENSUS-NATIVE: Start enforcing the BTCJOT money-path.
+    // Same height-gated activation model as USDJOT (mainnet ships
     // NOT_SCHEDULED / dormant; test nets active from genesis).
-    if (Consensus::DeploymentActiveAtHeight(pindex->nHeight, consensus, Consensus::DEPLOYMENT_BTCSOQ)) {
-        flags |= SCRIPT_VERIFY_BTCSOQ;
+    if (Consensus::DeploymentActiveAtHeight(pindex->nHeight, consensus, Consensus::DEPLOYMENT_BTCJOT)) {
+        flags |= SCRIPT_VERIFY_BTCJOT;
 
-        // Lazy-initialize the BTCSOQ issuer authority from Consensus::Params.
-        if (!g_btcsoq_authority.IsInitialized() && !consensus.btcsoqAuthorityKeys.empty()) {
-            std::vector<std::vector<uint8_t>> btcsoqKeys;
-            for (const auto& hexKey : consensus.btcsoqAuthorityKeys) {
+        // Lazy-initialize the BTCJOT issuer authority from Consensus::Params.
+        if (!g_btcjot_authority.IsInitialized() && !consensus.btcjotAuthorityKeys.empty()) {
+            std::vector<std::vector<uint8_t>> btcjotKeys;
+            for (const auto& hexKey : consensus.btcjotAuthorityKeys) {
                 std::vector<uint8_t> key = ParseHex(hexKey);
                 if (key.size() == DILITHIUM_PUBKEY_SIZE) {
-                    btcsoqKeys.push_back(key);
+                    btcjotKeys.push_back(key);
                 } else {
-                    LogPrintf("BTCSOQ: WARNING: Skipping authority key with invalid size %u (expected %u)\n",
+                    LogPrintf("BTCJOT: WARNING: Skipping authority key with invalid size %u (expected %u)\n",
                               key.size(), DILITHIUM_PUBKEY_SIZE);
                 }
             }
-            if (g_btcsoq_authority.Initialize(btcsoqKeys, consensus.btcsoqAuthorityThreshold)) {
-                LogPrintf("BTCSOQ: Authority initialized: %u-of-%u Dilithium multisig\n",
-                          consensus.btcsoqAuthorityThreshold, btcsoqKeys.size());
+            if (g_btcjot_authority.Initialize(btcjotKeys, consensus.btcjotAuthorityThreshold)) {
+                LogPrintf("BTCJOT: Authority initialized: %u-of-%u Dilithium multisig\n",
+                          consensus.btcjotAuthorityThreshold, btcjotKeys.size());
             } else {
-                LogPrintf("BTCSOQ: WARNING: Authority initialization failed (threshold=%u, keys=%u)\n",
-                          consensus.btcsoqAuthorityThreshold, btcsoqKeys.size());
+                LogPrintf("BTCJOT: WARNING: Authority initialization failed (threshold=%u, keys=%u)\n",
+                          consensus.btcjotAuthorityThreshold, btcjotKeys.size());
             }
         }
     }
@@ -3767,7 +3767,7 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
     // of stagenet are on the list and no block of another network.
     flags |= WitnessV6HistoryFlags(block.GetHash(), consensus);
 
-    // SOQ-AUD2-009: Start enforcing P2WSH-Dilithium (witness v6) — script execution
+    // AUD2-009: Start enforcing P2WSH-Dilithium (witness v6) — script execution
     // When active, witness v6 programs execute a witness script via EvalScript,
     // under the opcode set of IsWitnessV6ScriptOpcode (script/interpreter.cpp).
     // See DL-P2WSH-DILITHIUM.md for full design.
@@ -3797,11 +3797,11 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
     // DoS vectors eliminated by existing CScriptNum + 520-byte element limits.
     flags |= SCRIPT_VERIFY_SCRIPT_RESTORE;
 
-    // SOQ-ARCH-003: Check if consensus-enforced minimum UTXO value is active (BIP9).
+    // ARCH-003: Check if consensus-enforced minimum UTXO value is active (BIP9).
     // When active, every output must hold >= UTXO_COST_PER_BYTE × serialized_output_size.
     // Prevents dust storm attacks that bloat the UTXO set (Cardano-style utxoCostPerByte).
     // Mainnet: NOT_SCHEDULED (dormant until Phase 2 audit). Stagenet/regtest: height 0.
-    // See DL-SOQ-FEE-ARCHITECTURE-V3.md.
+    // See DL-FEE-ARCHITECTURE-V3.md.
     bool fEnforceUtxoCost = Consensus::DeploymentActiveAtHeight(pindex->nHeight, consensus,
         Consensus::DEPLOYMENT_UTXO_COST);
 
@@ -3883,11 +3883,11 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
 
         txdata.emplace_back(tx);
         if (!tx.IsCoinBase()) {
-            // SOQ-ARCH-001: Per-asset fee computation.
+            // ARCH-001: Per-asset fee computation.
             // Only native JOT (nAssetType == 0x00) contributes to miner-claimable fees.
-            // USDSOQ surplus in a transaction is NOT claimable as fees — this prevents
-            // cross-asset fee inflation where USDSOQ surplus inflates JOT coinbase.
-            CAmount nSOQIn = 0;
+            // USDJOT surplus in a transaction is NOT claimable as fees — this prevents
+            // cross-asset fee inflation where USDJOT surplus inflates JOT coinbase.
+            CAmount nJOTIn = 0;
             CAmount nTotalIn = 0; // DIAG-FEE: unfiltered total for comparison
             for (unsigned int j = 0; j < tx.vin.size(); j++) {
                 const CCoins* coins = view.AccessCoins(tx.vin[j].prevout.hash);
@@ -3896,40 +3896,40 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                     if (!MoneyRange(prevOut.nValue) || prevOut.nValue > MAX_MONEY - nTotalIn)
                         return state.DoS(100, false, REJECT_INVALID, "bad-txns-inputvalues-outofrange");
                     nTotalIn += prevOut.nValue;
-                    if (prevOut.IsNativeJOT()) {   // Phase 3: per-asset fee filter — v7 USDSOQ never counts as JOT
-                        nSOQIn += prevOut.nValue;
+                    if (prevOut.IsNativeJOT()) {   // Phase 3: per-asset fee filter — v7 USDJOT never counts as JOT
+                        nJOTIn += prevOut.nValue;
                     } else {
                         // DIAG-FEE: Log every non-JOT input filtered from fee
                         LogPrint("diagfee", "DIAG-FEE: FILTERED INPUT tx=%s vin[%u] prevout=%s:%u "
-                            "isUSDSOQ=%d isConfidential=%d value=%lld coinHeight=%d isCoinBase=%d\n",
+                            "isUSDJOT=%d isConfidential=%d value=%lld coinHeight=%d isCoinBase=%d\n",
                             tx.GetHash().ToString(), j,
                             tx.vin[j].prevout.hash.ToString(), tx.vin[j].prevout.n,
-                            prevOut.IsUSDSOQ(),
+                            prevOut.IsUSDJOT(),
                             prevOut.IsConfidential(),
                             prevOut.nValue, coins->nHeight, coins->fCoinBase);
                     }
                 }
             }
-            CAmount nSOQOut = 0;
+            CAmount nJOTOut = 0;
             for (const auto& txout : tx.vout) {
                 if (txout.IsNativeJOT()) {
-                    nSOQOut += txout.nValue;
+                    nJOTOut += txout.nValue;
                 }
             }
-            const CAmount fee = nSOQIn - nSOQOut;
+            const CAmount fee = nJOTIn - nJOTOut;
             if (!MoneyRange(fee) || fee > MAX_MONEY - nFees)
                 return state.DoS(100, false, REJECT_INVALID, "bad-blk-fees-outofrange");
             nFees += fee;
 
             // DIAG-FEE: Summary if filtered fee differs from unfiltered
-            if (nSOQIn != nTotalIn) {
+            if (nJOTIn != nTotalIn) {
                 CAmount nTotalOut = tx.GetValueOut();
-                LogPrint("diagfee", "DIAG-FEE: MISMATCH tx=%s inputs=%zu totalIn=%lld soqIn=%lld "
-                    "excluded=%lld totalOut=%lld soqOut=%lld unfilteredFee=%lld filteredFee=%lld\n",
+                LogPrint("diagfee", "DIAG-FEE: MISMATCH tx=%s inputs=%zu totalIn=%lld jotIn=%lld "
+                    "excluded=%lld totalOut=%lld jotOut=%lld unfilteredFee=%lld filteredFee=%lld\n",
                     tx.GetHash().ToString(), tx.vin.size(),
-                    nTotalIn, nSOQIn, nTotalIn - nSOQIn,
-                    nTotalOut, nSOQOut,
-                    nTotalIn - nTotalOut, nSOQIn - nSOQOut);
+                    nTotalIn, nJOTIn, nTotalIn - nJOTIn,
+                    nTotalOut, nJOTOut,
+                    nTotalIn - nTotalOut, nJOTIn - nJOTOut);
             }
 
             std::vector<CScriptCheck> vChecks;
@@ -4063,9 +4063,9 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
     // ADDS a rule (the spend must now verify), and every block the new rule
     // accepts, the genesis binary also accepts.
     //
-    // History. SOQ-I009 (2026-08-24) reserved every dormant version at
-    // consensus (bad-txns-witness-version-not-active) and SOQ-ARCH-001
-    // rejected confidential v4/v10 outputs while SoquObscura was dormant.
+    // History. I009 (2026-08-24) reserved every dormant version at
+    // consensus (bad-txns-witness-version-not-active) and ARCH-001
+    // rejected confidential v4/v10 outputs while JotPrivacy was dormant.
     // Both were correct for the hazards they closed at the time — fund-and-
     // sweep of a dormant shape, and asset markers buying consensus exemptions
     // with the verifier dormant — but both turned every activation into a
@@ -4114,11 +4114,11 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
     }
 
     // =========================================================================
-    // SOQ-AUD2-002 / SOQ-I005: USDSOQ Consensus Enforcement
-    // When DEPLOYMENT_USDSOQ is active, enforce:
-    //   1. M-of-N Dilithium authority signature verification (SOQ-I005)
+    // AUD2-002 / I005: USDJOT Consensus Enforcement
+    // When DEPLOYMENT_USDJOT is active, enforce:
+    //   1. M-of-N Dilithium authority signature verification (I005)
     //   2. Authority UTXO chain tracking (Option D — P2WSH/Liquid pattern)
-    //   3. Input-side asset isolation (USDSOQ inputs → USDSOQ outputs only)
+    //   3. Input-side asset isolation (USDJOT inputs → USDJOT outputs only)
     //   4. Frozen UTXO spend rejection (GENIUS Act §4(a)(2))
     //   5. Per-block supply delta tracking (mint/burn accounting)
     //
@@ -4127,18 +4127,18 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
     // verification is performed HERE in ConnectBlock, which has access to
     // the chain state (authority key set, tracked outpoint).
     // =========================================================================
-    // SOQ-I013: pending containers live OUTSIDE the flag block so the commit
-    // site after control.Wait() can see them, exactly as btcsoqPending* does.
-    COutPoint usdsoqPendingOutpoint;
-    bool usdsoqCommitOutpoint = false;
-    CUSDSOQSupply usdsoqPendingSupply;
-    bool usdsoqCommitSupply = false;
-    std::vector<std::pair<uint8_t, COutPoint>> usdsoqPendingFreezeOps;
+    // I013: pending containers live OUTSIDE the flag block so the commit
+    // site after control.Wait() can see them, exactly as btcjotPending* does.
+    COutPoint usdjotPendingOutpoint;
+    bool usdjotCommitOutpoint = false;
+    CUSDJOTSupply usdjotPendingSupply;
+    bool usdjotCommitSupply = false;
+    std::vector<std::pair<uint8_t, COutPoint>> usdjotPendingFreezeOps;
 
-    if (flags & SCRIPT_VERIFY_USDSOQ) {
+    if (flags & SCRIPT_VERIFY_USDJOT) {
         // ────────────────────────────────────────────────────────────────────
-        // SOQ-I013 COMMIT DISCIPLINE. This block VALIDATES and collects; it no
-        // longer writes. Everything below lands in the usdsoqPending*
+        // I013 COMMIT DISCIPLINE. This block VALIDATES and collects; it no
+        // longer writes. Everything below lands in the usdjotPending*
         // containers and is committed in one place after control.Wait() has
         // returned the script verdict and after the fJustCheck early-return.
         //
@@ -4146,18 +4146,18 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
         // freeze registry and the supply counters all hit globals and LevelDB
         // inside this loop, while the per-input script checks were still only
         // QUEUED. control.Wait() collects them ~1200 lines later. A block that
-        // was valid right up until a signature failed therefore mutated USDSOQ
+        // was valid right up until a signature failed therefore mutated USDJOT
         // state permanently — ConnectTip abandons the child UTXO cache by
         // skipping view.Flush, but nothing abandons a LevelDB write or a
-        // mutated global. The node's USDSOQ state then described a block on no
-        // chain, which is the SOQ-I012 divergence reached from the other side,
+        // mutated global. The node's USDJOT state then described a block on no
+        // chain, which is the I012 divergence reached from the other side,
         // with the same end state: the tracker points into a rejected block and
         // the next legitimate authority tx is refused.
         //
         // The !fJustCheck guards did not help; they protect dry runs, and this
         // was a real connect failing late.
         //
-        // BTCSOQ has done it this way since review 2C (btcsoqPending*, commit
+        // BTCJOT has done it this way since review 2C (btcjotPending*, commit
         // after Wait). This is that pattern, applied to the sibling that never
         // received it.
         // ────────────────────────────────────────────────────────────────────
@@ -4165,30 +4165,30 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
         // must be visible to the frozen-spend guard for later txs in BOTH the
         // fJustCheck and real passes. Consulting only the committed DB made
         // TestBlockValidity accept a freeze-then-spend block that a real
-        // connect rejected — BTCSOQ carries the same two sets for this reason.
-        std::set<COutPoint> usdsoqBlockFrozenAdd;
-        std::set<COutPoint> usdsoqBlockFrozenRemove;
+        // connect rejected — BTCJOT carries the same two sets for this reason.
+        std::set<COutPoint> usdjotBlockFrozenAdd;
+        std::set<COutPoint> usdjotBlockFrozenRemove;
 
-        CAmount nUSDSOQMinted = 0;
-        CAmount nUSDSOQBurned = 0;
+        CAmount nUSDJOTMinted = 0;
+        CAmount nUSDJOTBurned = 0;
 
-        // SOQ-I005: Local authority outpoint tracker for this block.
+        // I005: Local authority outpoint tracker for this block.
         // Starts from the global value but tracks updates within this
         // ConnectBlock pass. This allows fJustCheck (TestBlockValidity)
         // to validate consecutive authority TXs in the same block
         // without mutating the global state.
-        COutPoint localAuthOutpoint = g_usdsoq_authority_outpoint;
+        COutPoint localAuthOutpoint = g_usdjot_authority_outpoint;
 
         for (unsigned int i = 0; i < block.vtx.size(); i++) {
             const CTransaction& tx = *(block.vtx[i]);
             if (tx.IsCoinBase()) continue;
 
-            // (Input-type isolation that formerly read this per-tx "has USDSOQ
+            // (Input-type isolation that formerly read this per-tx "has USDJOT
             // output" flag now lives in Consensus::CheckTxInputs (Option B),
             // enforced live in both the connect and mempool paths — bead 0r2/e2n.)
 
             // =============================================================
-            // SOQ-I005: Authority TX detection and M-of-N Dilithium
+            // I005: Authority TX detection and M-of-N Dilithium
             // signature verification.
             //
             // An "authority TX" has at least one OP_5 <32-byte hash> output
@@ -4214,47 +4214,47 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                 }
             }
 
-            // SOQ-I009: default-deny, matching the BTCSOQ sibling below
-            // ("bad-btcsoq-authority-unavailable"). Without this, an ORDINARY
+            // I009: default-deny, matching the BTCJOT sibling below
+            // ("bad-btcjot-authority-unavailable"). Without this, an ORDINARY
             // correctly-signed transaction that merely carries an OP_5 marker
             // took the ex-nihilo mint exemption in Consensus::CheckTxInputs and
             // then found no verifier here, because the guard below is
             // `isAuthorityTx && IsInitialized()` and simply fell through when
-            // the keyset was absent. That is unlimited USDSOQ minting the day
+            // the keyset was absent. That is unlimited USDJOT minting the day
             // the deployment activates without keys configured — which is the
             // exact state CMainParams is in today. No authority ⇒ no authority
             // transaction.
-            if (isAuthorityTx && !g_usdsoq_authority.IsInitialized()) {
+            if (isAuthorityTx && !g_usdjot_authority.IsInitialized()) {
                 return state.DoS(100,
-                    error("ConnectBlock(): USDSOQ authority tx %s at block %d but the "
+                    error("ConnectBlock(): USDJOT authority tx %s at block %d but the "
                           "authority key set is not initialized",
                         tx.GetHash().ToString(), pindex->nHeight),
-                    REJECT_INVALID, "bad-usdsoq-authority-unavailable");
+                    REJECT_INVALID, "bad-usdjot-authority-unavailable");
             }
 
-            if (isAuthorityTx && g_usdsoq_authority.IsInitialized()) {
-                // SOQ-I005-STAGENET: Height-gated authority enforcement.
-                // Before nUSDSOQAuthorityEnforcementHeight, authority TXs are
+            if (isAuthorityTx && g_usdjot_authority.IsInitialized()) {
+                // I005-STAGENET: Height-gated authority enforcement.
+                // Before nUSDJOTAuthorityEnforcementHeight, authority TXs are
                 // accepted without signature verification (pre-authority test mints).
                 // After the height, full M-of-N Dilithium verification is required.
                 //
-                // MAINNET: nUSDSOQAuthorityEnforcementHeight=0, so this gate is
-                // always open (signatures always required). No unsigned USDSOQ TX
-                // can exist before BIP9 activates USDSOQ, making this safe.
+                // MAINNET: nUSDJOTAuthorityEnforcementHeight=0, so this gate is
+                // always open (signatures always required). No unsigned USDJOT TX
+                // can exist before BIP9 activates USDJOT, making this safe.
                 //
-                // STAGENET: nUSDSOQAuthorityEnforcementHeight=7700 (recalibrated
+                // STAGENET: nUSDJOTAuthorityEnforcementHeight=7700 (recalibrated
                 // 2026-07-04 for the reset chain), exempting the pre-enforcement
                 // drill txs (mint 6501, send 7077, burn 7595).
-                if (pindex->nHeight < consensus.nUSDSOQAuthorityEnforcementHeight) {
-                    LogPrintf("USDSOQ: Pre-enforcement height %d < %d — "
+                if (pindex->nHeight < consensus.nUSDJOTAuthorityEnforcementHeight) {
+                    LogPrintf("USDJOT: Pre-enforcement height %d < %d — "
                               "skipping authority sig verification for tx %s "
-                              "(SOQ-I005-STAGENET exemption)\n",
+                              "(I005-STAGENET exemption)\n",
                         pindex->nHeight,
-                        consensus.nUSDSOQAuthorityEnforcementHeight,
+                        consensus.nUSDJOTAuthorityEnforcementHeight,
                         tx.GetHash().ToString());
 
-                    // SOQ-REINDEX-002: Track outpoint locally within the block only.
-                    // Do NOT persist to g_usdsoq_authority_outpoint or LevelDB.
+                    // REINDEX-002: Track outpoint locally within the block only.
+                    // Do NOT persist to g_usdjot_authority_outpoint or LevelDB.
                     // The original chain was built with binaries that did not track
                     // outpoints during pre-enforcement, so the outpoint was null at
                     // the enforcement boundary (height 37201). Persisting here would
@@ -4263,14 +4263,14 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                     if (nAuthorityOutputIndex >= 0) {
                         localAuthOutpoint = COutPoint(
                             tx.GetHash(), nAuthorityOutputIndex);
-                        LogPrintf("USDSOQ: Pre-enforcement outpoint tracked (local only): %s:%u\n",
+                        LogPrintf("USDJOT: Pre-enforcement outpoint tracked (local only): %s:%u\n",
                             localAuthOutpoint.hash.ToString(),
                             localAuthOutpoint.n);
                     }
                 } else {
-                // SECURITY NOTE (SOQ-I005): This is the consensus-critical
+                // SECURITY NOTE (I005): This is the consensus-critical
                 // authority verification. Without this block, any miner could
-                // mint unlimited USDSOQ with structurally valid but
+                // mint unlimited USDJOT with structurally valid but
                 // cryptographically unsigned transactions.
 
                 // Step 1: Find the authority input — the input that spends
@@ -4297,7 +4297,7 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                             // this authority verification loop). Compute the script
                             // deterministically: OP_5 <SHA256(concat(all_pubkeys))>
                             uint256 authKeyHash = ComputeAuthorityKeyHash(
-                                g_usdsoq_authority.GetKeys());
+                                g_usdjot_authority.GetKeys());
                             authorityScriptCode.clear();
                             authorityScriptCode << OP_5;
                             authorityScriptCode << std::vector<unsigned char>(
@@ -4325,13 +4325,13 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                     const CScriptWitness& authWitness = tx.vin[nAuthorityInputIndex].scriptWitness;
 
                     // Step 2: Extract signatures from the witness stack
-                    std::vector<std::vector<uint8_t>> sigs = ExtractUSDSOQWitnessSignatures(authWitness.stack);
+                    std::vector<std::vector<uint8_t>> sigs = ExtractUSDJOTWitnessSignatures(authWitness.stack);
 
                     if (sigs.empty()) {
                         return state.DoS(100,
-                            error("ConnectBlock(): USDSOQ authority tx %s has no signatures in witness",
+                            error("ConnectBlock(): USDJOT authority tx %s has no signatures in witness",
                                 tx.GetHash().ToString()),
-                            REJECT_INVALID, "bad-usdsoq-authority-sig");
+                            REJECT_INVALID, "bad-usdjot-authority-sig");
                     }
 
                     // Step 3: Compute BIP143 sighash for the authority input
@@ -4346,18 +4346,18 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
 
                     // Step 4: Verify M-of-N Dilithium authority signatures
                     std::vector<uint8_t> sighashBytes(sighash.begin(), sighash.end());
-                    if (!g_usdsoq_authority.VerifyAuthoritySignatures(sighashBytes, sigs)) {
+                    if (!g_usdjot_authority.VerifyAuthoritySignatures(sighashBytes, sigs)) {
                         return state.DoS(100,
-                            error("ConnectBlock(): USDSOQ authority signature verification "
+                            error("ConnectBlock(): USDJOT authority signature verification "
                                   "FAILED for tx %s at block %d (M-of-N threshold not met)",
                                 tx.GetHash().ToString(), pindex->nHeight),
-                            REJECT_INVALID, "bad-usdsoq-authority-sig");
+                            REJECT_INVALID, "bad-usdjot-authority-sig");
                     }
 
-                    LogPrintf("USDSOQ: Authority signature verified for tx %s "
+                    LogPrintf("USDJOT: Authority signature verified for tx %s "
                               "(%u valid sigs, threshold=%u) at block %d\n",
                         tx.GetHash().ToString(), sigs.size(),
-                        g_usdsoq_authority.GetThreshold(), pindex->nHeight);
+                        g_usdjot_authority.GetThreshold(), pindex->nHeight);
 
                     // Step 5: Update tracked authority outpoint to the new
                     // authority output in this transaction (continues the chain).
@@ -4368,14 +4368,14 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                         localAuthOutpoint = COutPoint(tx.GetHash(), nAuthorityOutputIndex);
 
                         // Persist to LevelDB (only when committing)
-                        // SOQ-I013: collect, do not write. The !fJustCheck
+                        // I013: collect, do not write. The !fJustCheck
                         // guard is gone deliberately — the pending value is
                         // harmless in a dry run and the commit site downstream
                         // is already behind `if (fJustCheck) return true`.
-                        usdsoqPendingOutpoint = localAuthOutpoint;
-                        usdsoqCommitOutpoint = true;
+                        usdjotPendingOutpoint = localAuthOutpoint;
+                        usdjotCommitOutpoint = true;
 
-                        LogPrintf("USDSOQ: Authority outpoint updated: %s:%u → %s:%u\n",
+                        LogPrintf("USDJOT: Authority outpoint updated: %s:%u → %s:%u\n",
                             prevAuthOutpoint.hash.ToString(), prevAuthOutpoint.n,
                             localAuthOutpoint.hash.ToString(),
                             localAuthOutpoint.n);
@@ -4389,15 +4389,15 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                         // partial -reindex), reject bootstrap to prevent re-entry.
                         if (pcoinsdbview) {
                             COutPoint dbOutpoint;
-                            if (pcoinsdbview->ReadUSDSOQAuthorityOutpoint(dbOutpoint) &&
+                            if (pcoinsdbview->ReadUSDJOTAuthorityOutpoint(dbOutpoint) &&
                                 !dbOutpoint.IsNull()) {
                                 return state.DoS(100,
-                                    error("ConnectBlock(): USDSOQ bootstrap re-entry "
+                                    error("ConnectBlock(): USDJOT bootstrap re-entry "
                                           "rejected — authority outpoint already exists "
                                           "in DB (%s:%u) but in-memory is null. "
                                           "Run -reindex to repair.",
                                         dbOutpoint.hash.ToString(), dbOutpoint.n),
-                                    REJECT_INVALID, "bad-usdsoq-bootstrap-reentry");
+                                    REJECT_INVALID, "bad-usdjot-bootstrap-reentry");
                             }
                         }
 
@@ -4411,7 +4411,7 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                         if (!tx.vin[0].scriptWitness.IsNull()) {
                             const CScriptWitness& bsWitness = tx.vin[0].scriptWitness;
                             std::vector<std::vector<uint8_t>> bsSigs =
-                                ExtractUSDSOQWitnessSignatures(bsWitness.stack);
+                                ExtractUSDJOTWitnessSignatures(bsWitness.stack);
 
                             if (!bsSigs.empty()) {
                                 PrecomputedTransactionData bsTxdata(tx);
@@ -4420,18 +4420,18 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                                     CAmount(0), SIGVERSION_WITNESS_V0, &bsTxdata);
 
                                 std::vector<uint8_t> bsSighashBytes(bsSighash.begin(), bsSighash.end());
-                                if (!g_usdsoq_authority.VerifyAuthoritySignatures(bsSighashBytes, bsSigs)) {
+                                if (!g_usdjot_authority.VerifyAuthoritySignatures(bsSighashBytes, bsSigs)) {
                                     return state.DoS(100,
-                                        error("ConnectBlock(): USDSOQ bootstrap authority sig "
+                                        error("ConnectBlock(): USDJOT bootstrap authority sig "
                                               "verification FAILED for tx %s",
                                             tx.GetHash().ToString()),
-                                        REJECT_INVALID, "bad-usdsoq-authority-sig");
+                                        REJECT_INVALID, "bad-usdjot-authority-sig");
                                 }
 
-                                LogPrintf("USDSOQ: Bootstrap authority tx %s verified "
+                                LogPrintf("USDJOT: Bootstrap authority tx %s verified "
                                           "(%u sigs, threshold=%u)\n",
                                     tx.GetHash().ToString(), bsSigs.size(),
-                                    g_usdsoq_authority.GetThreshold());
+                                    g_usdjot_authority.GetThreshold());
 
                                 // Update local outpoint tracker (always)
                                 if (nAuthorityOutputIndex >= 0) {
@@ -4439,26 +4439,26 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                                         tx.GetHash(), nAuthorityOutputIndex);
                                     // Persist to global + LevelDB only when committing
                                     if (!fJustCheck && pcoinsdbview) {
-                                        usdsoqPendingOutpoint = localAuthOutpoint;   // SOQ-I013
-                                        usdsoqCommitOutpoint = true;
+                                        usdjotPendingOutpoint = localAuthOutpoint;   // I013
+                                        usdjotCommitOutpoint = true;
                                     }
-                                    LogPrintf("USDSOQ: Bootstrap authority outpoint set: %s:%u\n",
+                                    LogPrintf("USDJOT: Bootstrap authority outpoint set: %s:%u\n",
                                         localAuthOutpoint.hash.ToString(),
                                         localAuthOutpoint.n);
                                 }
                             } else {
                                 return state.DoS(100,
-                                    error("ConnectBlock(): USDSOQ bootstrap tx %s has "
+                                    error("ConnectBlock(): USDJOT bootstrap tx %s has "
                                           "no authority signatures",
                                         tx.GetHash().ToString()),
-                                    REJECT_INVALID, "bad-usdsoq-authority-sig");
+                                    REJECT_INVALID, "bad-usdjot-authority-sig");
                             }
                         } else {
                             return state.DoS(100,
-                                error("ConnectBlock(): USDSOQ bootstrap tx %s has "
+                                error("ConnectBlock(): USDJOT bootstrap tx %s has "
                                       "no witness on input 0",
                                     tx.GetHash().ToString()),
-                                REJECT_INVALID, "bad-usdsoq-authority-sig");
+                                REJECT_INVALID, "bad-usdjot-authority-sig");
                         }
                     } else {
                         // Authority TX detected but no authority input found.
@@ -4471,20 +4471,20 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                         // bootstrap without spending a previous authority UTXO.
                         // Without this gate, nodes replaying from genesis get stuck
                         // at the first post-bootstrap authority TX (BUG-16).
-                        // SOQ-I008: this was a hardcoded `static const int =
+                        // I008: this was a hardcoded `static const int =
                         // 54300`, a stagenet calibration applied to every
                         // network. It is now a chain parameter (stagenet 54300,
                         // everywhere else 0), so a fresh mainnet enforces the
                         // authority-UTXO chain from genesis instead of leaving
                         // it off for its first 54,300 blocks.
-                        if (pindex->nHeight >= consensus.nUSDSOQAuthorityInputEnforcementHeight) {
+                        if (pindex->nHeight >= consensus.nUSDJOTAuthorityInputEnforcementHeight) {
                             return state.DoS(100,
-                                error("ConnectBlock(): USDSOQ authority tx %s does not spend "
+                                error("ConnectBlock(): USDJOT authority tx %s does not spend "
                                       "the tracked authority UTXO (expected %s:%u)",
                                     tx.GetHash().ToString(),
                                     localAuthOutpoint.hash.ToString(),
                                     localAuthOutpoint.n),
-                                REJECT_INVALID, "bad-usdsoq-authority-outpoint");
+                                REJECT_INVALID, "bad-usdjot-authority-outpoint");
                         }
                         // Pre-enforcement: update the authority outpoint from the
                         // OP_5 output to keep the chain tracking consistent.
@@ -4492,10 +4492,10 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                             localAuthOutpoint = COutPoint(
                                 tx.GetHash(), nAuthorityOutputIndex);
                             if (!fJustCheck && pcoinsdbview) {
-                                usdsoqPendingOutpoint = localAuthOutpoint;   // SOQ-I013
-                                usdsoqCommitOutpoint = true;
+                                usdjotPendingOutpoint = localAuthOutpoint;   // I013
+                                usdjotCommitOutpoint = true;
                             }
-                            LogPrintf("USDSOQ: Pre-enforcement authority outpoint "
+                            LogPrintf("USDJOT: Pre-enforcement authority outpoint "
                                       "updated: %s:%u (height %d)\n",
                                 localAuthOutpoint.hash.ToString(),
                                 localAuthOutpoint.n, pindex->nHeight);
@@ -4506,14 +4506,14 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
             }
 
             // =============================================================
-            // SOQ-FREEZE: Apply freeze/unfreeze op from authority TX.
+            // FREEZE: Apply freeze/unfreeze op from authority TX.
             // After authority signature verification succeeds, parse the
             // OP_RETURN for a freeze-registry payload and update the
             // DB-backed frozen set.
             // Guard: only when committing (!fJustCheck), authority is
             // initialized, and we are past the enforcement height.
             // =============================================================
-            // SOQ-I013: `!fJustCheck` REMOVED from this guard deliberately.
+            // I013: `!fJustCheck` REMOVED from this guard deliberately.
             // With it, freeze validation ran only on a real connect, so
             // TestBlockValidity could not see an in-block freeze while
             // ConnectBlock could — a template dry-run accepted a
@@ -4522,36 +4522,36 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
             // passes; only the WRITE is deferred, and its commit site is already
             // behind `if (fJustCheck) return true`.
             if (isAuthorityTx && pcoinsdbview &&
-                g_usdsoq_authority.IsInitialized() &&
-                pindex->nHeight >= consensus.nUSDSOQAuthorityEnforcementHeight) {
+                g_usdjot_authority.IsInitialized() &&
+                pindex->nHeight >= consensus.nUSDJOTAuthorityEnforcementHeight) {
                 uint8_t freezeOp = 0;
                 COutPoint freezeTarget;
-                if (ParseUSDSOQFreezeOp(tx, freezeOp, freezeTarget)) {
+                if (ParseUSDJOTFreezeOp(tx, freezeOp, freezeTarget)) {
                     if (freezeOp == FREEZE_OP_FREEZE) {
                         // Q3: Defense-in-depth — require target to be a live
-                        // USDSOQ UTXO. Skip + log if not (don't reject the
+                        // USDJOT UTXO. Skip + log if not (don't reject the
                         // block — the authority TX itself is valid).
-                        // IsAnyUSDSOQ(), not IsUSDSOQ(): freeze targets an OUTPOINT, so it
+                        // IsAnyUSDJOT(), not IsUSDJOT(): freeze targets an OUTPOINT, so it
                         // is the one compliance control that still works when the amount is
-                        // hidden. With the v7-only predicate a v10 confidential USDSOQ
+                        // hidden. With the v7-only predicate a v10 confidential USDJOT
                         // outpoint could never be frozen — the op was silently skipped and
-                        // logged as "not a live USDSOQ UTXO", so the issuer's GENIUS Act
+                        // logged as "not a live USDJOT UTXO", so the issuer's GENIUS Act
                         // §4(a)(2) freeze authority did not reach Tier A at all.
                         // ⛔ WAS FAIL-OPEN. A FREEZE naming a target that is not
-                        // a live USDSOQ UTXO used to be skipped with a log line,
+                        // a live USDJOT UTXO used to be skipped with a log line,
                         // so the issuer believed a coin was frozen when consensus
-                        // had ignored the op. BTCSOQ rejects the same condition.
+                        // had ignored the op. BTCJOT rejects the same condition.
                         // A compliance control that silently no-ops is worse than
                         // one that is absent, because it reports success.
                         const CCoins* targetCoins = view.AccessCoins(freezeTarget.hash);
                         if (!targetCoins || !targetCoins->IsAvailable(freezeTarget.n) ||
-                            !targetCoins->vout[freezeTarget.n].IsAnyUSDSOQ()) {
+                            !targetCoins->vout[freezeTarget.n].IsAnyUSDJOT()) {
                             return state.DoS(100,
-                                error("ConnectBlock(): USDSOQ FREEZE target %s:%u is not a "
-                                      "live USDSOQ UTXO at block %d",
+                                error("ConnectBlock(): USDJOT FREEZE target %s:%u is not a "
+                                      "live USDJOT UTXO at block %d",
                                     freezeTarget.hash.ToString(), freezeTarget.n,
                                     pindex->nHeight),
-                                REJECT_INVALID, "bad-usdsoq-freeze-dead-target");
+                                REJECT_INVALID, "bad-usdjot-freeze-dead-target");
                         }
                         // ⛔ IDEMPOTENCY. The undo in DisconnectBlock inverts
                         // blindly: FREEZE becomes an erase, UNFREEZE becomes a
@@ -4563,38 +4563,38 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                         // change, which makes the blind inversion exactly right,
                         // and makes the op mean something on-chain instead of
                         // possibly nothing.
-                        if (usdsoqBlockFrozenAdd.count(freezeTarget) ||
-                            (usdsoqBlockFrozenRemove.count(freezeTarget) == 0 &&
+                        if (usdjotBlockFrozenAdd.count(freezeTarget) ||
+                            (usdjotBlockFrozenRemove.count(freezeTarget) == 0 &&
                              pcoinsdbview && pcoinsdbview->IsFrozenOutpoint(freezeTarget))) {
                             return state.DoS(100,
-                                error("ConnectBlock(): USDSOQ FREEZE of already-frozen "
+                                error("ConnectBlock(): USDJOT FREEZE of already-frozen "
                                       "outpoint %s:%u at block %d",
                                     freezeTarget.hash.ToString(), freezeTarget.n,
                                     pindex->nHeight),
-                                REJECT_INVALID, "bad-usdsoq-freeze-redundant");
+                                REJECT_INVALID, "bad-usdjot-freeze-redundant");
                         }
-                        usdsoqBlockFrozenAdd.insert(freezeTarget);
-                        usdsoqBlockFrozenRemove.erase(freezeTarget);
-                        usdsoqPendingFreezeOps.emplace_back(FREEZE_OP_FREEZE, freezeTarget);
+                        usdjotBlockFrozenAdd.insert(freezeTarget);
+                        usdjotBlockFrozenRemove.erase(freezeTarget);
+                        usdjotPendingFreezeOps.emplace_back(FREEZE_OP_FREEZE, freezeTarget);
                     } else if (freezeOp == FREEZE_OP_UNFREEZE) {
-                        if (usdsoqBlockFrozenRemove.count(freezeTarget) ||
-                            (usdsoqBlockFrozenAdd.count(freezeTarget) == 0 &&
+                        if (usdjotBlockFrozenRemove.count(freezeTarget) ||
+                            (usdjotBlockFrozenAdd.count(freezeTarget) == 0 &&
                              !(pcoinsdbview && pcoinsdbview->IsFrozenOutpoint(freezeTarget)))) {
                             return state.DoS(100,
-                                error("ConnectBlock(): USDSOQ UNFREEZE of an outpoint that "
+                                error("ConnectBlock(): USDJOT UNFREEZE of an outpoint that "
                                       "is not frozen %s:%u at block %d",
                                     freezeTarget.hash.ToString(), freezeTarget.n,
                                     pindex->nHeight),
-                                REJECT_INVALID, "bad-usdsoq-unfreeze-redundant");
+                                REJECT_INVALID, "bad-usdjot-unfreeze-redundant");
                         }
-                        usdsoqBlockFrozenRemove.insert(freezeTarget);
-                        usdsoqBlockFrozenAdd.erase(freezeTarget);
-                        usdsoqPendingFreezeOps.emplace_back(FREEZE_OP_UNFREEZE, freezeTarget);
+                        usdjotBlockFrozenRemove.insert(freezeTarget);
+                        usdjotBlockFrozenAdd.erase(freezeTarget);
+                        usdjotPendingFreezeOps.emplace_back(FREEZE_OP_UNFREEZE, freezeTarget);
                     }
                 }
             }
 
-            // Frozen-UTXO guard (registry): reject any spend of a frozen USDSOQ
+            // Frozen-UTXO guard (registry): reject any spend of a frozen USDJOT
             // outpoint. Reads prevouts from the block UNDO data, NOT the coins
             // view, because by this second pass UpdateCoins (first pass) has
             // already spent every input — the same reason the burn loop below
@@ -4608,7 +4608,7 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
             // off-mempool could therefore spend a frozen coin. Reading undo makes
             // consensus enforcement LIVE, matching the ATMP check. Applies to ALL
             // txs (a freeze blocks even an authority burn of that outpoint),
-            // USDSOQ prevouts only. Input-type isolation formerly co-located here
+            // USDJOT prevouts only. Input-type isolation formerly co-located here
             // now lives in Consensus::CheckTxInputs (Option B), enforced live in
             // both the connect and mempool paths from one chokepoint.
             if (i > 0 && (i - 1) < blockundo.vtxundo.size()) {
@@ -4617,12 +4617,12 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                      j < tx.vin.size() && j < txundoFreeze.vprevout.size(); j++) {
                     const CTxOut& prevOut = txundoFreeze.vprevout[j].txout;
 
-                    // SOQ-I015: marker-chain guard. Only an authority tx may
+                    // I015: marker-chain guard. Only an authority tx may
                     // spend a v5 marker UTXO.
                     //
-                    // BTCSOQ has had the equivalent rule at three layers since
-                    // Step 2D (bad-btcsoq-marker-spend, plus an ATMP mirror and a
-                    // script-layer default-deny). USDSOQ had it at none, and the
+                    // BTCJOT has had the equivalent rule at three layers since
+                    // Step 2D (bad-btcjot-marker-spend, plus an ATMP mirror and a
+                    // script-layer default-deny). USDJOT had it at none, and the
                     // v5 spend path never required authority: CheckInputs' skip
                     // needs an OP_5 OUTPUT, so a tx that only SPENDS the marker
                     // runs its scripts normally; VerifyScript then routes v5 to
@@ -4632,11 +4632,11 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                     // only ever ran for txs that CREATE an OP_5 output. Every
                     // witness element was fabricable from public data.
                     //
-                    // The loss is not the marker's value. g_usdsoq_authority_
+                    // The loss is not the marker's value. g_usdjot_authority_
                     // outpoint advances only on authority txs, so it kept
                     // pointing at the spent marker and every later authority tx
                     // died at input resolution with
-                    // bad-txns-inputs-missingorspent. USDSOQ mint, burn and
+                    // bad-txns-inputs-missingorspent. USDJOT mint, burn and
                     // freeze were dead from that block on, for one ordinary
                     // transaction, by anyone — and recovery was not an on-chain
                     // operation, because every on-chain authority operation
@@ -4646,61 +4646,61 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                         prevOut.scriptPubKey[1] == 32 &&
                         !isAuthorityTx) {
                         return state.DoS(100,
-                            error("ConnectBlock(): non-authority tx %s spends USDSOQ "
+                            error("ConnectBlock(): non-authority tx %s spends USDJOT "
                                   "authority marker %s:%u",
                                 tx.GetHash().ToString(),
                                 tx.vin[j].prevout.hash.ToString(), tx.vin[j].prevout.n),
-                            REJECT_INVALID, "bad-usdsoq-marker-spend");
+                            REJECT_INVALID, "bad-usdjot-marker-spend");
                     }
 
-                    // IsAnyUSDSOQ(): the SOQ-ARCH-004 block below states that freeze
+                    // IsAnyUSDJOT(): the ARCH-004 block below states that freeze
                     // "works on a confidential output whose amount is hidden". With the
                     // v7-only predicate here that was not true — a frozen v10 outpoint
                     // was spendable. Widened so the claim and the code agree.
-                    if (prevOut.IsAnyUSDSOQ() && pcoinsdbview &&
-                        // SOQ-I013: consult the in-block overlay as well as the
+                    if (prevOut.IsAnyUSDJOT() && pcoinsdbview &&
+                        // I013: consult the in-block overlay as well as the
                         // committed DB, so a freeze earlier in THIS block binds a
                         // later spend in the same block, in both passes.
-                        ((usdsoqBlockFrozenAdd.count(tx.vin[j].prevout) > 0) ||
-                         (usdsoqBlockFrozenRemove.count(tx.vin[j].prevout) == 0 &&
+                        ((usdjotBlockFrozenAdd.count(tx.vin[j].prevout) > 0) ||
+                         (usdjotBlockFrozenRemove.count(tx.vin[j].prevout) == 0 &&
                           pcoinsdbview->IsFrozenOutpoint(tx.vin[j].prevout)))) {
                         return state.DoS(100,
-                            error("ConnectBlock(): attempt to spend frozen USDSOQ UTXO %s:%u"
+                            error("ConnectBlock(): attempt to spend frozen USDJOT UTXO %s:%u"
                                   " (registry)",
                                 tx.vin[j].prevout.hash.ToString(), tx.vin[j].prevout.n),
-                            REJECT_INVALID, "bad-txns-spend-frozen-usdsoq");
+                            REJECT_INVALID, "bad-txns-spend-frozen-usdjot");
                     }
                 }
             }
 
-            // Track supply deltas for USDSOQ outputs in this block
+            // Track supply deltas for USDJOT outputs in this block
             for (const auto& txout : tx.vout) {
-                // IsAnyUSDSOQ() = transparent v7 OR confidential v10.
+                // IsAnyUSDJOT() = transparent v7 OR confidential v10.
                 //
-                // ⛔ THIS PREDICATE WAS `IsUSDSOQ()` (v7 only) AND THAT MADE THE WHOLE
+                // ⛔ THIS PREDICATE WAS `IsUSDJOT()` (v7 only) AND THAT MADE THE WHOLE
                 // BLOCK BELOW DEAD CODE. Classification is structural: scriptPubKey[0] is
                 // one opcode, so an output cannot be both v7 and v4, and every
                 // `txout.IsConfidential()` test inside a v7-gated loop was unreachable.
-                // Confidential USDSOQ was not representable at all until witness v10 was
-                // allocated (v6 was tried first and collided with P2WSH-Dilithium). See doc/design/DL-SOQUOBSCURA-ASSET-TYPE-TRACE.md.
-                if (txout.IsAnyUSDSOQ()) {
+                // Confidential USDJOT was not representable at all until witness v10 was
+                // allocated (v6 was tried first and collided with P2WSH-Dilithium).
+                if (txout.IsAnyUSDJOT()) {
                     // =========================================================
-                    // SOQ-ARCH-004: Confidential Compliant USDSOQ
+                    // ARCH-004: Confidential Compliant USDJOT
                     //
                     // Design (founder-approved 2026-06-07):
                     //   - Authority TXs (mint/burn/freeze/rotate): MUST be transparent.
                     //     Supply auditability (GENIUS Act §4(a)(2)) requires visible
                     //     mint/burn amounts.
                     //   - User-to-user transfers: MAY be confidential (v10) once the
-                    //     SoquObscura privacy layer is active. Range proofs prevent
+                    //     JotPrivacy privacy layer is active. Range proofs prevent
                     //     inflation; transfers do not move supply.
                     //
                     // Asset and confidentiality both live in the witness version, so the
                     // two are decided by ONE byte and cannot disagree:
-                    //     v7 = USDSOQ transparent      (IsUSDSOQ)
-                    //     v10 = USDSOQ confidential    (IsV10ConfidentialUSDSOQ)
+                    //     v7 = USDJOT transparent      (IsUSDJOT)
+                    //     v10 = USDJOT confidential    (IsV10ConfidentialUSDJOT)
                     //     v4 = JOT confidential        (Tier B, not this loop)
-                    // Freeze state is NOT an output field; it lives in DB_USDSOQ_FROZEN,
+                    // Freeze state is NOT an output field; it lives in DB_USDJOT_FROZEN,
                     // and freezing targets an outpoint, so it works on a confidential
                     // output whose amount is hidden.
                     //
@@ -4715,39 +4715,39 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                         // auditability. Mint/burn/freeze/rotate create the supply
                         // boundary; if these are hidden the supply invariant breaks.
                         return state.DoS(100,
-                            error("ConnectBlock(): USDSOQ authority output %s:%u is confidential "
+                            error("ConnectBlock(): USDJOT authority output %s:%u is confidential "
                                   "(v10) — authority TXs must be transparent "
-                                  "(GENIUS Act §4(a)(2), SOQ-ARCH-004)",
+                                  "(GENIUS Act §4(a)(2), ARCH-004)",
                                 tx.GetHash().ToString(), (&txout - &tx.vout[0])),
-                            REJECT_INVALID, "bad-txns-usdsoq-authority-must-be-transparent");
+                            REJECT_INVALID, "bad-txns-usdjot-authority-must-be-transparent");
                     }
 
                     if (!isAuthorityTx && txout.IsConfidential()) {
-                        // User-to-user confidential USDSOQ transfer, allowed IF:
-                        //   1. the SoquObscura privacy layer is active (BIP9)
+                        // User-to-user confidential USDJOT transfer, allowed IF:
+                        //   1. the JotPrivacy privacy layer is active (BIP9)
                         //   2. range proofs are valid (checked in the section below)
                         //   3. commitment balance is preserved (sum_in == sum_out)
                         //
                         // This is the rule that fires for a pre-activation v10 output
-                        // on a chain where USDSOQ is active (the test nets). Until
-                        // 2026-09 it was SHADOWED by SOQ-ARCH-001, a generic all-assets
+                        // on a chain where USDJOT is active (the test nets). Until
+                        // 2026-09 it was SHADOWED by ARCH-001, a generic all-assets
                         // rejection of confidential outputs that ran earlier in this
                         // ConnectBlock on the same flags; that rule was retired with
                         // the additive-asset genesis door (a dormant v4/v10 shape is
                         // plain anyone-can-spend JOT, and rejecting its CREATION made
-                        // SoquObscura activation a hard fork). This asset-specific
-                        // backstop stays: it is gated on USDSOQ being active, so it is
+                        // JotPrivacy activation a hard fork). This asset-specific
+                        // backstop stays: it is gated on USDJOT being active, so it is
                         // a tightening the activation release keeps, and it keeps the
                         // Tier A path fail-closed until the privacy layer is live.
-                        // Pinned by usdsoq_v10_reject_path_tests::
-                        // preactivation_v10_output_is_rejected_by_the_usdsoq_rule.
-                        if (!(flags & SCRIPT_VERIFY_SOQUOBSCURA)) {
+                        // Pinned by usdjot_v10_reject_path_tests::
+                        // preactivation_v10_output_is_rejected_by_the_usdjot_rule.
+                        if (!(flags & SCRIPT_VERIFY_JOTPRIVACY)) {
                             return state.DoS(100,
-                                error("ConnectBlock(): USDSOQ confidential output %s:%u before "
-                                      "SoquObscura activation — privacy layer required "
-                                      "(SOQ-ARCH-004)",
+                                error("ConnectBlock(): USDJOT confidential output %s:%u before "
+                                      "JotPrivacy activation — privacy layer required "
+                                      "(ARCH-004)",
                                     tx.GetHash().ToString(), (&txout - &tx.vout[0])),
-                                REJECT_INVALID, "bad-txns-usdsoq-confidential-not-active");
+                                REJECT_INVALID, "bad-txns-usdjot-confidential-not-active");
                         }
                         // ⚠️ WI-3 ATTACHES HERE. This is the point at which a v10 output is
                         // accepted, and it is where the MANDATORY issuer disclosure must be
@@ -4755,18 +4755,18 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                         // issuer-targeted verifiable-encryption payload whose proof binds
                         // this output's commitment. Until that lands, a v10 output is
                         // accepted with NO auditor payload, which is Tier A without its
-                        // compliance rule. Bead upstream-build-soquobscura-ve-wi3-8r6e.
-                        // Do NOT activate the deployment for USDSOQ before it does.
+                        // compliance rule. Bead upstream-build-jotprivacy-ve-wi3-8r6e.
+                        // Do NOT activate the deployment for USDJOT before it does.
                     }
 
                     // BUG-19: ONLY authority txs (mint/burn/freeze/rotate — OP_5 marker)
-                    // change the USDSOQ supply. A plain user transfer re-emits existing
-                    // USDSOQ in its outputs and MUST be supply-neutral. Counting every
-                    // transparent USDSOQ output as "minted" inflated the supply by the
+                    // change the USDJOT supply. A plain user transfer re-emits existing
+                    // USDJOT in its outputs and MUST be supply-neutral. Counting every
+                    // transparent USDJOT output as "minted" inflated the supply by the
                     // transfer amount on every send (the input-burn loop below can't offset
                     // it — inputs are already spent in the view by the time it runs, so
-                    // nUSDSOQBurned is always 0 here). That inflated supply then made block
-                    // templates carrying a USDSOQ send fail validation → the pool mined empty
+                    // nUSDJOTBurned is always 0 here). That inflated supply then made block
+                    // templates carrying a USDJOT send fail validation → the pool mined empty
                     // blocks. Gate minting on isAuthorityTx so only real mints move the counter.
                     //
                     // v10 cannot reach this: a confidential authority output is rejected
@@ -4775,20 +4775,20 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                     // boundary, which is exactly what GENIUS Act §4(a)(2) auditability
                     // requires.
                     if (isAuthorityTx && txout.IsTransparent()) {
-                        nUSDSOQMinted += txout.nValue;
+                        nUSDJOTMinted += txout.nValue;
                     }
                 }
             }
 
-            // Track USDSOQ inputs being spent (consumed supply) — AUTHORITY txs only.
+            // Track USDJOT inputs being spent (consumed supply) — AUTHORITY txs only.
             //
-            // BUG-20: a burn is an authority tx that destroys USDSOQ; a plain transfer is
+            // BUG-20: a burn is an authority tx that destroys USDJOT; a plain transfer is
             // supply-neutral (its v7 output is NOT counted as minted, per BUG-19 above), so
             // its inputs must NOT be counted as burned either. Only authority txs move supply.
             //
             // The inputs are already spent in the coins view by now (UpdateCoins ran in the
             // first pass over the block), so the old `view.AccessCoins(...)->IsAvailable`
-            // read here always hit the spent branch and nUSDSOQBurned was silently always 0 —
+            // read here always hit the spent branch and nUSDJOTBurned was silently always 0 —
             // meaning burns could never decrement the supply. Read the original prevouts from
             // the block undo instead (the same source DisconnectBlock uses), so burns are
             // counted correctly AND connect/disconnect stay symmetric on reorg.
@@ -4796,85 +4796,85 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                 const CTxUndo& txundo = blockundo.vtxundo[i - 1];
                 for (unsigned int j = 0; j < tx.vin.size() && j < txundo.vprevout.size(); j++) {
                     const CTxOut& prevOut = txundo.vprevout[j].txout;
-                    // ⛔ n1vf: THIS PREDICATE WAS `IsUSDSOQ()` (v7 only), WHICH MADE THE
+                    // ⛔ n1vf: THIS PREDICATE WAS `IsUSDJOT()` (v7 only), WHICH MADE THE
                     // REJECT BELOW STRUCTURALLY UNREACHABLE — the second instance of the
-                    // SOQ-ARCH-004 dead-rule pattern, in the INPUT loop this time. v7 is
-                    // one opcode and confidentiality is another, so `IsUSDSOQ() &&
-                    // IsConfidential()` is the empty set and "bad-txns-usdsoq-conf-input"
+                    // ARCH-004 dead-rule pattern, in the INPUT loop this time. v7 is
+                    // one opcode and confidentiality is another, so `IsUSDJOT() &&
+                    // IsConfidential()` is the empty set and "bad-txns-usdjot-conf-input"
                     // could never fire. Its own error text says the state "should not
-                    // exist"; what did not exist was the rule. Widening to IsAnyUSDSOQ()
-                    // makes it live: an authority tx that spends a CONFIDENTIAL USDSOQ
+                    // exist"; what did not exist was the rule. Widening to IsAnyUSDJOT()
+                    // makes it live: an authority tx that spends a CONFIDENTIAL USDJOT
                     // input is now rejected, which is what supply auditability requires —
-                    // nUSDSOQBurned is a plaintext sum, so a hidden burn amount would
+                    // nUSDJOTBurned is a plaintext sum, so a hidden burn amount would
                     // silently desynchronise the supply counter from the chain.
-                    if (prevOut.IsAnyUSDSOQ()) {
+                    if (prevOut.IsAnyUSDJOT()) {
                         // Authority operations must move supply across a TRANSPARENT
                         // boundary in both directions: mint is gated on IsTransparent()
                         // in the output loop above, burn is gated here.
                         if (prevOut.IsConfidential()) {
                             return state.DoS(100,
-                                error("ConnectBlock(): spending confidential USDSOQ input %s:%u"
+                                error("ConnectBlock(): spending confidential USDJOT input %s:%u"
                                       " — should not exist",
                                     tx.vin[j].prevout.hash.ToString(), tx.vin[j].prevout.n),
-                                REJECT_INVALID, "bad-txns-usdsoq-conf-input");
+                                REJECT_INVALID, "bad-txns-usdjot-conf-input");
                         }
-                        nUSDSOQBurned += prevOut.nValue;
+                        nUSDJOTBurned += prevOut.nValue;
                     }
                 }
             }
         }
 
-        // SOQ-AUD2-002 D1: Apply the USDSOQ supply delta to the global counter + LevelDB.
+        // AUD2-002 D1: Apply the USDJOT supply delta to the global counter + LevelDB.
         //
         // BUG-18: ConnectBlock runs with fJustCheck=true for VALIDATION-ONLY dry-runs
         // (TestBlockValidity, called by CreateNewBlock on every getblocktemplate poll).
-        // The old code mutated the GLOBAL g_usdsoq_supply here unconditionally and only
+        // The old code mutated the GLOBAL g_usdjot_supply here unconditionally and only
         // gated the LevelDB persist on !fJustCheck — so each template poll leaked the
         // in-memory counter with no rollback. After ~140 polls the supply inflated far
         // past reality, TestBlockValidity then failed, and the pool fell back to mining
-        // empty (coinbase-only) blocks — blocking ALL USDSOQ tx confirmation.
+        // empty (coinbase-only) blocks — blocking ALL USDJOT tx confirmation.
         //
         // Fix: validate the delta on a COPY (so overflow/underflow is still detected
         // against the real current supply on every path), and COMMIT to the global +
         // LevelDB ONLY on a real connect (!fJustCheck). A discarded dry-run now leaves
         // the global untouched. DisconnectBlock reverses the committed delta on reorg.
-        if (nUSDSOQMinted > 0 || nUSDSOQBurned > 0) {
-            CUSDSOQSupply supplyAfter = g_usdsoq_supply; // value copy
-            if (nUSDSOQMinted > 0 && !supplyAfter.Mint(nUSDSOQMinted)) {
+        if (nUSDJOTMinted > 0 || nUSDJOTBurned > 0) {
+            CUSDJOTSupply supplyAfter = g_usdjot_supply; // value copy
+            if (nUSDJOTMinted > 0 && !supplyAfter.Mint(nUSDJOTMinted)) {
                 return state.DoS(100,
-                    error("ConnectBlock(): USDSOQ supply overflow on mint of %d at block %d",
-                        nUSDSOQMinted, pindex->nHeight),
-                    REJECT_INVALID, "bad-usdsoq-supply-overflow");
+                    error("ConnectBlock(): USDJOT supply overflow on mint of %d at block %d",
+                        nUSDJOTMinted, pindex->nHeight),
+                    REJECT_INVALID, "bad-usdjot-supply-overflow");
             }
-            if (nUSDSOQBurned > 0 && !supplyAfter.Burn(nUSDSOQBurned)) {
+            if (nUSDJOTBurned > 0 && !supplyAfter.Burn(nUSDJOTBurned)) {
                 return state.DoS(100,
-                    error("ConnectBlock(): USDSOQ supply underflow on burn of %d at block %d",
-                        nUSDSOQBurned, pindex->nHeight),
-                    REJECT_INVALID, "bad-usdsoq-supply-underflow");
+                    error("ConnectBlock(): USDJOT supply underflow on burn of %d at block %d",
+                        nUSDJOTBurned, pindex->nHeight),
+                    REJECT_INVALID, "bad-usdjot-supply-underflow");
             }
 
-            LogPrintf("USDSOQ: block %d supply delta: minted=%d burned=%d net=%d%s\n",
-                pindex->nHeight, nUSDSOQMinted, nUSDSOQBurned,
-                nUSDSOQMinted - nUSDSOQBurned, fJustCheck ? " (dry-run, not committed)" : "");
+            LogPrintf("USDJOT: block %d supply delta: minted=%d burned=%d net=%d%s\n",
+                pindex->nHeight, nUSDJOTMinted, nUSDJOTBurned,
+                nUSDJOTMinted - nUSDJOTBurned, fJustCheck ? " (dry-run, not committed)" : "");
 
             if (!fJustCheck) {
-                usdsoqPendingSupply = supplyAfter;   // SOQ-I013: commit after Wait
-                usdsoqCommitSupply = true;
-                LogPrintf("USDSOQ: supply state: total_minted=%d total_burned=%d outstanding=%d\n",
-                    g_usdsoq_supply.TotalMinted(), g_usdsoq_supply.TotalBurned(),
-                    g_usdsoq_supply.Outstanding());
+                usdjotPendingSupply = supplyAfter;   // I013: commit after Wait
+                usdjotCommitSupply = true;
+                LogPrintf("USDJOT: supply state: total_minted=%d total_burned=%d outstanding=%d\n",
+                    g_usdjot_supply.TotalMinted(), g_usdjot_supply.TotalBurned(),
+                    g_usdjot_supply.Outstanding());
             }
         }
     }
 
     // =========================================================================
-    // DL-BTCSOQ-CONSENSUS-NATIVE: BTCSOQ Consensus Enforcement
-    // Parallel sibling of the USDSOQ block above — the audited USDSOQ path is
-    // untouched; BTCSOQ routes on its own unforgeable witness-v9 authority
-    // marker (OP_9 <32>). When DEPLOYMENT_BTCSOQ is active, enforce:
+    // DL-BTCJOT-CONSENSUS-NATIVE: BTCJOT Consensus Enforcement
+    // Parallel sibling of the USDJOT block above — the audited USDJOT path is
+    // untouched; BTCJOT routes on its own unforgeable witness-v9 authority
+    // marker (OP_9 <32>). When DEPLOYMENT_BTCJOT is active, enforce:
     //   1. M-of-N ML-DSA-44 authority signature verification
     //   2. Authority UTXO chain tracking (Option D pattern; STRICT — no
-    //      legacy input-enforcement window: BTCSOQ has no legacy chain)
+    //      legacy input-enforcement window: BTCJOT has no legacy chain)
     //   3. The signed OP_RETURN op envelope (tag + payload are sighash-covered;
     //      the witness tag must EQUAL the signed tag)
     //   4. MINT deposit binding: exactly one v8 output, value == payload sats,
@@ -4889,7 +4889,7 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
     // outside its declared, signed operation.
     //
     // COMMIT DISCIPLINE (review finding, 2C): this block only VALIDATES and
-    // collects side effects into the btcsoqPending* containers below. Nothing
+    // collects side effects into the btcjotPending* containers below. Nothing
     // is written to LevelDB or the globals here — the commit happens in one
     // place after EVERY ConnectBlock gate has passed (just after the
     // fJustCheck early-return). Direct mid-validation writes could otherwise
@@ -4897,18 +4897,18 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
     // supply counter on a block that fails a LATER check (e.g. UTXO_COST) and
     // is never connected.
     // =========================================================================
-    std::vector<COutPoint> btcsoqPendingMintedDeposits;
-    std::vector<std::pair<uint8_t, COutPoint>> btcsoqPendingFreezeOps;
-    bool btcsoqCommitSupply = false;
-    CBTCSOQSupply btcsoqPendingSupply;
-    bool btcsoqCommitOutpoint = false;
-    COutPoint btcsoqPendingOutpoint;
-    if (flags & SCRIPT_VERIFY_BTCSOQ) {
-        CAmount nBTCSOQMinted = 0;
-        CAmount nBTCSOQBurned = 0;
+    std::vector<COutPoint> btcjotPendingMintedDeposits;
+    std::vector<std::pair<uint8_t, COutPoint>> btcjotPendingFreezeOps;
+    bool btcjotCommitSupply = false;
+    CBTCJOTSupply btcjotPendingSupply;
+    bool btcjotCommitOutpoint = false;
+    COutPoint btcjotPendingOutpoint;
+    if (flags & SCRIPT_VERIFY_BTCJOT) {
+        CAmount nBTCJOTMinted = 0;
+        CAmount nBTCJOTBurned = 0;
 
-        // Local authority outpoint tracker (fJustCheck-safe, mirrors USDSOQ).
-        COutPoint localBTCSOQAuthOutpoint = g_btcsoq_authority_outpoint;
+        // Local authority outpoint tracker (fJustCheck-safe, mirrors USDJOT).
+        COutPoint localBTCJOTAuthOutpoint = g_btcjot_authority_outpoint;
 
         // In-block anti-replay: two MINTs binding the same Bitcoin deposit in
         // ONE block would each pass the (not-yet-written) DB check alone.
@@ -4926,12 +4926,12 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
             const CTransaction& tx = *(block.vtx[i]);
             if (tx.IsCoinBase()) continue;
 
-            bool isBTCSOQAuthorityTx = false;
-            int nBTCSOQAuthorityOutputIndex = -1;
+            bool isBTCJOTAuthorityTx = false;
+            int nBTCJOTAuthorityOutputIndex = -1;
             for (size_t j = 0; j < tx.vout.size(); ++j) {
-                if (IsBTCSOQAuthorityMarker(tx.vout[j].scriptPubKey)) {
-                    isBTCSOQAuthorityTx = true;
-                    nBTCSOQAuthorityOutputIndex = static_cast<int>(j);
+                if (IsBTCJOTAuthorityMarker(tx.vout[j].scriptPubKey)) {
+                    isBTCJOTAuthorityTx = true;
+                    nBTCJOTAuthorityOutputIndex = static_cast<int>(j);
                     break;
                 }
             }
@@ -4945,7 +4945,7 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
             int nV8OutputIndex = -1;
             unsigned int nV8OutputCount = 0;
             for (size_t j = 0; j < tx.vout.size(); ++j) {
-                if (tx.vout[j].IsBTCSOQ()) {
+                if (tx.vout[j].IsBTCJOT()) {
                     nTxV8Out += tx.vout[j].nValue;
                     nV8OutputIndex = static_cast<int>(j);
                     ++nV8OutputCount;
@@ -4957,21 +4957,21 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                 for (unsigned int j = 0;
                      j < tx.vin.size() && j < txundoV8.vprevout.size(); j++) {
                     const CTxOut& prevOut = txundoV8.vprevout[j].txout;
-                    // Marker-chain guard: only a BTCSOQ authority tx may spend
+                    // Marker-chain guard: only a BTCJOT authority tx may spend
                     // a v9 marker UTXO. Until Step 2D wires witness v9 into
                     // the interpreter, v9 programs are anyone-can-spend at the
                     // script layer — without this consensus check a miner
                     // could sever the authority outpoint chain.
-                    if (IsBTCSOQAuthorityMarker(prevOut.scriptPubKey) &&
-                        !isBTCSOQAuthorityTx) {
+                    if (IsBTCJOTAuthorityMarker(prevOut.scriptPubKey) &&
+                        !isBTCJOTAuthorityTx) {
                         return state.DoS(100,
-                            error("ConnectBlock(): non-authority tx %s spends BTCSOQ "
+                            error("ConnectBlock(): non-authority tx %s spends BTCJOT "
                                   "authority marker %s:%u",
                                 tx.GetHash().ToString(),
                                 tx.vin[j].prevout.hash.ToString(), tx.vin[j].prevout.n),
-                            REJECT_INVALID, "bad-btcsoq-marker-spend");
+                            REJECT_INVALID, "bad-btcjot-marker-spend");
                     }
-                    if (!prevOut.IsBTCSOQ()) continue;
+                    if (!prevOut.IsBTCJOT()) continue;
                     nTxV8In += prevOut.nValue;
                     // Frozen-registry guard: LIVE, undo-based (e2n pattern),
                     // applies to ALL txs (a freeze blocks even an authority
@@ -4980,35 +4980,35 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                     // freeze/unfreeze ops so both passes see the same state.
                     bool fFrozen = blockFrozenAdd.count(tx.vin[j].prevout) > 0 ||
                         (pcoinsdbview &&
-                         pcoinsdbview->IsBTCSOQFrozen(tx.vin[j].prevout) &&
+                         pcoinsdbview->IsBTCJOTFrozen(tx.vin[j].prevout) &&
                          blockFrozenRemove.count(tx.vin[j].prevout) == 0);
                     if (fFrozen) {
                         return state.DoS(100,
-                            error("ConnectBlock(): attempt to spend frozen BTCSOQ "
+                            error("ConnectBlock(): attempt to spend frozen BTCJOT "
                                   "UTXO %s:%u (registry)",
                                 tx.vin[j].prevout.hash.ToString(), tx.vin[j].prevout.n),
-                            REJECT_INVALID, "bad-txns-spend-frozen-btcsoq");
+                            REJECT_INVALID, "bad-txns-spend-frozen-btcjot");
                     }
                 }
             }
 
-            if (!isBTCSOQAuthorityTx) {
+            if (!isBTCJOTAuthorityTx) {
                 // Non-authority tx: v8 conservation (in == out) was enforced in
                 // Consensus::CheckTxInputs during the first pass. Nothing to do.
                 continue;
             }
 
-            // ------------------ BTCSOQ authority transaction ------------------
+            // ------------------ BTCJOT authority transaction ------------------
 
             // Default-deny: no configured authority ⇒ no valid authority tx.
-            // (Deliberately STRICTER than USDSOQ, which skips verification when
-            // uninitialized — BTCSOQ has no pre-authority history to tolerate.)
-            if (!g_btcsoq_authority.IsInitialized()) {
+            // (Deliberately STRICTER than USDJOT, which skips verification when
+            // uninitialized — BTCJOT has no pre-authority history to tolerate.)
+            if (!g_btcjot_authority.IsInitialized()) {
                 return state.DoS(100,
-                    error("ConnectBlock(): BTCSOQ authority tx %s at block %d but the "
+                    error("ConnectBlock(): BTCJOT authority tx %s at block %d but the "
                           "authority key set is not initialized",
                         tx.GetHash().ToString(), pindex->nHeight),
-                    REJECT_INVALID, "bad-btcsoq-authority-unavailable");
+                    REJECT_INVALID, "bad-btcjot-authority-unavailable");
             }
 
             // Authority ops must be fully transparent (supply auditability —
@@ -5016,25 +5016,25 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
             for (const auto& txout : tx.vout) {
                 if (txout.IsConfidential()) {
                     return state.DoS(100,
-                        error("ConnectBlock(): BTCSOQ authority tx %s carries a "
+                        error("ConnectBlock(): BTCJOT authority tx %s carries a "
                               "confidential (v4) output",
                             tx.GetHash().ToString()),
-                        REJECT_INVALID, "bad-btcsoq-authority-must-be-transparent");
+                        REJECT_INVALID, "bad-btcjot-authority-must-be-transparent");
                 }
             }
 
-            if (pindex->nHeight < consensus.nBTCSOQAuthorityEnforcementHeight) {
-                // Pre-enforcement window. Ships as 0 on EVERY network (BTCSOQ
+            if (pindex->nHeight < consensus.nBTCJOTAuthorityEnforcementHeight) {
+                // Pre-enforcement window. Ships as 0 on EVERY network (BTCJOT
                 // has no legacy chain), so this branch is dead unless a future
-                // stagenet drill sets it. SOQ-REINDEX-002 pattern: track the
+                // stagenet drill sets it. REINDEX-002 pattern: track the
                 // outpoint locally only, never persist.
-                LogPrintf("BTCSOQ: Pre-enforcement height %d < %d — skipping authority "
+                LogPrintf("BTCJOT: Pre-enforcement height %d < %d — skipping authority "
                           "verification for tx %s\n",
-                    pindex->nHeight, consensus.nBTCSOQAuthorityEnforcementHeight,
+                    pindex->nHeight, consensus.nBTCJOTAuthorityEnforcementHeight,
                     tx.GetHash().ToString());
-                if (nBTCSOQAuthorityOutputIndex >= 0) {
-                    localBTCSOQAuthOutpoint = COutPoint(
-                        tx.GetHash(), nBTCSOQAuthorityOutputIndex);
+                if (nBTCJOTAuthorityOutputIndex >= 0) {
+                    localBTCJOTAuthOutpoint = COutPoint(
+                        tx.GetHash(), nBTCJOTAuthorityOutputIndex);
                 }
             } else {
                 // ---- Strict path (all networks, from genesis) ----
@@ -5042,40 +5042,40 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                 // 1. The signed op envelope is MANDATORY. This is also where a
                 //    ROTATE (0x62) or unknown tag fails: the parser recognizes
                 //    only MINT/BURN/FREEZE until rotation semantics are wired.
-                uint8_t btcsoqTag = 0;
-                std::vector<uint8_t> btcsoqPayload;
-                if (!ParseBTCSOQAuthorityOp(tx, btcsoqTag, btcsoqPayload)) {
+                uint8_t btcjotTag = 0;
+                std::vector<uint8_t> btcjotPayload;
+                if (!ParseBTCJOTAuthorityOp(tx, btcjotTag, btcjotPayload)) {
                     return state.DoS(100,
-                        error("ConnectBlock(): BTCSOQ authority tx %s lacks a single "
+                        error("ConnectBlock(): BTCJOT authority tx %s lacks a single "
                               "well-formed op OP_RETURN",
                             tx.GetHash().ToString()),
-                        REJECT_INVALID, "bad-btcsoq-missing-op");
+                        REJECT_INVALID, "bad-btcjot-missing-op");
                 }
 
                 // 2. Asset flows must match the signed op.
-                if (nTxV8Out > 0 && btcsoqTag != BTCSOQ_OP_MINT) {
+                if (nTxV8Out > 0 && btcjotTag != BTCJOT_OP_MINT) {
                     return state.DoS(100,
-                        error("ConnectBlock(): BTCSOQ authority tx %s creates v8 outputs "
+                        error("ConnectBlock(): BTCJOT authority tx %s creates v8 outputs "
                               "under non-MINT op 0x%02x",
-                            tx.GetHash().ToString(), btcsoqTag),
-                        REJECT_INVALID, "bad-btcsoq-unbound-mint");
+                            tx.GetHash().ToString(), btcjotTag),
+                        REJECT_INVALID, "bad-btcjot-unbound-mint");
                 }
-                if (nTxV8In > 0 && btcsoqTag != BTCSOQ_OP_BURN) {
+                if (nTxV8In > 0 && btcjotTag != BTCJOT_OP_BURN) {
                     return state.DoS(100,
-                        error("ConnectBlock(): BTCSOQ authority tx %s spends v8 inputs "
+                        error("ConnectBlock(): BTCJOT authority tx %s spends v8 inputs "
                               "under non-BURN op 0x%02x",
-                            tx.GetHash().ToString(), btcsoqTag),
-                        REJECT_INVALID, "bad-btcsoq-unbound-burn");
+                            tx.GetHash().ToString(), btcjotTag),
+                        REJECT_INVALID, "bad-btcjot-unbound-burn");
                 }
 
                 // 3. Find the authority input. STRICT: when an outpoint chain
                 //    exists, the tx MUST spend it — there is no legacy
-                //    "authority tx without authority input" window for BTCSOQ.
+                //    "authority tx without authority input" window for BTCJOT.
                 int nAuthorityInputIndex = -1;
                 CScript authorityScriptCode;
-                if (!localBTCSOQAuthOutpoint.IsNull()) {
+                if (!localBTCJOTAuthOutpoint.IsNull()) {
                     for (unsigned int k = 0; k < tx.vin.size(); ++k) {
-                        if (tx.vin[k].prevout == localBTCSOQAuthOutpoint) {
+                        if (tx.vin[k].prevout == localBTCJOTAuthOutpoint) {
                             nAuthorityInputIndex = static_cast<int>(k);
                             const CCoins* authCoins =
                                 view.AccessCoins(tx.vin[k].prevout.hash);
@@ -5096,22 +5096,22 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                                     .vprevout[k].txout.scriptPubKey;
                             } else {
                                 return state.DoS(100,
-                                    error("ConnectBlock(): BTCSOQ authority tx %s marker "
+                                    error("ConnectBlock(): BTCJOT authority tx %s marker "
                                           "prevout unavailable in view and undo",
                                         tx.GetHash().ToString()),
-                                    REJECT_INVALID, "bad-btcsoq-authority-sig");
+                                    REJECT_INVALID, "bad-btcjot-authority-sig");
                             }
                             break;
                         }
                     }
                     if (nAuthorityInputIndex < 0) {
                         return state.DoS(100,
-                            error("ConnectBlock(): BTCSOQ authority tx %s does not spend "
+                            error("ConnectBlock(): BTCJOT authority tx %s does not spend "
                                   "the tracked authority UTXO (expected %s:%u)",
                                 tx.GetHash().ToString(),
-                                localBTCSOQAuthOutpoint.hash.ToString(),
-                                localBTCSOQAuthOutpoint.n),
-                            REJECT_INVALID, "bad-btcsoq-authority-outpoint");
+                                localBTCJOTAuthOutpoint.hash.ToString(),
+                                localBTCJOTAuthOutpoint.n),
+                            REJECT_INVALID, "bad-btcjot-authority-outpoint");
                     }
                 } else {
                     // BOOTSTRAP: first authority tx ever. H2 pattern: if
@@ -5119,14 +5119,14 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                     // this node's state is damaged — reject re-entry.
                     if (pcoinsdbview) {
                         COutPoint dbOutpoint;
-                        if (pcoinsdbview->ReadBTCSOQAuthorityOutpoint(dbOutpoint) &&
+                        if (pcoinsdbview->ReadBTCJOTAuthorityOutpoint(dbOutpoint) &&
                             !dbOutpoint.IsNull()) {
                             return state.DoS(100,
-                                error("ConnectBlock(): BTCSOQ bootstrap re-entry rejected — "
+                                error("ConnectBlock(): BTCJOT bootstrap re-entry rejected — "
                                       "authority outpoint already exists in DB (%s:%u) but "
                                       "in-memory is null. Run -reindex to repair.",
                                     dbOutpoint.hash.ToString(), dbOutpoint.n),
-                                REJECT_INVALID, "bad-btcsoq-bootstrap-reentry");
+                                REJECT_INVALID, "bad-btcjot-bootstrap-reentry");
                         }
                     }
                     // Input 0 carries the authority witness; the sighash is
@@ -5134,167 +5134,167 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                     // prior marker prevout exists).
                     nAuthorityInputIndex = 0;
                     authorityScriptCode =
-                        tx.vout[nBTCSOQAuthorityOutputIndex].scriptPubKey;
+                        tx.vout[nBTCJOTAuthorityOutputIndex].scriptPubKey;
                 }
 
                 // 4. Verify M-of-N ML-DSA-44 authority signatures over the
                 //    BIP143 sighash (SIGHASH_ALL binds every input and output).
                 if (tx.vin[nAuthorityInputIndex].scriptWitness.IsNull()) {
                     return state.DoS(100,
-                        error("ConnectBlock(): BTCSOQ authority tx %s has no witness on "
+                        error("ConnectBlock(): BTCJOT authority tx %s has no witness on "
                               "authority input %d",
                             tx.GetHash().ToString(), nAuthorityInputIndex),
-                        REJECT_INVALID, "bad-btcsoq-authority-sig");
+                        REJECT_INVALID, "bad-btcjot-authority-sig");
                 }
                 const CScriptWitness& authWitness =
                     tx.vin[nAuthorityInputIndex].scriptWitness;
 
                 // The (unsigned) witness tag must agree with the signed
                 // OP_RETURN tag — a single source of truth for the op selector.
-                if (GetBTCSOQWitnessTag(authWitness.stack) != btcsoqTag) {
+                if (GetBTCJOTWitnessTag(authWitness.stack) != btcjotTag) {
                     return state.DoS(100,
-                        error("ConnectBlock(): BTCSOQ authority tx %s witness tag does "
+                        error("ConnectBlock(): BTCJOT authority tx %s witness tag does "
                               "not match signed op tag 0x%02x",
-                            tx.GetHash().ToString(), btcsoqTag),
-                        REJECT_INVALID, "bad-btcsoq-tag-mismatch");
+                            tx.GetHash().ToString(), btcjotTag),
+                        REJECT_INVALID, "bad-btcjot-tag-mismatch");
                 }
 
                 std::vector<std::vector<uint8_t>> sigs =
-                    ExtractBTCSOQWitnessSignatures(authWitness.stack);
+                    ExtractBTCJOTWitnessSignatures(authWitness.stack);
                 if (sigs.empty()) {
                     return state.DoS(100,
-                        error("ConnectBlock(): BTCSOQ authority tx %s has no signatures "
+                        error("ConnectBlock(): BTCJOT authority tx %s has no signatures "
                               "in witness", tx.GetHash().ToString()),
-                        REJECT_INVALID, "bad-btcsoq-authority-sig");
+                        REJECT_INVALID, "bad-btcjot-authority-sig");
                 }
 
-                PrecomputedTransactionData btcsoqTxdata(tx);
+                PrecomputedTransactionData btcjotTxdata(tx);
                 uint256 sighash = SignatureHash(
                     authorityScriptCode, tx,
                     nAuthorityInputIndex, SIGHASH_ALL,
                     CAmount(0),  // Authority marker UTXOs are 0-value
-                    SIGVERSION_WITNESS_V0, &btcsoqTxdata);
+                    SIGVERSION_WITNESS_V0, &btcjotTxdata);
                 std::vector<uint8_t> sighashBytes(sighash.begin(), sighash.end());
-                if (!g_btcsoq_authority.VerifyAuthoritySignatures(sighashBytes, sigs)) {
+                if (!g_btcjot_authority.VerifyAuthoritySignatures(sighashBytes, sigs)) {
                     return state.DoS(100,
-                        error("ConnectBlock(): BTCSOQ authority signature verification "
+                        error("ConnectBlock(): BTCJOT authority signature verification "
                               "FAILED for tx %s at block %d (M-of-N threshold not met)",
                             tx.GetHash().ToString(), pindex->nHeight),
-                        REJECT_INVALID, "bad-btcsoq-authority-sig");
+                        REJECT_INVALID, "bad-btcjot-authority-sig");
                 }
-                LogPrintf("BTCSOQ: Authority signature verified for tx %s "
+                LogPrintf("BTCJOT: Authority signature verified for tx %s "
                           "(%u sigs, threshold=%u, op=0x%02x) at block %d\n",
                     tx.GetHash().ToString(), sigs.size(),
-                    g_btcsoq_authority.GetThreshold(), btcsoqTag, pindex->nHeight);
+                    g_btcjot_authority.GetThreshold(), btcjotTag, pindex->nHeight);
 
                 // 5. Op-specific enforcement.
-                if (btcsoqTag == BTCSOQ_OP_MINT) {
+                if (btcjotTag == BTCJOT_OP_MINT) {
                     uint256 btcTxid, mintRecipient;
                     uint32_t btcVout = 0;
                     CAmount mintSats = 0;
-                    if (!ParseBTCSOQMintPayload(btcsoqPayload, btcTxid, btcVout,
+                    if (!ParseBTCJOTMintPayload(btcjotPayload, btcTxid, btcVout,
                                                 mintSats, mintRecipient)) {
                         return state.DoS(100,
-                            error("ConnectBlock(): BTCSOQ MINT tx %s has malformed payload",
+                            error("ConnectBlock(): BTCJOT MINT tx %s has malformed payload",
                                 tx.GetHash().ToString()),
-                            REJECT_INVALID, "bad-btcsoq-mint-payload");
+                            REJECT_INVALID, "bad-btcjot-mint-payload");
                     }
                     // Exactly ONE v8 output, worth exactly the attested sats,
                     // paying exactly the committed recipient script.
                     if (nV8OutputCount != 1) {
                         return state.DoS(100,
-                            error("ConnectBlock(): BTCSOQ MINT tx %s has %u v8 outputs "
+                            error("ConnectBlock(): BTCJOT MINT tx %s has %u v8 outputs "
                                   "(exactly 1 required)",
                                 tx.GetHash().ToString(), nV8OutputCount),
-                            REJECT_INVALID, "bad-btcsoq-mint-outputs");
+                            REJECT_INVALID, "bad-btcjot-mint-outputs");
                     }
                     if (tx.vout[nV8OutputIndex].nValue != mintSats) {
                         return state.DoS(100,
-                            error("ConnectBlock(): BTCSOQ MINT tx %s output value %d != "
+                            error("ConnectBlock(): BTCJOT MINT tx %s output value %d != "
                                   "attested deposit %d sats",
                                 tx.GetHash().ToString(),
                                 tx.vout[nV8OutputIndex].nValue, mintSats),
-                            REJECT_INVALID, "bad-btcsoq-mint-amount");
+                            REJECT_INVALID, "bad-btcjot-mint-amount");
                     }
-                    if (ComputeBTCSOQRecipientCommitment(
+                    if (ComputeBTCJOTRecipientCommitment(
                             tx.vout[nV8OutputIndex].scriptPubKey) != mintRecipient) {
                         return state.DoS(100,
-                            error("ConnectBlock(): BTCSOQ MINT tx %s recipient script does "
+                            error("ConnectBlock(): BTCJOT MINT tx %s recipient script does "
                                   "not match the signed recipient commitment",
                                 tx.GetHash().ToString()),
-                            REJECT_INVALID, "bad-btcsoq-mint-recipient");
+                            REJECT_INVALID, "bad-btcjot-mint-recipient");
                     }
                     // Anti-replay: one Bitcoin deposit backs at most one mint,
                     // ever. Checked against the persisted set AND the in-block
                     // set; recorded only on a real connect.
                     COutPoint deposit(btcTxid, btcVout);
                     if (blockMintedDeposits.count(deposit) ||
-                        (pcoinsdbview && pcoinsdbview->IsBTCSOQMinted(deposit))) {
+                        (pcoinsdbview && pcoinsdbview->IsBTCJOTMinted(deposit))) {
                         return state.DoS(100,
-                            error("ConnectBlock(): BTCSOQ MINT tx %s double-mints Bitcoin "
+                            error("ConnectBlock(): BTCJOT MINT tx %s double-mints Bitcoin "
                                   "deposit %s:%u",
                                 tx.GetHash().ToString(), btcTxid.ToString(), btcVout),
-                            REJECT_INVALID, "bad-btcsoq-double-mint");
+                            REJECT_INVALID, "bad-btcjot-double-mint");
                     }
                     blockMintedDeposits.insert(deposit);
-                    btcsoqPendingMintedDeposits.push_back(deposit);
-                    LogPrintf("BTCSOQ: MINT verified — deposit %s:%u → %d base units "
+                    btcjotPendingMintedDeposits.push_back(deposit);
+                    LogPrintf("BTCJOT: MINT verified — deposit %s:%u → %d base units "
                               "at block %d%s\n",
                         btcTxid.ToString(), btcVout, mintSats, pindex->nHeight,
                         fJustCheck ? " (dry-run)" : "");
-                } else if (btcsoqTag == BTCSOQ_OP_BURN) {
+                } else if (btcjotTag == BTCJOT_OP_BURN) {
                     uint256 releaseScriptHash;
                     CAmount burnSats = 0;
-                    if (!ParseBTCSOQBurnPayload(btcsoqPayload, releaseScriptHash,
+                    if (!ParseBTCJOTBurnPayload(btcjotPayload, releaseScriptHash,
                                                 burnSats)) {
                         return state.DoS(100,
-                            error("ConnectBlock(): BTCSOQ BURN tx %s has malformed payload",
+                            error("ConnectBlock(): BTCJOT BURN tx %s has malformed payload",
                                 tx.GetHash().ToString()),
-                            REJECT_INVALID, "bad-btcsoq-burn-payload");
+                            REJECT_INVALID, "bad-btcjot-burn-payload");
                     }
                     if (nTxV8In <= 0) {
                         return state.DoS(100,
-                            error("ConnectBlock(): BTCSOQ BURN tx %s burns no v8 inputs",
+                            error("ConnectBlock(): BTCJOT BURN tx %s burns no v8 inputs",
                                 tx.GetHash().ToString()),
-                            REJECT_INVALID, "bad-btcsoq-burn-empty");
+                            REJECT_INVALID, "bad-btcjot-burn-empty");
                     }
                     // The signed release intent must equal the consensus burn.
                     if (nTxV8In != burnSats) {
                         return state.DoS(100,
-                            error("ConnectBlock(): BTCSOQ BURN tx %s release intent %d != "
+                            error("ConnectBlock(): BTCJOT BURN tx %s release intent %d != "
                                   "v8 input sum %d",
                                 tx.GetHash().ToString(), burnSats, nTxV8In),
-                            REJECT_INVALID, "bad-btcsoq-burn-amount");
+                            REJECT_INVALID, "bad-btcjot-burn-amount");
                     }
-                    LogPrintf("BTCSOQ: BURN verified — %d base units, release intent %s "
+                    LogPrintf("BTCJOT: BURN verified — %d base units, release intent %s "
                               "at block %d%s\n",
                         burnSats, releaseScriptHash.ToString(), pindex->nHeight,
                         fJustCheck ? " (dry-run)" : "");
-                } else if (btcsoqTag == BTCSOQ_OP_FREEZE) {
-                    // Payload: [freeze_op:1][txid:32][vout:4 LE] — the USDSOQ
-                    // freeze layout inside the BTCSOQ envelope.
-                    uint8_t freezeOp = btcsoqPayload[0];
+                } else if (btcjotTag == BTCJOT_OP_FREEZE) {
+                    // Payload: [freeze_op:1][txid:32][vout:4 LE] — the USDJOT
+                    // freeze layout inside the BTCJOT envelope.
+                    uint8_t freezeOp = btcjotPayload[0];
                     if (freezeOp != FREEZE_OP_FREEZE && freezeOp != FREEZE_OP_UNFREEZE) {
                         return state.DoS(100,
-                            error("ConnectBlock(): BTCSOQ FREEZE tx %s has unknown "
+                            error("ConnectBlock(): BTCJOT FREEZE tx %s has unknown "
                                   "freeze op 0x%02x",
                                 tx.GetHash().ToString(), freezeOp),
-                            REJECT_INVALID, "bad-btcsoq-freeze-payload");
+                            REJECT_INVALID, "bad-btcjot-freeze-payload");
                     }
                     uint256 freezeTxid;
-                    memcpy(freezeTxid.begin(), &btcsoqPayload[1], 32);
-                    uint32_t freezeVout = (uint32_t)btcsoqPayload[33]
-                                        | ((uint32_t)btcsoqPayload[34] << 8)
-                                        | ((uint32_t)btcsoqPayload[35] << 16)
-                                        | ((uint32_t)btcsoqPayload[36] << 24);
+                    memcpy(freezeTxid.begin(), &btcjotPayload[1], 32);
+                    uint32_t freezeVout = (uint32_t)btcjotPayload[33]
+                                        | ((uint32_t)btcjotPayload[34] << 8)
+                                        | ((uint32_t)btcjotPayload[35] << 16)
+                                        | ((uint32_t)btcjotPayload[36] << 24);
                     COutPoint freezeTarget(freezeTxid, freezeVout);
                     // Decide the op's effect NOW, identically in both the
                     // fJustCheck and real passes; the DB apply is deferred to
                     // the single post-gate commit point.
                     if (freezeOp == FREEZE_OP_FREEZE) {
-                        // ⛔ WAS FAIL-OPEN, and the USDSOQ side was fixed first,
+                        // ⛔ WAS FAIL-OPEN, and the USDJOT side was fixed first,
                         // which briefly made this the asymmetric twin — the exact
-                        // pattern SOQ-I012/I013/I015 all came from. A FREEZE
+                        // pattern I012/I013/I015 all came from. A FREEZE
                         // naming a target that is not a live v8 UTXO used to be
                         // skipped with a log line, so the issuer believed a coin
                         // was frozen when consensus had ignored the op. A
@@ -5302,15 +5302,15 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                         // one that is absent, because it reports success.
                         const CCoins* targetCoins = view.AccessCoins(freezeTarget.hash);
                         if (!targetCoins || !targetCoins->IsAvailable(freezeTarget.n) ||
-                            !targetCoins->vout[freezeTarget.n].IsBTCSOQ()) {
+                            !targetCoins->vout[freezeTarget.n].IsBTCJOT()) {
                             return state.DoS(100,
-                                error("ConnectBlock(): BTCSOQ FREEZE target %s:%u is not a "
+                                error("ConnectBlock(): BTCJOT FREEZE target %s:%u is not a "
                                       "live v8 UTXO at block %d",
                                     freezeTarget.hash.ToString(), freezeTarget.n,
                                     pindex->nHeight),
-                                REJECT_INVALID, "bad-btcsoq-freeze-dead-target");
+                                REJECT_INVALID, "bad-btcjot-freeze-dead-target");
                         }
-                        // ⛔ IDEMPOTENCY, same reasoning as the USDSOQ twin.
+                        // ⛔ IDEMPOTENCY, same reasoning as the USDJOT twin.
                         // DisconnectBlock inverts freeze ops blindly with no
                         // record of prior state, so a FREEZE of an ALREADY-frozen
                         // outpoint was a no-op inbound and an UNFREEZE outbound: a
@@ -5320,35 +5320,35 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                         // right.
                         if (blockFrozenAdd.count(freezeTarget) ||
                             (blockFrozenRemove.count(freezeTarget) == 0 &&
-                             pcoinsdbview && pcoinsdbview->IsBTCSOQFrozen(freezeTarget))) {
+                             pcoinsdbview && pcoinsdbview->IsBTCJOTFrozen(freezeTarget))) {
                             return state.DoS(100,
-                                error("ConnectBlock(): BTCSOQ FREEZE of already-frozen "
+                                error("ConnectBlock(): BTCJOT FREEZE of already-frozen "
                                       "outpoint %s:%u at block %d",
                                     freezeTarget.hash.ToString(), freezeTarget.n,
                                     pindex->nHeight),
-                                REJECT_INVALID, "bad-btcsoq-freeze-redundant");
+                                REJECT_INVALID, "bad-btcjot-freeze-redundant");
                         }
-                        btcsoqPendingFreezeOps.emplace_back(FREEZE_OP_FREEZE, freezeTarget);
+                        btcjotPendingFreezeOps.emplace_back(FREEZE_OP_FREEZE, freezeTarget);
                         blockFrozenAdd.insert(freezeTarget);
                         blockFrozenRemove.erase(freezeTarget);
-                        LogPrintf("BTCSOQ: FREEZE accepted — %s:%u at block %d%s\n",
+                        LogPrintf("BTCJOT: FREEZE accepted — %s:%u at block %d%s\n",
                             freezeTarget.hash.ToString(), freezeTarget.n,
                             pindex->nHeight, fJustCheck ? " (dry-run)" : "");
                     } else {
                         if (blockFrozenRemove.count(freezeTarget) ||
                             (blockFrozenAdd.count(freezeTarget) == 0 &&
-                             !(pcoinsdbview && pcoinsdbview->IsBTCSOQFrozen(freezeTarget)))) {
+                             !(pcoinsdbview && pcoinsdbview->IsBTCJOTFrozen(freezeTarget)))) {
                             return state.DoS(100,
-                                error("ConnectBlock(): BTCSOQ UNFREEZE of an outpoint that "
+                                error("ConnectBlock(): BTCJOT UNFREEZE of an outpoint that "
                                       "is not frozen %s:%u at block %d",
                                     freezeTarget.hash.ToString(), freezeTarget.n,
                                     pindex->nHeight),
-                                REJECT_INVALID, "bad-btcsoq-unfreeze-redundant");
+                                REJECT_INVALID, "bad-btcjot-unfreeze-redundant");
                         }
-                        btcsoqPendingFreezeOps.emplace_back(FREEZE_OP_UNFREEZE, freezeTarget);
+                        btcjotPendingFreezeOps.emplace_back(FREEZE_OP_UNFREEZE, freezeTarget);
                         blockFrozenRemove.insert(freezeTarget);
                         blockFrozenAdd.erase(freezeTarget);
-                        LogPrintf("BTCSOQ: UNFREEZE accepted — %s:%u at block %d%s\n",
+                        LogPrintf("BTCJOT: UNFREEZE accepted — %s:%u at block %d%s\n",
                             freezeTarget.hash.ToString(), freezeTarget.n,
                             pindex->nHeight, fJustCheck ? " (dry-run)" : "");
                     }
@@ -5356,78 +5356,78 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
 
                 // 6. Advance the authority outpoint chain (local always;
                 //    global + LevelDB deferred to the post-gate commit point).
-                if (nBTCSOQAuthorityOutputIndex >= 0) {
-                    COutPoint prevAuthOutpoint = localBTCSOQAuthOutpoint;
-                    localBTCSOQAuthOutpoint = COutPoint(
-                        tx.GetHash(), nBTCSOQAuthorityOutputIndex);
-                    btcsoqCommitOutpoint = true;
-                    btcsoqPendingOutpoint = localBTCSOQAuthOutpoint;
-                    LogPrintf("BTCSOQ: Authority outpoint updated: %s:%u → %s:%u%s\n",
+                if (nBTCJOTAuthorityOutputIndex >= 0) {
+                    COutPoint prevAuthOutpoint = localBTCJOTAuthOutpoint;
+                    localBTCJOTAuthOutpoint = COutPoint(
+                        tx.GetHash(), nBTCJOTAuthorityOutputIndex);
+                    btcjotCommitOutpoint = true;
+                    btcjotPendingOutpoint = localBTCJOTAuthOutpoint;
+                    LogPrintf("BTCJOT: Authority outpoint updated: %s:%u → %s:%u%s\n",
                         prevAuthOutpoint.hash.ToString(), prevAuthOutpoint.n,
-                        localBTCSOQAuthOutpoint.hash.ToString(),
-                        localBTCSOQAuthOutpoint.n,
+                        localBTCJOTAuthOutpoint.hash.ToString(),
+                        localBTCJOTAuthOutpoint.n,
                         fJustCheck ? " (dry-run)" : "");
                 }
             } // end strict path
 
             // 7. Supply accounting — authority txs only (BUG-19/BUG-20 class:
             //    plain transfers are supply-neutral and never counted).
-            nBTCSOQMinted += nTxV8Out;
-            nBTCSOQBurned += nTxV8In;
+            nBTCJOTMinted += nTxV8Out;
+            nBTCJOTBurned += nTxV8In;
         }
 
         // Apply the delta on a COPY; commit only on a real connect (BUG-18:
         // fJustCheck dry-runs must never leak into the global counter).
-        if (nBTCSOQMinted > 0 || nBTCSOQBurned > 0) {
-            CBTCSOQSupply supplyAfter = g_btcsoq_supply; // value copy
-            if (nBTCSOQMinted > 0 && !supplyAfter.Mint(nBTCSOQMinted)) {
+        if (nBTCJOTMinted > 0 || nBTCJOTBurned > 0) {
+            CBTCJOTSupply supplyAfter = g_btcjot_supply; // value copy
+            if (nBTCJOTMinted > 0 && !supplyAfter.Mint(nBTCJOTMinted)) {
                 return state.DoS(100,
-                    error("ConnectBlock(): BTCSOQ supply overflow on mint of %d at block %d",
-                        nBTCSOQMinted, pindex->nHeight),
-                    REJECT_INVALID, "bad-btcsoq-supply-overflow");
+                    error("ConnectBlock(): BTCJOT supply overflow on mint of %d at block %d",
+                        nBTCJOTMinted, pindex->nHeight),
+                    REJECT_INVALID, "bad-btcjot-supply-overflow");
             }
-            if (nBTCSOQBurned > 0 && !supplyAfter.Burn(nBTCSOQBurned)) {
+            if (nBTCJOTBurned > 0 && !supplyAfter.Burn(nBTCJOTBurned)) {
                 return state.DoS(100,
-                    error("ConnectBlock(): BTCSOQ supply underflow on burn of %d at block %d",
-                        nBTCSOQBurned, pindex->nHeight),
-                    REJECT_INVALID, "bad-btcsoq-supply-underflow");
+                    error("ConnectBlock(): BTCJOT supply underflow on burn of %d at block %d",
+                        nBTCJOTBurned, pindex->nHeight),
+                    REJECT_INVALID, "bad-btcjot-supply-underflow");
             }
 
-            LogPrintf("BTCSOQ: block %d supply delta: minted=%d burned=%d net=%d%s\n",
-                pindex->nHeight, nBTCSOQMinted, nBTCSOQBurned,
-                nBTCSOQMinted - nBTCSOQBurned, fJustCheck ? " (dry-run, not committed)" : "");
+            LogPrintf("BTCJOT: block %d supply delta: minted=%d burned=%d net=%d%s\n",
+                pindex->nHeight, nBTCJOTMinted, nBTCJOTBurned,
+                nBTCJOTMinted - nBTCJOTBurned, fJustCheck ? " (dry-run, not committed)" : "");
 
             // Commit deferred to the post-gate commit point (BUG-18 discipline
             // plus the 2C review's atomicity finding).
-            btcsoqCommitSupply = true;
-            btcsoqPendingSupply = supplyAfter;
+            btcjotCommitSupply = true;
+            btcjotPendingSupply = supplyAfter;
         }
     }
 
     // =========================================================================
-    // SOQ-ARCH-003: Consensus-Enforced Minimum UTXO Value (BIP9-Gated)
+    // ARCH-003: Consensus-Enforced Minimum UTXO Value (BIP9-Gated)
     // When DEPLOYMENT_UTXO_COST is active, reject outputs whose value is below
     // UTXO_COST_PER_BYTE × serialized_output_size. This is the Cardano-style
     // utxoCostPerByte approach adapted for Jotcoin's post-quantum UTXO model.
     //
     // Exemptions:
     //   - Unspendable outputs (OP_RETURN data anchors) — not in UTXO set
-    //   - USDSOQ authority marker outputs (0-value by design, witness v5)
+    //   - USDJOT authority marker outputs (0-value by design, witness v5)
     //
-    // Placement: After USDSOQ enforcement, before key-image tracking.
+    // Placement: After USDJOT enforcement, before key-image tracking.
     // Pattern: Same as LATTICEBP confidential output rejection (L2329-2342).
     //
     // Approved 2026-05-25. BIP9 bit 11.
-    // See DL-SOQ-FEE-ARCHITECTURE-V3.md, Appendix A.
+    // See DL-FEE-ARCHITECTURE-V3.md, Appendix A.
     // =========================================================================
     if (fEnforceUtxoCost) {
-        // SOQ-I007-STAGENET: Height gate for UTXO cost enforcement.
+        // I007-STAGENET: Height gate for UTXO cost enforcement.
         // Before nUtxoCostEnforcementHeight, skip minimum value check.
         // MAINNET: nUtxoCostEnforcementHeight=0 → always enforced from BIP9 activation.
         // STAGENET: nUtxoCostEnforcementHeight=37201 → blocks 0-37200 exempt.
         if (pindex->nHeight < consensus.nUtxoCostEnforcementHeight) {
             LogPrintf("UTXO_COST: Pre-enforcement height %d < %d — "
-                      "skipping minimum value check (SOQ-I007-STAGENET)\n",
+                      "skipping minimum value check (I007-STAGENET)\n",
                 pindex->nHeight, consensus.nUtxoCostEnforcementHeight);
         } else {
         for (unsigned int i = 0; i < block.vtx.size(); i++) {
@@ -5437,10 +5437,10 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                 // Skip unspendable outputs (OP_RETURN data anchors)
                 if (txout.scriptPubKey.IsUnspendable())
                     continue;
-                // Skip USDSOQ authority marker outputs (0-value by design, OP_5 witness v5)
+                // Skip USDJOT authority marker outputs (0-value by design, OP_5 witness v5)
                 if (txout.scriptPubKey.size() == 34 && txout.scriptPubKey[0] == 0x55)
                     continue;
-                // Skip BTCSOQ authority marker outputs (0-value by design, OP_9 witness v9).
+                // Skip BTCJOT authority marker outputs (0-value by design, OP_9 witness v9).
                 // Requires the full marker shape (32-byte program) so non-marker
                 // 34-byte scripts starting 0x59 stay subject to the floor.
                 if (txout.scriptPubKey.size() == 34 && txout.scriptPubKey[0] == 0x59 &&
@@ -5464,7 +5464,7 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
     }
 
     // =========================================================================
-    // SOQ-ARCH-001 Phase 2: Key-Image Double-Spend Protection
+    // ARCH-001 Phase 2: Key-Image Double-Spend Protection
     //
     // ⛔⛔ THIS BLOCK IS DEAD CODE AND ENFORCES NOTHING. It is residue of a
     // SUPERSEDED design. Do not read it as protection, and do not "fix" it
@@ -5480,17 +5480,17 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
     // empty, and WriteKeyImage below is never called, so the DB that the
     // cross-block check consults is never populated by the connect path. This
     // is the THIRD instance of one root cause: the freeze guard (bead e2n) and
-    // the USDSOQ input-isolation rule (bead 0r2) were dead for exactly this
+    // the USDJOT input-isolation rule (bead 0r2) were dead for exactly this
     // reason. The asymmetry is visible in this file: DisconnectBlock's mirror
     // loop works, and says why — ApplyTxInUndo has RESTORED the inputs there.
-    // Proven by execution in test/soquobscura_keyimage_deadcode_tests.cpp.
+    // Proven by execution in test/jotprivacy_keyimage_deadcode_tests.cpp.
     //
     // WHY THE FIX IS NOT "READ BLOCK UNDO". Key images exist only to make RING
     // SIGNATURES double-spend-safe, and the ratified design CUT ring signatures,
     // stealth addresses and decoys from launch
     // (DL-LATTICEBP-STATE-ANALYSIS-2026-07-18 Part II.6, "Key images leave
     // launch scope"; Phase 2, "remove LF+/ring/key-image opcodes from launch
-    // rules"; DL-SOQUOBSCURA-NAMING-POLICY). Spends are outpoint-addressed
+    // rules"). Spends are outpoint-addressed
     // today, so the UTXO set already prevents double-spends and this layer adds
     // nothing. Reviving it as written would introduce THREE live defects:
     //   * the "key image" is just wit.stack.back(), which on every witness
@@ -5515,7 +5515,7 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
     // That loop WORKS (ApplyTxInUndo restores the inputs before it runs), so it is
     // the half that looks correct in review and survives a careless deletion,
     // which would leave erase-without-write. Delete
-    // test/soquobscura_keyimage_deadcode_tests.cpp in the same commit too: it
+    // test/jotprivacy_keyimage_deadcode_tests.cpp in the same commit too: it
     // asserts this loop does not fire, and once the loop is gone that assertion
     // is vacuous — a green test proving nothing, which is the exact failure mode
     // this whole arc is about.
@@ -5528,7 +5528,7 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
     // =========================================================================
     std::vector<LatticeKeyImageHash> vBlockKeyImages;  // Track for DisconnectBlock undo
 
-    if (flags & SCRIPT_VERIFY_SOQUOBSCURA) {
+    if (flags & SCRIPT_VERIFY_JOTPRIVACY) {
         for (unsigned int i = 0; i < block.vtx.size(); i++) {
             const CTransaction& tx = *(block.vtx[i]);
             if (tx.IsCoinBase()) continue;
@@ -5606,7 +5606,7 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
         }
 
         // =================================================================
-        // SOQ-ARCH-001 Phase 2.3: LatticeFold Range Proof Accumulation
+        // ARCH-001 Phase 2.3: LatticeFold Range Proof Accumulation
         // After key-image extraction, collect all range proofs from
         // confidential outputs and accumulate them via LatticeFold.
         // Then verify the miner's coinbase commitment matches.
@@ -5641,10 +5641,10 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
                 // enforces it. Outputs beyond vin.size() get an empty witness
                 // and are silently skipped.
                 //
-                // This loop sits inside `if (flags & SCRIPT_VERIFY_SOQUOBSCURA)`
+                // This loop sits inside `if (flags & SCRIPT_VERIFY_JOTPRIVACY)`
                 // (opened above the key-image extraction), so it runs only when
                 // the deployment is active at this height. A v4/v10-shaped
-                // output in a block while SoquObscura is dormant never reaches
+                // output in a block while JotPrivacy is dormant never reaches
                 // it: such an output is plain anyone-can-spend JOT.
                 const CScriptWitness& wit = (j < tx.vin.size()) ?
                     tx.vin[j].scriptWitness : CScriptWitness();
@@ -5778,98 +5778,98 @@ bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockIndex* pin
         return true;
 
     // =========================================================================
-    // DL-BTCSOQ-CONSENSUS-NATIVE: commit BTCSOQ side effects. This is the ONLY
-    // place BTCSOQ chainstate (minted-deposit set, freeze registry, supply
+    // DL-BTCJOT-CONSENSUS-NATIVE: commit BTCJOT side effects. This is the ONLY
+    // place BTCJOT chainstate (minted-deposit set, freeze registry, supply
     // counter, authority outpoint) is written. It sits after every validation
     // gate and after the fJustCheck early-return, so a block that fails any
-    // check above leaves no BTCSOQ trace, and dry-runs never touch state.
+    // check above leaves no BTCJOT trace, and dry-runs never touch state.
     // =========================================================================
     if (pcoinsdbview) {
-        for (const auto& deposit : btcsoqPendingMintedDeposits) {
-            if (!pcoinsdbview->WriteBTCSOQMinted(deposit)) {
-                LogPrintf("ERROR: BTCSOQ: Failed to persist minted deposit %s:%u at block %d\n",
+        for (const auto& deposit : btcjotPendingMintedDeposits) {
+            if (!pcoinsdbview->WriteBTCJOTMinted(deposit)) {
+                LogPrintf("ERROR: BTCJOT: Failed to persist minted deposit %s:%u at block %d\n",
                     deposit.hash.ToString(), deposit.n, pindex->nHeight);
             }
         }
-        for (const auto& op : btcsoqPendingFreezeOps) {
+        for (const auto& op : btcjotPendingFreezeOps) {
             if (op.first == FREEZE_OP_FREEZE) {
-                if (!pcoinsdbview->WriteBTCSOQFrozen(op.second)) {
-                    LogPrintf("ERROR: BTCSOQ: Failed to write frozen outpoint %s:%u at block %d\n",
+                if (!pcoinsdbview->WriteBTCJOTFrozen(op.second)) {
+                    LogPrintf("ERROR: BTCJOT: Failed to write frozen outpoint %s:%u at block %d\n",
                         op.second.hash.ToString(), op.second.n, pindex->nHeight);
                 }
             } else {
-                if (!pcoinsdbview->EraseBTCSOQFrozen(op.second)) {
-                    LogPrintf("ERROR: BTCSOQ: Failed to erase frozen outpoint %s:%u at block %d\n",
+                if (!pcoinsdbview->EraseBTCJOTFrozen(op.second)) {
+                    LogPrintf("ERROR: BTCJOT: Failed to erase frozen outpoint %s:%u at block %d\n",
                         op.second.hash.ToString(), op.second.n, pindex->nHeight);
                 }
             }
         }
     }
-    if (btcsoqCommitOutpoint) {
-        g_btcsoq_authority_outpoint = btcsoqPendingOutpoint;
+    if (btcjotCommitOutpoint) {
+        g_btcjot_authority_outpoint = btcjotPendingOutpoint;
         if (pcoinsdbview &&
-            !pcoinsdbview->WriteBTCSOQAuthorityOutpoint(g_btcsoq_authority_outpoint)) {
-            LogPrintf("ERROR: BTCSOQ: Failed to persist authority outpoint at block %d\n",
+            !pcoinsdbview->WriteBTCJOTAuthorityOutpoint(g_btcjot_authority_outpoint)) {
+            LogPrintf("ERROR: BTCJOT: Failed to persist authority outpoint at block %d\n",
                 pindex->nHeight);
         }
     }
     // ────────────────────────────────────────────────────────────────────────
-    // SOQ-I013: the USDSOQ commit point. Everything the USDSOQ block collected
+    // I013: the USDJOT commit point. Everything the USDJOT block collected
     // lands here, past control.Wait() and past the fJustCheck early-return, so
     // it can only run for a block that is fully valid and actually being
-    // connected. Mirrors the BTCSOQ commit immediately below, which has worked
+    // connected. Mirrors the BTCJOT commit immediately below, which has worked
     // this way since review 2C.
     // ────────────────────────────────────────────────────────────────────────
-    if (usdsoqCommitOutpoint) {
-        g_usdsoq_authority_outpoint = usdsoqPendingOutpoint;
+    if (usdjotCommitOutpoint) {
+        g_usdjot_authority_outpoint = usdjotPendingOutpoint;
         if (pcoinsdbview &&
-            !pcoinsdbview->WriteUSDSOQAuthorityOutpoint(g_usdsoq_authority_outpoint)) {
-            LogPrintf("ERROR: USDSOQ: Failed to persist authority outpoint to LevelDB "
+            !pcoinsdbview->WriteUSDJOTAuthorityOutpoint(g_usdjot_authority_outpoint)) {
+            LogPrintf("ERROR: USDJOT: Failed to persist authority outpoint to LevelDB "
                       "at block %d\n", pindex->nHeight);
         }
-        LogPrintf("USDSOQ: authority outpoint committed: %s:%u (block %d)\n",
-            g_usdsoq_authority_outpoint.hash.ToString(),
-            g_usdsoq_authority_outpoint.n, pindex->nHeight);
+        LogPrintf("USDJOT: authority outpoint committed: %s:%u (block %d)\n",
+            g_usdjot_authority_outpoint.hash.ToString(),
+            g_usdjot_authority_outpoint.n, pindex->nHeight);
     }
-    for (const auto& op : usdsoqPendingFreezeOps) {
+    for (const auto& op : usdjotPendingFreezeOps) {
         if (op.first == FREEZE_OP_FREEZE) {
             if (pcoinsdbview && !pcoinsdbview->WriteFrozenOutpoint(op.second)) {
-                LogPrintf("ERROR: USDSOQ: Failed to write frozen outpoint %s:%u at block %d\n",
+                LogPrintf("ERROR: USDJOT: Failed to write frozen outpoint %s:%u at block %d\n",
                     op.second.hash.ToString(), op.second.n, pindex->nHeight);
             } else {
-                LogPrintf("USDSOQ: FREEZE committed — %s:%u at block %d\n",
+                LogPrintf("USDJOT: FREEZE committed — %s:%u at block %d\n",
                     op.second.hash.ToString(), op.second.n, pindex->nHeight);
             }
         } else {
             if (pcoinsdbview && !pcoinsdbview->EraseFrozenOutpoint(op.second)) {
-                LogPrintf("ERROR: USDSOQ: Failed to erase frozen outpoint %s:%u at block %d\n",
+                LogPrintf("ERROR: USDJOT: Failed to erase frozen outpoint %s:%u at block %d\n",
                     op.second.hash.ToString(), op.second.n, pindex->nHeight);
             } else {
-                LogPrintf("USDSOQ: UNFREEZE committed — %s:%u at block %d\n",
+                LogPrintf("USDJOT: UNFREEZE committed — %s:%u at block %d\n",
                     op.second.hash.ToString(), op.second.n, pindex->nHeight);
             }
         }
     }
-    if (usdsoqCommitSupply) {
-        g_usdsoq_supply = usdsoqPendingSupply;
-        if (pcoinsdbview && !pcoinsdbview->WriteUSDSOQSupply(g_usdsoq_supply)) {
-            LogPrintf("ERROR: USDSOQ: Failed to persist supply to LevelDB at block %d\n",
+    if (usdjotCommitSupply) {
+        g_usdjot_supply = usdjotPendingSupply;
+        if (pcoinsdbview && !pcoinsdbview->WriteUSDJOTSupply(g_usdjot_supply)) {
+            LogPrintf("ERROR: USDJOT: Failed to persist supply to LevelDB at block %d\n",
                 pindex->nHeight);
         }
-        LogPrintf("USDSOQ: supply state: total_minted=%d total_burned=%d outstanding=%d\n",
-            g_usdsoq_supply.TotalMinted(), g_usdsoq_supply.TotalBurned(),
-            g_usdsoq_supply.Outstanding());
+        LogPrintf("USDJOT: supply state: total_minted=%d total_burned=%d outstanding=%d\n",
+            g_usdjot_supply.TotalMinted(), g_usdjot_supply.TotalBurned(),
+            g_usdjot_supply.Outstanding());
     }
 
-    if (btcsoqCommitSupply) {
-        g_btcsoq_supply = btcsoqPendingSupply;
-        if (pcoinsdbview && !pcoinsdbview->WriteBTCSOQSupply(g_btcsoq_supply)) {
-            LogPrintf("ERROR: BTCSOQ: Failed to persist supply to LevelDB at block %d\n",
+    if (btcjotCommitSupply) {
+        g_btcjot_supply = btcjotPendingSupply;
+        if (pcoinsdbview && !pcoinsdbview->WriteBTCJOTSupply(g_btcjot_supply)) {
+            LogPrintf("ERROR: BTCJOT: Failed to persist supply to LevelDB at block %d\n",
                 pindex->nHeight);
         }
-        LogPrintf("BTCSOQ: supply state: total_minted=%d total_burned=%d outstanding=%d\n",
-            g_btcsoq_supply.TotalMinted(), g_btcsoq_supply.TotalBurned(),
-            g_btcsoq_supply.Outstanding());
+        LogPrintf("BTCJOT: supply state: total_minted=%d total_burned=%d outstanding=%d\n",
+            g_btcjot_supply.TotalMinted(), g_btcjot_supply.TotalBurned(),
+            g_btcjot_supply.Outstanding());
     }
 
     // Write undo information to disk
@@ -6437,7 +6437,7 @@ void static UpdateTip(CBlockIndex* pindexNew, const CChainParams& chainParams)
 {
     chainActive.SetTip(pindexNew);
 
-    // SOQ-INFRA-004: Defensive null guard — chainActive.Tip() should never be null
+    // INFRA-004: Defensive null guard — chainActive.Tip() should never be null
     // after SetTip(pindexNew), but guard against race conditions during concurrent
     // GBT mining / reorg scenarios.
     const CBlockIndex* pTip = chainActive.Tip();
@@ -7370,7 +7370,7 @@ std::vector<unsigned char> GenerateCoinbaseCommitment(CBlock& block, const CBloc
     }
 
     // =========================================================================
-    // SOQ-ARCH-001 Phase 2.3: LatticeFold Range Proof Accumulation Commitment
+    // ARCH-001 Phase 2.3: LatticeFold Range Proof Accumulation Commitment
     // If the block contains confidential outputs, compute the LatticeFold
     // accumulator and add its hash as an OP_RETURN output in the coinbase.
     // This follows the same pattern as the SegWit witness commitment above.
@@ -7615,7 +7615,7 @@ bool ContextualCheckBlock(const CBlock& block, CValidationState& state, const CB
         nLockTimeFlags |= LOCKTIME_MEDIAN_TIME_PAST;
     }
 
-    // SOQ-REINDEX-001: Guard against NULL pindexPrev when CSV is ALWAYS_ACTIVE.
+    // REINDEX-001: Guard against NULL pindexPrev when CSV is ALWAYS_ACTIVE.
     // During -reindex, the genesis block (pindexPrev=NULL) reaches this code with
     // LOCKTIME_MEDIAN_TIME_PAST set because VersionBitsState returns ACTIVE for
     // ALWAYS_ACTIVE deployments regardless of pindexPrev. Fallback to 0 is safe —

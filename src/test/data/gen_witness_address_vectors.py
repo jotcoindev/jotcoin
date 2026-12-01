@@ -212,7 +212,7 @@ def invalid_for(prefix, version):
     add("checksum_bech32", encode(prefix, version, base, BECH32_CONST))
     add("checksum_bech32", encode(prefix, 0, base, BECH32_CONST))
 
-    for hrp in (other_prefix, "bc", "tb", "s", "sqq", "qs", "soq"):
+    for hrp in (other_prefix, "bc", "tb", "s", "sqq", "qs", "foreign"):
         add("prefix", encode(hrp, version, base))
 
     for w in list(range(0, 17)) + [17, 31]:

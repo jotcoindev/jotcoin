@@ -118,7 +118,7 @@ void pqaddress_hash(fuzzer::FuzzBuffer& buffer) noexcept
     // every seed in the corpus was 32 bytes, so it returned immediately, forever.
     //
     // The 20-byte expectation is the SUPERSEDED design: the hash was BLAKE2b-160
-    // and moved to SHA-256/32 under SOQ-INFRA-010, deliberately, so that wallet
+    // and moved to SHA-256/32 under INFRA-010, deliberately, so that wallet
     // address derivation matches the consensus path byte-for-byte ("all 9,300+
     // testnet3 blocks use SHA-256/32-byte" — pqwallet.cpp:265-284). The wallet is
     // correct; this target was stale. Asserting size() at all was a tautology.

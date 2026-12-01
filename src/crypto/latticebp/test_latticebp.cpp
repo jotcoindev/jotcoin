@@ -137,7 +137,7 @@ void test_commitment_creation()
 
     auto params = LatticeCommitment::PublicParams::generate(seed);
 
-    uint64_t value = 1000000; // 1 million SOQ
+    uint64_t value = 1000000; // 1 million JOT
     RingElement randomness = RingElement::sampleGaussian();
 
     LatticeCommitment c = LatticeCommitment::commit(value, randomness, params);
@@ -625,7 +625,7 @@ int main()
 {
     std::cout << "===========================================\n";
     std::cout << "  Lattice-BP++ Verification Harness\n";
-    std::cout << "  OP_SOQUOBSCURA_RANGEPROOF (0xfa) Witness v4\n";
+    std::cout << "  OP_JOTPRIVACY_RANGEPROOF (0xfa) Witness v4\n";
     std::cout << "===========================================\n";
 
     std::cout << "Parameters:\n";

@@ -38,10 +38,10 @@ static const unsigned int DEFAULT_BLOCK_LANE_WEIGHT = 200000;
  *  transaction outside the standard lane **/
 static const CAmount DEFAULT_BLOCK_BULK_TX_FEE = 10000;
 /** The maximum weight for transactions we're willing to relay/mine
- *  SOQ-ARCH-003: Bumped from 400K to 800K for Dilithium consolidation TXs.
+ *  ARCH-003: Bumped from 400K to 800K for Dilithium consolidation TXs.
  *  Each Dilithium input is ~3,896 WU — at 400K, only ~100 inputs fit.
  *  800K allows 205 inputs while capping any single TX at 20% of block space.
- *  Ratified 2026-05-25. See DL-SOQ-FEE-ARCHITECTURE-V3.md.
+ *  Ratified 2026-05-25. See DL-FEE-ARCHITECTURE-V3.md.
  */
 static const unsigned int MAX_STANDARD_TX_WEIGHT = 800000;
 /** Maximum number of signature check operations in an IsStandard() P2SH script */
@@ -95,7 +95,7 @@ static constexpr int NATIVE_V1_INPUT_WEIGHT =
  * with. However scripts violating these flags may still be present in valid
  * blocks and we must accept those blocks.
  *
- * SOQ-COV-012 [DOC]: Covenant opcode flags are intentionally OMITTED here.
+ * COV-012 [DOC]: Covenant opcode flags are intentionally OMITTED here.
  * =========================================================================
  * SCRIPT_VERIFY_CTV (BIP 119: OP_CHECKTEMPLATEVERIFY, bit 7)
  * SCRIPT_VERIFY_APO (BIP 118: SIGHASH_ANYPREVOUT, bit 8)
@@ -146,7 +146,7 @@ static constexpr int NATIVE_V1_INPUT_WEIGHT =
  *    SCRIPT_VERIFY_DERSIG, SCRIPT_VERIFY_STRICTENC — these remain for
  *    historical policy compatibility. They do NOT gate Dilithium paths.
  *    See interpreter.cpp CheckSignatureEncoding() for the Dilithium encoding
- *    validator (SOQ-COV-011).
+ *    validator (COV-011).
  */
 static const unsigned int STANDARD_SCRIPT_VERIFY_FLAGS = MANDATORY_SCRIPT_VERIFY_FLAGS |
                                                          // Consensus sets this for every block

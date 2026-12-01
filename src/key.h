@@ -23,7 +23,7 @@
  * const unsigned int SIGNATURE_SIZE   = 2420;
  *
  * Post-quantum lattice-based digital signatures.
- * secp256k1/ECDSA removed — see SOQ-SECP-001 (June 2026).
+ * secp256k1/ECDSA removed — see SECP-001 (June 2026).
  */
 
 /**

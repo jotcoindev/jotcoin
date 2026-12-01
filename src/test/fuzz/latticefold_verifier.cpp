@@ -81,6 +81,6 @@ void latticefold_verifier(fuzzer::FuzzBuffer& buffer) noexcept
         std::memcpy(proof.fiat_shamir_seed.begin(), data + offset, 32);
     }
 
-    // Call with the redesigned 3-argument API (post-Halborn SOQ-A005)
+    // Call with the redesigned 3-argument API (post-Halborn A005)
     (void)LatticeFoldVerifier::VerifyDilithiumBatch(instance, proof, matrixA);
 }

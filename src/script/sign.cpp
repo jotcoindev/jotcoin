@@ -26,7 +26,7 @@ bool TransactionSignatureCreator::CreateSig(std::vector<unsigned char>& vchSig, 
     if (!keystore->GetKey(address, key))
         return false;
 
-    // SOQ-P006: Removed ECDSA compressed-key check. Jotcoin uses Dilithium
+    // P006: Removed ECDSA compressed-key check. Jotcoin uses Dilithium
     // (ML-DSA-44) exclusively — no compressed/uncompressed distinction exists.
     // CKey::fCompressed is always false for Dilithium, causing this legacy
     // Bitcoin Core check to reject ALL valid keys in witness scripts.
@@ -206,7 +206,7 @@ bool ProduceSignature(const BaseSignatureCreator& creator, const CScript& fromPu
 
                     // Create the signature
                     std::vector<unsigned char> vchSig;
-                    // SOQ-P006: Must use SIGVERSION_WITNESS_V0 (BIP143 sighash)
+                    // P006: Must use SIGVERSION_WITNESS_V0 (BIP143 sighash)
                     // to match the verification path in interpreter.cpp:964.
                     // SIGVERSION_BASE computes a legacy sighash — the post-signing
                     // VerifyScript() at line 240 would reject it.
@@ -462,7 +462,7 @@ const BaseSignatureChecker& DummySignatureCreator::Checker() const
 
 bool DummySignatureCreator::CreateSig(std::vector<unsigned char>& vchSig, const CKeyID& keyid, const CScript& scriptCode, SigVersion sigversion) const
 {
-    // SOQ-P006 follow-up: Jotcoin uses Dilithium (ML-DSA-44) exclusively.
+    // P006 follow-up: Jotcoin uses Dilithium (ML-DSA-44) exclusively.
     // ML-DSA-44 signatures are 2420 bytes (FIPS 204), plus 1 byte for
     // SIGHASH_ALL = 2421 total. The old 72-byte ECDSA DER dummy caused
     // fee estimation to be ~33x too low.

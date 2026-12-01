@@ -8,7 +8,7 @@
 // created in a block. A dormant version is anyone-can-spend at the script
 // layer and non-standard at the relay layer, and its activation only ADDS the
 // requirement that the spend verify — which is what makes every activation a
-// SOFT fork. Until 2026-09 this file pinned the opposite (SOQ-I009: every
+// SOFT fork. Until 2026-09 this file pinned the opposite (I009: every
 // dormant version consensus-reserved), which closed a fund-and-sweep hazard
 // at the price of making every activation a hard fork. The hazard is bounded
 // instead by the relay layer (policy.cpp gates v2-v16 on the live activation
@@ -43,14 +43,14 @@
 //      ConnectBlock never applied any: the undo mirrors are gated on the
 //      deployment exactly as the apply side is.
 //
-// Regtest runs USDSOQ, BTCSOQ and P2WSH-Dilithium active from height 0, so
+// Regtest runs USDJOT, BTCJOT and P2WSH-Dilithium active from height 0, so
 // each case withdraws the deployment it needs dormant rather than relying on
-// the network default; SoquObscura and LatticeFold are dormant everywhere.
+// the network default; JotPrivacy and LatticeFold are dormant everywhere.
 
-#include "consensus/btcsoq.h"
+#include "consensus/btcjot.h"
 #include "consensus/merkle.h"
 #include "consensus/params.h"
-#include "consensus/usdsoq.h"
+#include "consensus/usdjot.h"
 #include "consensus/privacy.h"
 #include "policy/policy.h"
 #include "test/dilithium_chain_setup.h"
@@ -209,9 +209,9 @@ BOOST_AUTO_TEST_CASE(every_version_but_v2_is_creatable_while_dormant)
     const Row rows[] = {
         { OP_3,  "v3 LatticeFold (retired)",     -1 },
         { OP_4,  "v4 confidential JOT",          -1 },
-        { OP_5,  "v5 USDSOQ authority marker",   Consensus::DEPLOYMENT_USDSOQ },
+        { OP_5,  "v5 USDJOT authority marker",   Consensus::DEPLOYMENT_USDJOT },
         { OP_6,  "v6 P2WSH-Dilithium",           Consensus::DEPLOYMENT_P2WSH_DILITHIUM },
-        { OP_9,  "v9 BTCSOQ authority marker",   Consensus::DEPLOYMENT_BTCSOQ },
+        { OP_9,  "v9 BTCJOT authority marker",   Consensus::DEPLOYMENT_BTCJOT },
         { OP_12, "v12 unallocated",              -1 },
         { OP_13, "v13 unallocated",              -1 },
         { OP_14, "v14 unallocated",              -1 },
@@ -247,12 +247,12 @@ BOOST_AUTO_TEST_CASE(every_version_but_v2_is_creatable_while_dormant)
             "a v11 output must be consensus-valid to create while dormant; a rejection "
             "keyed on this shape makes the version's activation a hard fork");
     }
-    // Sanity: LatticeFold and SoquObscura really are dormant on regtest, so the
+    // Sanity: LatticeFold and JotPrivacy really are dormant on regtest, so the
     // v3/v4 rows above tested dormancy and not an active deployment.
     const int h = chainActive.Height() + 1;
     const Consensus::Params& cons = Params().GetConsensus(h);
     BOOST_CHECK(!Consensus::DeploymentActiveAtHeight(h, cons, Consensus::DEPLOYMENT_LATTICEFOLD));
-    BOOST_CHECK(!Consensus::DeploymentActiveAtHeight(h, cons, Consensus::DEPLOYMENT_SOQUOBSCURA));
+    BOOST_CHECK(!Consensus::DeploymentActiveAtHeight(h, cons, Consensus::DEPLOYMENT_JOTPRIVACY));
 }
 
 // The base forms must stay unconditionally constructable — this rule must never
@@ -285,19 +285,19 @@ BOOST_AUTO_TEST_CASE(dormant_output_is_anyone_can_spend_nonstandard_and_activati
 {
     struct Row { opcodetype op; int version; const char* name; int deployment; bool solverNames; };
     const Row rows[] = {
-        { OP_4,  4,  "v4 confidential JOT",        Consensus::DEPLOYMENT_SOQUOBSCURA,      false },
-        { OP_5,  5,  "v5 USDSOQ authority marker", Consensus::DEPLOYMENT_USDSOQ,           true  },
+        { OP_4,  4,  "v4 confidential JOT",        Consensus::DEPLOYMENT_JOTPRIVACY,      false },
+        { OP_5,  5,  "v5 USDJOT authority marker", Consensus::DEPLOYMENT_USDJOT,           true  },
         { OP_6,  6,  "v6 P2WSH-Dilithium",         Consensus::DEPLOYMENT_P2WSH_DILITHIUM,  true  },
-        { OP_9,  9,  "v9 BTCSOQ authority marker", Consensus::DEPLOYMENT_BTCSOQ,           true  },
+        { OP_9,  9,  "v9 BTCJOT authority marker", Consensus::DEPLOYMENT_BTCJOT,           true  },
     };
     int cbIdx = 20;
     for (const Row& r : rows) {
         CMutableTransaction sweep;
         {
-            // SoquObscura is dormant on regtest already; the others must be
+            // JotPrivacy is dormant on regtest already; the others must be
             // withdrawn for the funding and the steal.
             std::unique_ptr<ScopedRegtestWithdrawal> off;
-            if (r.deployment >= 0 && r.deployment != Consensus::DEPLOYMENT_SOQUOBSCURA)
+            if (r.deployment >= 0 && r.deployment != Consensus::DEPLOYMENT_JOTPRIVACY)
                 off.reset(new ScopedRegtestWithdrawal((Consensus::DeploymentPos)r.deployment, 0));
 
             CMutableTransaction fund = SpendTo(coinbaseTxns[cbIdx++], Spk(r.op));
@@ -324,8 +324,8 @@ BOOST_AUTO_TEST_CASE(dormant_output_is_anyone_can_spend_nonstandard_and_activati
         // (4) ACTIVATION TIGHTENS. Same UTXO, same sweep, deployment active.
         if (r.deployment >= 0) {
             std::unique_ptr<ScopedRegtestActivation> on;
-            if (r.deployment == Consensus::DEPLOYMENT_SOQUOBSCURA)
-                on.reset(new ScopedRegtestActivation(Consensus::DEPLOYMENT_SOQUOBSCURA, 0));
+            if (r.deployment == Consensus::DEPLOYMENT_JOTPRIVACY)
+                on.reset(new ScopedRegtestActivation(Consensus::DEPLOYMENT_JOTPRIVACY, 0));
             const int h = chainActive.Height() + 1;
             BOOST_REQUIRE(Consensus::DeploymentActiveAtHeight(h, Params().GetConsensus(h),
                                                               (Consensus::DeploymentPos)r.deployment));
@@ -378,16 +378,16 @@ BOOST_AUTO_TEST_CASE(dormant_output_is_anyone_can_spend_nonstandard_and_activati
 BOOST_AUTO_TEST_CASE(asset_holdings_cannot_hold_value_before_activation)
 {
     {
-        ScopedRegtestWithdrawal off(Consensus::DEPLOYMENT_USDSOQ, 0);
+        ScopedRegtestWithdrawal off(Consensus::DEPLOYMENT_USDJOT, 0);
         CMutableTransaction v7  = SpendTo(coinbaseTxns[30], Spk(OP_7));
         CMutableTransaction v10 = SpendTo(coinbaseTxns[31], Spk(OP_10));
-        BOOST_CHECK_EQUAL(RejectReasonFor({v7}),  "bad-txns-usdsoq-not-conserved");
-        BOOST_CHECK_EQUAL(RejectReasonFor({v10}), "bad-txns-usdsoq-not-conserved");
+        BOOST_CHECK_EQUAL(RejectReasonFor({v7}),  "bad-txns-usdjot-not-conserved");
+        BOOST_CHECK_EQUAL(RejectReasonFor({v10}), "bad-txns-usdjot-not-conserved");
     }
     {
-        ScopedRegtestWithdrawal off(Consensus::DEPLOYMENT_BTCSOQ, 0);
+        ScopedRegtestWithdrawal off(Consensus::DEPLOYMENT_BTCJOT, 0);
         CMutableTransaction v8 = SpendTo(coinbaseTxns[32], Spk(OP_8));
-        BOOST_CHECK_EQUAL(RejectReasonFor({v8}), "bad-txns-btcsoq-not-conserved");
+        BOOST_CHECK_EQUAL(RejectReasonFor({v8}), "bad-txns-btcjot-not-conserved");
     }
 }
 
@@ -395,20 +395,20 @@ BOOST_AUTO_TEST_CASE(asset_holdings_cannot_hold_value_before_activation)
 // markers in a coinbase, unconditionally. A coinbase is the one transaction the
 // conservation rule does not see, so without these bans a miner could create a
 // valued asset-shaped output while the deployment is dormant. v10 is covered
-// by the same ban as v7 (IsAnyUSDSOQ), which is the part this PR added.
+// by the same ban as v7 (IsAnyUSDJOT), which is the part this PR added.
 //
-// THE ATTACK THIS PINS: a miner mines a coinbase paying to a v5 (USDSOQ
-// authority) or v9 (BTCSOQ authority) marker while the deployment is dormant.
+// THE ATTACK THIS PINS: a miner mines a coinbase paying to a v5 (USDJOT
+// authority) or v9 (BTCJOT authority) marker while the deployment is dormant.
 // It costs nothing — a coinbase spends no inputs. The two markers are NOT
 // symmetric in what that buys the miner:
 //
-//   v5 (USDSOQ) is the one with a shape-matching consumer. The bootstrap
+//   v5 (USDJOT) is the one with a shape-matching consumer. The bootstrap
 //   fallback selects THE authority input by SHAPE, taking the first input
 //   whose prevout is OP_5 <32> while the tracked outpoint is null (see the
 //   localAuthOutpoint.IsNull() branch in ConnectBlock), with the
 //   attacker-chosen prevout supplying the authorityScriptCode.
 //
-//   v9 (BTCSOQ) is not. Its bootstrap pins nAuthorityInputIndex = 0 and never
+//   v9 (BTCJOT) is not. Its bootstrap pins nAuthorityInputIndex = 0 and never
 //   scans inputs for a v9 prevout, so a planted v9 marker UTXO is inert. Its
 //   ban is a tightening in its own right, not a fix for this attack. Do not
 //   restate it as one.
@@ -423,19 +423,19 @@ BOOST_AUTO_TEST_CASE(asset_holdings_cannot_hold_value_before_activation)
 // defence in depth on the real networks, and the ONLY such rule on regtest.
 // It is not evidence that a live hole was closed.
 //
-// v9 was banned when BTCSOQ landed; v5 was not, and before the additive-asset
+// v9 was banned when BTCJOT landed; v5 was not, and before the additive-asset
 // genesis door it did not matter, because creating a v5 output at all was
-// consensus-reserved while USDSOQ was dormant. The door removed that
+// consensus-reserved while USDJOT was dormant. The door removed that
 // reservation, so the ban has to carry the weight.
 BOOST_AUTO_TEST_CASE(coinbase_cannot_create_asset_shapes)
 {
-    ScopedRegtestWithdrawal offU(Consensus::DEPLOYMENT_USDSOQ, 0);
-    ScopedRegtestWithdrawal offB(Consensus::DEPLOYMENT_BTCSOQ, 0);
-    BOOST_CHECK_EQUAL(CoinbaseRejectReason(Spk(OP_7)),  "bad-cb-usdsoq-asset");
-    BOOST_CHECK_EQUAL(CoinbaseRejectReason(Spk(OP_10)), "bad-cb-usdsoq-asset");
-    BOOST_CHECK_EQUAL(CoinbaseRejectReason(Spk(OP_5)),  "bad-cb-usdsoq-asset");
-    BOOST_CHECK_EQUAL(CoinbaseRejectReason(Spk(OP_8)),  "bad-cb-btcsoq-asset");
-    BOOST_CHECK_EQUAL(CoinbaseRejectReason(Spk(OP_9)),  "bad-cb-btcsoq-asset");
+    ScopedRegtestWithdrawal offU(Consensus::DEPLOYMENT_USDJOT, 0);
+    ScopedRegtestWithdrawal offB(Consensus::DEPLOYMENT_BTCJOT, 0);
+    BOOST_CHECK_EQUAL(CoinbaseRejectReason(Spk(OP_7)),  "bad-cb-usdjot-asset");
+    BOOST_CHECK_EQUAL(CoinbaseRejectReason(Spk(OP_10)), "bad-cb-usdjot-asset");
+    BOOST_CHECK_EQUAL(CoinbaseRejectReason(Spk(OP_5)),  "bad-cb-usdjot-asset");
+    BOOST_CHECK_EQUAL(CoinbaseRejectReason(Spk(OP_8)),  "bad-cb-btcjot-asset");
+    BOOST_CHECK_EQUAL(CoinbaseRejectReason(Spk(OP_9)),  "bad-cb-btcjot-asset");
     // Control: the ban is about asset shapes and markers, not about non-v1
     // coinbases. Scoped to the CheckTransaction layer under test: a coinbase
     // paying to v6 is rejected bad-cb-output-type by ContextualCheckBlock on
@@ -465,8 +465,8 @@ BOOST_AUTO_TEST_CASE(dormant_authority_shape_spending_a_marker_input_connects)
 {
     struct Row { opcodetype op; unsigned char tag; int deployment; const char* name; };
     const Row rows[] = {
-        { OP_5, 0x55,           Consensus::DEPLOYMENT_USDSOQ, "USDSOQ" },
-        { OP_9, BTCSOQ_OP_MINT, Consensus::DEPLOYMENT_BTCSOQ, "BTCSOQ" },
+        { OP_5, 0x55,           Consensus::DEPLOYMENT_USDJOT, "USDJOT" },
+        { OP_9, BTCJOT_OP_MINT, Consensus::DEPLOYMENT_BTCJOT, "BTCJOT" },
     };
     int cbIdx = 40;
     for (const Row& r : rows) {
@@ -489,8 +489,8 @@ BOOST_AUTO_TEST_CASE(dormant_authority_shape_spending_a_marker_input_connects)
         in.scriptWitness.stack.push_back(std::vector<unsigned char>(2420, 0x03));
         // CheckTransaction requires the LAST witness item of every input to be
         // 0x00-prefixed (bad-txns-requires-dilithium) unless the tx carries the
-        // OP_5 marker exemption. The USDSOQ row is exempt (OP_5 output plus an
-        // authority-shaped witness); the BTCSOQ row is NOT, so its last item
+        // OP_5 marker exemption. The USDJOT row is exempt (OP_5 output plus an
+        // authority-shaped witness); the BTCJOT row is NOT, so its last item
         // must be 0x00-prefixed or the genesis binary rejects the shape. That
         // rule is one the genesis binary keeps forever, so the activation
         // release's authority_set item must be 0x00-prefixed
@@ -515,23 +515,23 @@ BOOST_AUTO_TEST_CASE(dormant_authority_shape_spending_a_marker_input_connects)
 // 6. Reorg over dormant asset shapes leaves asset state untouched.
 // ---------------------------------------------------------------------------
 
-// THE ATTACK: while BTCSOQ is dormant, a block carries a raw transaction with
-// a v9 marker output and a well-formed BTCSOQ FREEZE envelope (UNFREEZE of an
-// arbitrary outpoint). ConnectBlock applies nothing (its BTCSOQ block is
+// THE ATTACK: while BTCJOT is dormant, a block carries a raw transaction with
+// a v9 marker output and a well-formed BTCJOT FREEZE envelope (UNFREEZE of an
+// arbitrary outpoint). ConnectBlock applies nothing (its BTCJOT block is
 // gated). Before the undo mirrors were gated the same way, disconnecting that
 // block REVERSED the op it never applied: the registry gained a phantom
 // freeze on the target, and the tracked authority outpoint was overwritten.
 // A phantom freeze is a griefing write against a future asset holder.
 BOOST_AUTO_TEST_CASE(reorg_over_dormant_asset_shapes_does_not_touch_asset_state)
 {
-    ScopedRegtestWithdrawal off(Consensus::DEPLOYMENT_BTCSOQ, 0);
+    ScopedRegtestWithdrawal off(Consensus::DEPLOYMENT_BTCJOT, 0);
 
     const COutPoint target(uint256S("0x00000000000000000000000000000000000000000000000000000000deadbeef"), 7);
     const COutPoint sentinel(uint256S("0x0000000000000000000000000000000000000000000000000000000000c0ffee"), 3);
 
     // [tag 0x63][freeze_op 0x01 = UNFREEZE][txid 32][vout 4] = 38-byte push.
     std::vector<unsigned char> envelope;
-    envelope.push_back(BTCSOQ_OP_FREEZE);
+    envelope.push_back(BTCJOT_OP_FREEZE);
     envelope.push_back(FREEZE_OP_UNFREEZE);
     envelope.insert(envelope.end(), target.hash.begin(), target.hash.end());
     for (int i = 0; i < 4; i++) envelope.push_back((target.n >> (8 * i)) & 0xff);
@@ -551,14 +551,14 @@ BOOST_AUTO_TEST_CASE(reorg_over_dormant_asset_shapes_does_not_touch_asset_state)
 
     {
         uint8_t tag; std::vector<uint8_t> payload;
-        BOOST_REQUIRE_MESSAGE(ParseBTCSOQAuthorityOp(CTransaction(tx), tag, payload) && tag == BTCSOQ_OP_FREEZE,
-            "the envelope must parse as a BTCSOQ freeze op, or the attack is not being exercised");
+        BOOST_REQUIRE_MESSAGE(ParseBTCJOTAuthorityOp(CTransaction(tx), tag, payload) && tag == BTCJOT_OP_FREEZE,
+            "the envelope must parse as a BTCJOT freeze op, or the attack is not being exercised");
     }
 
-    BOOST_REQUIRE(!pcoinsdbview->IsBTCSOQFrozen(target));
+    BOOST_REQUIRE(!pcoinsdbview->IsBTCJOTFrozen(target));
     {
         LOCK(cs_main);
-        g_btcsoq_authority_outpoint = sentinel;
+        g_btcjot_authority_outpoint = sentinel;
     }
 
     Connect(tx);
@@ -571,32 +571,32 @@ BOOST_AUTO_TEST_CASE(reorg_over_dormant_asset_shapes_does_not_touch_asset_state)
     }
     BOOST_REQUIRE_EQUAL(chainActive.Height(), tipHeight - 1);
 
-    BOOST_CHECK_MESSAGE(!pcoinsdbview->IsBTCSOQFrozen(target),
-        "disconnecting a block that carried a dormant BTCSOQ envelope wrote a phantom freeze: "
+    BOOST_CHECK_MESSAGE(!pcoinsdbview->IsBTCJOTFrozen(target),
+        "disconnecting a block that carried a dormant BTCJOT envelope wrote a phantom freeze: "
         "the undo path reversed an op ConnectBlock never applied");
-    BOOST_CHECK_MESSAGE(g_btcsoq_authority_outpoint == sentinel,
+    BOOST_CHECK_MESSAGE(g_btcjot_authority_outpoint == sentinel,
         "disconnecting a block that carried a dormant v9 marker overwrote the tracked "
         "authority outpoint: the undo path restored state ConnectBlock never advanced");
 
     LOCK(cs_main);
-    g_btcsoq_authority_outpoint = COutPoint();   // do not leak into the next suite
+    g_btcjot_authority_outpoint = COutPoint();   // do not leak into the next suite
 }
 
-// The USDSOQ twin. Regtest's USDSOQ freeze-reversal path is height-gated
-// (nUSDSOQAuthorityEnforcementHeight = 7700) and the supply path needs a v7
+// The USDJOT twin. Regtest's USDJOT freeze-reversal path is height-gated
+// (nUSDJOTAuthorityEnforcementHeight = 7700) and the supply path needs a v7
 // output with value, which conservation forbids; the authority-outpoint
 // reversal has neither guard. Before the undo gate, disconnecting a block with
 // a v5-marker-shaped tx that spends no marker input reverted the tracked
-// outpoint to null ("bootstrap disconnected") while USDSOQ was dormant.
-BOOST_AUTO_TEST_CASE(reorg_over_dormant_usdsoq_marker_does_not_touch_authority_outpoint)
+// outpoint to null ("bootstrap disconnected") while USDJOT was dormant.
+BOOST_AUTO_TEST_CASE(reorg_over_dormant_usdjot_marker_does_not_touch_authority_outpoint)
 {
-    ScopedRegtestWithdrawal off(Consensus::DEPLOYMENT_USDSOQ, 0);
+    ScopedRegtestWithdrawal off(Consensus::DEPLOYMENT_USDJOT, 0);
     const COutPoint sentinel(uint256S("0x0000000000000000000000000000000000000000000000000000000000c0ffee"), 5);
 
     CMutableTransaction tx = SpendTo(coinbaseTxns[36], Spk(OP_5));
     {
         LOCK(cs_main);
-        g_usdsoq_authority_outpoint = sentinel;
+        g_usdjot_authority_outpoint = sentinel;
     }
     Connect(tx);
     const int tipHeight = chainActive.Height();
@@ -606,15 +606,15 @@ BOOST_AUTO_TEST_CASE(reorg_over_dormant_usdsoq_marker_does_not_touch_authority_o
         BOOST_REQUIRE(InvalidateBlock(st, Params(), chainActive.Tip()));
     }
     BOOST_REQUIRE_EQUAL(chainActive.Height(), tipHeight - 1);
-    BOOST_CHECK_MESSAGE(g_usdsoq_authority_outpoint == sentinel,
-        "disconnecting a block that carried a dormant v5 marker overwrote the tracked USDSOQ "
+    BOOST_CHECK_MESSAGE(g_usdjot_authority_outpoint == sentinel,
+        "disconnecting a block that carried a dormant v5 marker overwrote the tracked USDJOT "
         "authority outpoint: the undo path restored state ConnectBlock never advanced");
 
     LOCK(cs_main);
-    g_usdsoq_authority_outpoint = COutPoint();
+    g_usdjot_authority_outpoint = COutPoint();
 }
 
-// The SoquObscura twin. ConnectBlock writes key images only while the
+// The JotPrivacy twin. ConnectBlock writes key images only while the
 // deployment is active; the undo path erases the key image derived from the
 // last witness item of every spend of a confidential-shaped input. Before the
 // gate, disconnecting a block that spent a dormant v4 output with a garbage
@@ -624,7 +624,7 @@ BOOST_AUTO_TEST_CASE(reorg_over_dormant_confidential_spend_does_not_touch_key_im
 {
     const int h = chainActive.Height() + 1;
     BOOST_REQUIRE(!Consensus::DeploymentActiveAtHeight(h, Params().GetConsensus(h),
-                                                       Consensus::DEPLOYMENT_SOQUOBSCURA));
+                                                       Consensus::DEPLOYMENT_JOTPRIVACY));
 
     CMutableTransaction fund = SpendTo(coinbaseTxns[37], Spk(OP_4));
     Connect(fund);

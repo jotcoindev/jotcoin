@@ -646,7 +646,7 @@ public:
 
     /**
      * Get wallet balance filtered by asset type.
-     * @param nAssetType  0x00 = JOT, 0x01 = USDSOQ
+     * @param nAssetType  0x00 = JOT, 0x01 = USDJOT
      */
     CAmount GetBalanceByAsset(uint8_t nAssetType) const;
     CAmount GetUnconfirmedBalanceByAsset(uint8_t nAssetType) const;

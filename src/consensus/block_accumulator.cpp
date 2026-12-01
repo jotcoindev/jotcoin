@@ -2,7 +2,7 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-// SOQ-ARCH-001 Phase 2.3: Block-Level Range Proof Accumulation
+// ARCH-001 Phase 2.3: Block-Level Range Proof Accumulation
 // Design Log: DL-LATTICEFOLD-BLOCK-ACCUMULATOR.md
 //
 // Implementation of LatticeFold+ per-block range proof accumulation.
@@ -58,7 +58,7 @@
 //
 // Validity comes only from per-input verification elsewhere. Note that the
 // range proof that verification relies on does not currently bind the committed
-// amount (SOQ-I011, tripwired and not fixed), so do not read a successful
+// amount (I011, tripwired and not fixed), so do not read a successful
 // accumulation as evidence that any amount is in range.
 //
 // The r_i challenges are redundant with the ordered writes into the fold
@@ -150,7 +150,7 @@ bool AccumulateBlockRangeProofs(
     //   2. It is binding under SHA256d collision resistance.
     //
     // What it does not buy: any statement about the proofs being valid. That
-    // is per-input verification's job, and see SOQ-I011 in the header for the
+    // is per-input verification's job, and see I011 in the header for the
     // current limits of that verification.
 
     CHash256 foldHasher;

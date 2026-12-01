@@ -7,7 +7,7 @@
 // STANDARD Bitcoin format (nValue + scriptPubKey) — identical to the foreign/AuxPoW-parent
 // encoding, so the dual-format SERIALIZE_TXOUT_STANDARD seam is gone (one format everywhere,
 // the recurring minefield closed by construction). This pins the byte-less format byte-exact,
-// matching the reimpls (upstream-sdk, soq-signer, soq-lightning-sdk) which re-pinned the same.
+// matching the reimpls (upstream-sdk, external signer, external Lightning SDK) which re-pinned the same.
 //
 // The pre-Phase-4 extended forms ("...0101" / "...0001") no longer exist — this is the
 // explicit, reviewed diff Phase 0 set this matrix up to make visible.
@@ -33,7 +33,7 @@ static CTxOut FixtureTxOut()
     return o;
 }
 
-// v7 USDSOQ-holding fixture: OP_7 <32×0xAA>. Asset is the witness version, no byte.
+// v7 USDJOT-holding fixture: OP_7 <32×0xAA>. Asset is the witness version, no byte.
 static CTxOut V7HoldingFixture()
 {
     CTxOut o;
@@ -103,7 +103,7 @@ BOOST_AUTO_TEST_CASE(isconfidential_is_v4_derived)
 }
 
 // ---------------------------------------------------------------------------
-// v7 USDSOQ-holding byte-less cross-pin + version-derived classification.
+// v7 USDJOT-holding byte-less cross-pin + version-derived classification.
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(ctxout_v7_holding_cross_pin)
 {
@@ -114,44 +114,44 @@ BOOST_AUTO_TEST_CASE(ctxout_v7_holding_cross_pin)
     BOOST_CHECK_EQUAL(HexStr(b.begin(), b.end()),
         "4e61bc0000000000225720aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
 
-    // Asset follows the witness version: a v7 output is USDSOQ, with no byte present.
-    BOOST_CHECK(o.IsV7USDSOQHolding());
-    BOOST_CHECK(o.IsUSDSOQ());
+    // Asset follows the witness version: a v7 output is USDJOT, with no byte present.
+    BOOST_CHECK(o.IsV7USDJOTHolding());
+    BOOST_CHECK(o.IsUSDJOT());
     BOOST_CHECK(!o.IsNativeJOT());
 }
 
 // ---------------------------------------------------------------------------
-// v10 confidential USDSOQ (SoquObscura Tier A).
+// v10 confidential USDJOT (JotPrivacy Tier A).
 //
 // These tests exist because the combination they cover was previously
 // IMPOSSIBLE to express: classification is structural, scriptPubKey[0] is one
-// opcode, and OP_4 != OP_7, so IsConfidential() && IsUSDSOQ() was always false.
-// Confidential USDSOQ was therefore unrepresentable and the SOQ-ARCH-004 rules
-// governing it were unreachable. See DL-SOQUOBSCURA-ASSET-TYPE-TRACE.md.
+// opcode, and OP_4 != OP_7, so IsConfidential() && IsUSDJOT() was always false.
+// Confidential USDJOT was therefore unrepresentable and the ARCH-004 rules
+// governing it were unreachable.
 // ---------------------------------------------------------------------------
-BOOST_AUTO_TEST_CASE(v10_is_confidential_usdsoq)
+BOOST_AUTO_TEST_CASE(v10_is_confidential_usdjot)
 {
     auto mk = [](const CScript& spk) { CTxOut o; o.nValue = 1000; o.scriptPubKey = spk; return o; };
     CScript v10spk; v10spk << OP_10 << std::vector<unsigned char>(32, 0xa1);
     BOOST_REQUIRE_EQUAL(v10spk.size(), 34u);
     const CTxOut o = mk(v10spk);
 
-    // v10 is confidential AND USDSOQ at the same time — the thing v4/v7 could not do.
-    BOOST_CHECK(o.IsV10ConfidentialUSDSOQ());
+    // v10 is confidential AND USDJOT at the same time — the thing v4/v7 could not do.
+    BOOST_CHECK(o.IsV10ConfidentialUSDJOT());
     BOOST_CHECK(o.IsConfidential());
     BOOST_CHECK(!o.IsTransparent());
-    BOOST_CHECK(o.IsAnyUSDSOQ());
+    BOOST_CHECK(o.IsAnyUSDJOT());
 
     // ⚠️ THE FEE-FILTER INVARIANT. The per-asset fee filter treats native-JOT value
-    // as miner-claimable, so if v10 leaked into IsNativeJOT() then USDSOQ value could
+    // as miner-claimable, so if v10 leaked into IsNativeJOT() then USDJOT value could
     // be claimed as JOT fees. This assertion is the guard on that.
     BOOST_CHECK(!o.IsNativeJOT());
 
     // v10 is Tier A, so it must NOT match the Tier B predicate. Tier B (v4) is exempt
     // from the mandatory issuer disclosure; conflating them would exempt Tier A too.
-    BOOST_CHECK(!o.IsV4ConfidentialSOQ());
-    BOOST_CHECK(!o.IsUSDSOQ());        // v7 predicate is transparent-only
-    BOOST_CHECK(!o.IsBTCSOQ());
+    BOOST_CHECK(!o.IsV4ConfidentialJOT());
+    BOOST_CHECK(!o.IsUSDJOT());        // v7 predicate is transparent-only
+    BOOST_CHECK(!o.IsBTCJOT());
 }
 
 BOOST_AUTO_TEST_CASE(v4_and_v10_are_distinct_tiers)
@@ -161,7 +161,7 @@ BOOST_AUTO_TEST_CASE(v4_and_v10_are_distinct_tiers)
     CScript v10spk; v10spk << OP_10 << std::vector<unsigned char>(32, 0xb2);
 
     const CTxOut v4 = mk(v4spk);   // Tier B: confidential native JOT
-    const CTxOut v10 = mk(v10spk);   // Tier A: confidential USDSOQ
+    const CTxOut v10 = mk(v10spk);   // Tier A: confidential USDJOT
 
     // Both confidential — confidentiality mechanics are identical.
     BOOST_CHECK(v4.IsConfidential());
@@ -171,18 +171,18 @@ BOOST_AUTO_TEST_CASE(v4_and_v10_are_distinct_tiers)
     // this distinction, so it must be exactly one evaluation on one byte.
     BOOST_CHECK(v4.IsNativeJOT());
     BOOST_CHECK(!v10.IsNativeJOT());
-    BOOST_CHECK(!v4.IsAnyUSDSOQ());
-    BOOST_CHECK(v10.IsAnyUSDSOQ());
-    BOOST_CHECK(v4.IsV4ConfidentialSOQ());
-    BOOST_CHECK(!v10.IsV4ConfidentialSOQ());
+    BOOST_CHECK(!v4.IsAnyUSDJOT());
+    BOOST_CHECK(v10.IsAnyUSDJOT());
+    BOOST_CHECK(v4.IsV4ConfidentialJOT());
+    BOOST_CHECK(!v10.IsV4ConfidentialJOT());
 }
 
 // ---------------------------------------------------------------------------
-// REGRESSION GUARD for the SOQ-ARCH-004 dead-code defect.
+// REGRESSION GUARD for the ARCH-004 dead-code defect.
 //
-// The rules in validation.cpp that enforce "USDSOQ authority outputs must be
-// transparent" (GENIUS Act §4(a)(2)) live inside a loop gated on a USDSOQ
-// predicate and then test IsConfidential(). While that gate was IsUSDSOQ()
+// The rules in validation.cpp that enforce "USDJOT authority outputs must be
+// transparent" (GENIUS Act §4(a)(2)) live inside a loop gated on a USDJOT
+// predicate and then test IsConfidential(). While that gate was IsUSDJOT()
 // (v7 only) the conjunction was UNSATISFIABLE, so the rules could never run —
 // and every test still passed, because a rule that never fires never fails.
 //
@@ -190,28 +190,28 @@ BOOST_AUTO_TEST_CASE(v4_and_v10_are_distinct_tiers)
 // predicate back to a transparent-only one, this fails immediately instead of
 // silently disarming the compliance rules again.
 // ---------------------------------------------------------------------------
-BOOST_AUTO_TEST_CASE(soq_arch_004_guard_conjunction_is_satisfiable)
+BOOST_AUTO_TEST_CASE(jot_arch_004_guard_conjunction_is_satisfiable)
 {
     CScript v10spk; v10spk << OP_10 << std::vector<unsigned char>(32, 0xd4);
     CTxOut o; o.nValue = 1000; o.scriptPubKey = v10spk;
 
-    // The exact conjunction the SOQ-ARCH-004 rules are gated on.
-    BOOST_CHECK(o.IsAnyUSDSOQ() && o.IsConfidential());
+    // The exact conjunction the ARCH-004 rules are gated on.
+    BOOST_CHECK(o.IsAnyUSDJOT() && o.IsConfidential());
 
     // And the conjunction that used to gate them, which must remain unsatisfiable —
     // documenting WHY the predicate had to change rather than just that it did.
-    BOOST_CHECK(!(o.IsUSDSOQ() && o.IsConfidential()));
+    BOOST_CHECK(!(o.IsUSDJOT() && o.IsConfidential()));
 
     // A transparent v7 output must still reach the loop but take the transparent
     // path, so supply tracking stays anchored to the mint/burn boundary.
     CScript v7spk; v7spk << OP_7 << std::vector<unsigned char>(32, 0xd4);
     CTxOut t; t.nValue = 1000; t.scriptPubKey = v7spk;
-    BOOST_CHECK(t.IsAnyUSDSOQ());
+    BOOST_CHECK(t.IsAnyUSDJOT());
     BOOST_CHECK(t.IsTransparent());
     BOOST_CHECK(!t.IsConfidential());
 }
 
-BOOST_AUTO_TEST_CASE(v10_wrong_shape_is_not_confidential_usdsoq)
+BOOST_AUTO_TEST_CASE(v10_wrong_shape_is_not_confidential_usdjot)
 {
     // Fail-closed: anything that is not exactly OP_10 <32> is not a v10 output, and
     // therefore is not a confidential output at all. An unknown or malformed
@@ -222,9 +222,9 @@ BOOST_AUTO_TEST_CASE(v10_wrong_shape_is_not_confidential_usdsoq)
     CScript longPush;   longPush   << OP_10 << std::vector<unsigned char>(33, 0xc3);
     CScript wrongVer;   wrongVer   << OP_5 << std::vector<unsigned char>(32, 0xc3);
 
-    BOOST_CHECK(!mk(shortPush).IsV10ConfidentialUSDSOQ());
-    BOOST_CHECK(!mk(longPush).IsV10ConfidentialUSDSOQ());
-    BOOST_CHECK(!mk(wrongVer).IsV10ConfidentialUSDSOQ());
+    BOOST_CHECK(!mk(shortPush).IsV10ConfidentialUSDJOT());
+    BOOST_CHECK(!mk(longPush).IsV10ConfidentialUSDJOT());
+    BOOST_CHECK(!mk(wrongVer).IsV10ConfidentialUSDJOT());
 
     // And none of them is confidential, so none can claim a confidential tier.
     BOOST_CHECK(!mk(shortPush).IsConfidential());

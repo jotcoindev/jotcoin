@@ -2,7 +2,7 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-// SOQ-ARCH-001 Phase 2.3: BlockProofAccumulator Tests
+// ARCH-001 Phase 2.3: BlockProofAccumulator Tests
 // Design Log: DL-LATTICEFOLD-BLOCK-ACCUMULATOR.md
 //
 // Test coverage for:

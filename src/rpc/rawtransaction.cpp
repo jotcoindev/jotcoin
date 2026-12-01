@@ -129,9 +129,9 @@ void TxToJSON(const CTransaction& tx, const uint256 hashBlock, UniValue& entry)
 
         // Phase 4: asset and visibility classification via witness version predicates,
         // not removed nAssetType/nVisibility bytes.
-        if (txout.IsUSDSOQ()) {
+        if (txout.IsUSDJOT()) {
             out.pushKV("assetType", 1);
-            out.pushKV("assetName", "usdsoq");
+            out.pushKV("assetName", "usdjot");
         }
         if (txout.IsConfidential()) {
             out.pushKV("visibility", 1);

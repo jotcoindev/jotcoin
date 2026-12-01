@@ -24,7 +24,7 @@ fs::path GetTempPath();
  * Needed because UpdateRegtestBIP9Parameters cannot activate any Jotcoin
  * deployment: it writes nStartTime/nTimeout, and DeploymentActiveAtHeight reads
  * nActivationHeight and nothing else (flag-day activation, bead p96 Option D).
- * Without a lever, every SCRIPT_VERIFY_SOQUOBSCURA-gated reject path was
+ * Without a lever, every SCRIPT_VERIFY_JOTPRIVACY-gated reject path was
  * unreachable from the suite, which is a large part of why two of them sat dead
  * through a fully green run (beads don9, n1vf, r0vn).
  *
@@ -52,8 +52,8 @@ private:
 };
 
 /**
- * Build the seven-element authority witness stack shared by the USDSOQ and
- * BTCSOQ marker-spend paths.
+ * Build the seven-element authority witness stack shared by the USDJOT and
+ * BTCJOT marker-spend paths.
  *
  * Layout, which is consensus-visible:
  *   [0] payout_sig placeholder
@@ -64,10 +64,10 @@ private:
  *   [5] authority signature 1
  *   [6] authority_set placeholder
  *
- * This existed twice, once in dilithium_chain_setup.h for the USDSOQ harnesses
- * and once inline in btcsoq_lifecycle_harness_tests.cpp for the BTCSOQ ones.
- * Two copies of one consensus-visible layout is the exact shape of SOQ-I012 and
- * SOQ-I013, where a fix landed on the BTCSOQ side and never reached its USDSOQ
+ * This existed twice, once in dilithium_chain_setup.h for the USDJOT harnesses
+ * and once inline in btcjot_lifecycle_harness_tests.cpp for the BTCJOT ones.
+ * Two copies of one consensus-visible layout is the exact shape of I012 and
+ * I013, where a fix landed on the BTCJOT side and never reached its USDJOT
  * twin. Changing the layout must now be a single edit that both siblings see.
  *
  * Signing stays at the call sites: the two harnesses hold their keys

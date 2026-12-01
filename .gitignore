@@ -157,7 +157,7 @@ docker/*.conf
 !docker/*.conf.example
 
 # Website source (use separate deployment)
-soqu-web/
+/*-web/
 
 # Test data with real network info
 test_data/scripts/
@@ -224,18 +224,6 @@ configure~
 /libjotcoinconsensus.pc
 /Jotcoin-Qt.app/
 
-# Retain local artifacts from prior in-tree builds outside the source inventory.
-/src/centcoind
-/src/centcoin-cli
-/src/centcoin-tx
-/src/centcoin-wallet
-/src/qt/centcoin-qt
-/src/qt/test/test_centcoin-qt
-/src/test/test_centcoin
-/src/test/test_centcoin_fuzzy
-/src/bench/bench_centcoin
-/libcentcoinconsensus.pc
-
 # Local builds and release staging
 /build/
 /build-*/
@@ -285,7 +273,6 @@ Desktop.ini
 /.aws/
 /.codex/
 /.jotcoin/
-/.centcoin/
 /.*coin/
 /.jotcoin-*/
 /local-mainnet*/

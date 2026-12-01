@@ -7,7 +7,7 @@
 # Test the finality horizon (Consensus::nMaxReorgDepth).
 #
 # A small merge-mined chain cannot out-hash a rental 51% attack (renting a
-# majority of SOQ's scrypt hashrate is ~free because the same hashrate earns
+# majority of JOT's scrypt hashrate is ~free because the same hashrate earns
 # LTC+DOGE -- Analysis [A], 2026-06-22). The finality horizon bounds the depth
 # of a reorganisation a node takes from a branch it has not seen before: it
 # refuses a new header on a branch that forks nMaxReorgDepth or more blocks

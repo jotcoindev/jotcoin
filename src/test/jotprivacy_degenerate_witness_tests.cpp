@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Soqucoin Foundation
 // Distributed under the MIT software license
 //
-// SoquObscura — degenerate-witness battery for the consensus range verifier.
+// JotPrivacy — degenerate-witness battery for the consensus range verifier.
 //
 // =============================================================================
 // WHY THIS FILE EXISTS
@@ -43,9 +43,9 @@
 // The root cause was fixed instead. LatticeRangeProofV2 cannot be repaired in
 // place — every algebraic check on its accept path is HOMOGENEOUS in the
 // prover-supplied values, so seeding the generators from consensus.latticeBPSeed
-// is necessary but not sufficient (bead uv34 / SOQ-I011). So the v4 consensus
+// is necessary but not sufficient (bead uv34 / I011). So the v4 consensus
 // dispatch no longer calls it: interpreter.cpp fails closed with
-// SCRIPT_ERR_SOQUOBSCURA_RANGEPROOF_UNVERIFIED, mirroring what witness v10
+// SCRIPT_ERR_JOTPRIVACY_RANGEPROOF_UNVERIFIED, mirroring what witness v10
 // already did. The real verifier arrives in the activation release, inside the
 // same dispatch, per the Gate 0 scaffolding ruling (bead r0vn).
 //
@@ -75,7 +75,7 @@
 
 using namespace latticebp;
 
-BOOST_FIXTURE_TEST_SUITE(soquobscura_degenerate_witness_tests, BasicTestingSetup)
+BOOST_FIXTURE_TEST_SUITE(jotprivacy_degenerate_witness_tests, BasicTestingSetup)
 
 namespace {
 
@@ -279,7 +279,7 @@ BOOST_AUTO_TEST_CASE(zero_t_reconstruction_alone_must_reject)
 // ---------------------------------------------------------------------------
 // External binding. The transcript commits to sighash and pubkey_hash, so a
 // proof must not survive being moved to another transaction context. This is
-// the SOQ-D002 replay class.
+// the D002 replay class.
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(proof_does_not_survive_wrong_sighash)
 {
@@ -427,11 +427,11 @@ std::vector<uint8_t> ForgedZeroWitnessBlob(const Fixture& f)
 
 // ---------------------------------------------------------------------------
 // ★★★ THE REGRESSION GUARD. Push the proven forgery through the real script
-// interpreter with SCRIPT_VERIFY_SOQUOBSCURA SET — the activated posture — and
+// interpreter with SCRIPT_VERIFY_JOTPRIVACY SET — the activated posture — and
 // require that it is REJECTED, with the fail-closed error rather than any
 // verification error.
 //
-// Asserting the specific error matters. SCRIPT_ERR_SOQUOBSCURA_RANGEPROOF_FAILED
+// Asserting the specific error matters. SCRIPT_ERR_JOTPRIVACY_RANGEPROOF_FAILED
 // would mean a verifier ran and said no, which is exactly the situation we are
 // getting out of. UNVERIFIED means no verifier ran at all.
 // ---------------------------------------------------------------------------
@@ -450,7 +450,7 @@ BOOST_AUTO_TEST_CASE(consensus_v4_path_fails_closed_on_the_proven_forgery)
             "see documented_unsoundness_all_zero_witness_is_accepted");
     }
 
-    CScript script = CScript() << OP_SOQUOBSCURA_RANGEPROOF;
+    CScript script = CScript() << OP_JOTPRIVACY_RANGEPROOF;
     std::vector<std::vector<unsigned char> > stack;
     stack.push_back(f.commitment.serialize());                                  // top-2
     stack.push_back(std::vector<unsigned char>(f.pubkey_hash.begin(),
@@ -459,24 +459,24 @@ BOOST_AUTO_TEST_CASE(consensus_v4_path_fails_closed_on_the_proven_forgery)
 
     ScriptError serror = SCRIPT_ERR_OK;
     BaseSignatureChecker checker;
-    const bool ok = EvalScript(stack, script, SCRIPT_VERIFY_SOQUOBSCURA, checker,
+    const bool ok = EvalScript(stack, script, SCRIPT_VERIFY_JOTPRIVACY, checker,
                                SIGVERSION_BASE, &serror);
 
     BOOST_CHECK_MESSAGE(!ok,
         "CONSENSUS ACCEPTED THE ZERO-WITNESS FORGERY. The v4 dispatch has been "
         "re-routed to a verifier. Revert that.");
-    BOOST_CHECK_EQUAL(serror, SCRIPT_ERR_SOQUOBSCURA_RANGEPROOF_UNVERIFIED);
+    BOOST_CHECK_EQUAL(serror, SCRIPT_ERR_JOTPRIVACY_RANGEPROOF_UNVERIFIED);
 }
 
 // ---------------------------------------------------------------------------
 // The dormant posture, which is what every network actually runs today:
-// DEPLOYMENT_SOQUOBSCURA is nStartTime=0/nTimeout=0 and NOT_SCHEDULED on all
+// DEPLOYMENT_JOTPRIVACY is nStartTime=0/nTimeout=0 and NOT_SCHEDULED on all
 // four networks, so the flag is never set and the opcode does not exist.
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(consensus_v4_opcode_does_not_exist_while_dormant)
 {
     Fixture f;
-    CScript script = CScript() << OP_SOQUOBSCURA_RANGEPROOF;
+    CScript script = CScript() << OP_JOTPRIVACY_RANGEPROOF;
     std::vector<std::vector<unsigned char> > stack;
     stack.push_back(f.commitment.serialize());
     stack.push_back(std::vector<unsigned char>(f.pubkey_hash.begin(),
@@ -485,7 +485,7 @@ BOOST_AUTO_TEST_CASE(consensus_v4_opcode_does_not_exist_while_dormant)
 
     ScriptError serror = SCRIPT_ERR_OK;
     BaseSignatureChecker checker;
-    BOOST_CHECK(!EvalScript(stack, script, 0 /* no SOQUOBSCURA */, checker,
+    BOOST_CHECK(!EvalScript(stack, script, 0 /* no JOTPRIVACY */, checker,
                             SIGVERSION_BASE, &serror));
     BOOST_CHECK_EQUAL(serror, SCRIPT_ERR_BAD_OPCODE);
 }

@@ -24,7 +24,7 @@
 #include <string>
 #include <vector>
 
-// SOQ-INFRA-016: #include "zk/bulletproofs.h" removed — BP++ deprecated in favor of LatticeFold+
+// INFRA-016: #include "zk/bulletproofs.h" removed — BP++ deprecated in favor of LatticeFold+
 
 #include <boost/foreach.hpp>
 #include <boost/test/unit_test.hpp>
@@ -99,7 +99,7 @@ static ScriptErrorDesc script_errors[] = {
     {SCRIPT_ERR_WITNESS_MALLEATED_P2SH, "WITNESS_MALLEATED_P2SH"},
     {SCRIPT_ERR_WITNESS_UNEXPECTED, "WITNESS_UNEXPECTED"},
     {SCRIPT_ERR_WITNESS_PUBKEYTYPE, "WITNESS_PUBKEYTYPE"},
-    {SCRIPT_ERR_BTCSOQ_MARKER_SPEND, "BTCSOQ_MARKER_SPEND"},
+    {SCRIPT_ERR_BTCJOT_MARKER_SPEND, "BTCJOT_MARKER_SPEND"},
 };
 
 const char* FormatScriptError(ScriptError_t err)
@@ -574,7 +574,7 @@ BOOST_AUTO_TEST_CASE(dilithium_signature_uniqueness)
     BOOST_CHECK(pubkey.Verify(hash, sig3));
 }
 
-// SOQ-INFRA-016: script_bulletproofs_test removed — BP++ deprecated in favor of LatticeFold+.
-// Range proof tests will be re-added when LatticeFold+ range proofs ship (SOQ-P003).
+// INFRA-016: script_bulletproofs_test removed — BP++ deprecated in favor of LatticeFold+.
+// Range proof tests will be re-added when LatticeFold+ range proofs ship (P003).
 
 BOOST_AUTO_TEST_SUITE_END()

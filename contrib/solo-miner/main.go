@@ -62,7 +62,7 @@ func main() {
 	fmt.Println("╔══════════════════════════════════════════╗")
 	fmt.Println("║     Jotcoin Solo Miner v" + version + "           ║")
 	fmt.Println("║     Stratum Proxy for Solo Mining        ║")
-	fmt.Println("║     https://soqu.org                     ║")
+	fmt.Println("║     https://github.com/jotcoindev/jotcoin                     ║")
 	fmt.Println("╚══════════════════════════════════════════╝")
 	fmt.Println()
 

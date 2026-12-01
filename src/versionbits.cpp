@@ -36,7 +36,7 @@ const struct BIP9DeploymentInfo VersionBitsDeploymentInfo[] = {
         /*.gbt_force =*/true,
     },
     {
-        /*.name =*/"usdsoq",
+        /*.name =*/"usdjot",
         /*.gbt_force =*/true,
     },
     {
@@ -60,7 +60,7 @@ const struct BIP9DeploymentInfo VersionBitsDeploymentInfo[] = {
         /*.gbt_force =*/true,
     },
     {
-        // SOQ-COV-013: must match DEPLOYMENT_DILITHIUM_KEYHASH (params.h index 12).
+        // COV-013: must match DEPLOYMENT_DILITHIUM_KEYHASH (params.h index 12).
         // Without this entry, index 12 zero-inits to a nullptr name and getblocktemplate
         // (gbt_vb_name) constructs std::string from null → crash on stagenet (ALWAYS_ACTIVE).
         /*.name =*/"dilithium_keyhash",
@@ -72,8 +72,8 @@ const struct BIP9DeploymentInfo VersionBitsDeploymentInfo[] = {
         /*.gbt_force =*/true,
     },
     {
-        // DL-BTCSOQ-CONSENSUS-NATIVE: must match DEPLOYMENT_BTCSOQ (params.h index 14).
-        /*.name =*/"btcsoq",
+        // DL-BTCJOT-CONSENSUS-NATIVE: must match DEPLOYMENT_BTCJOT (params.h index 14).
+        /*.name =*/"btcjot",
         /*.gbt_force =*/true,
     }};
 

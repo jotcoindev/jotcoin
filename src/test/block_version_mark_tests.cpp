@@ -46,9 +46,9 @@ BOOST_FIXTURE_TEST_SUITE(block_version_mark_tests, TestingSetup)
 namespace {
 
 const int32_t kMark = CPureBlockHeader::VERSION_RELEASE_MARK;
-const int32_t kChainId = 0x5351;
-const int32_t kDirect = (kChainId << 16) | 4;                       // 0x53510004, what the miner stamps
-const int32_t kMerged = kDirect | CPureBlockHeader::VERSION_AUXPOW; // 0x53510104, merge-mined
+const int32_t kChainId = 0x434e;
+const int32_t kDirect = (kChainId << 16) | 4;                       // 0x434e0004, what the miner stamps
+const int32_t kMerged = kDirect | CPureBlockHeader::VERSION_AUXPOW; // 0x434e0104, merge-mined
 
 struct RegtestChainIdRule {
     explicit RegtestChainIdRule(int32_t nHeight) { UpdateRegtestChainIdRequiredHeight(nHeight); }
@@ -114,7 +114,7 @@ BOOST_AUTO_TEST_CASE(the_predicates_read_past_the_mark)
     // Every shape the template produces, and the non-legacy shapes a header
     // can take: with and without the id, with another id, with the sign bit.
     const std::vector<int32_t> shapes = {kDirect, kMerged, 4, 0x00000104, 0x00620004,
-                                         (int32_t)0x80000004, 3, 0x53510003};
+                                         (int32_t)0x80000004, 3, 0x434e0003};
     for (const int32_t v : shapes) {
         CBlockHeader plain;
         plain.nVersion = v;

@@ -110,9 +110,9 @@ The genesis message is:
 
 | Network | Genesis block hash |
 |---|---|
-| Mainnet | `27f88cfe40ad3412d652276cfdee9c0541de689a527febc04ebe62e424c49d08` |
-| Testnet | `5656a82c051012f2971fbea2c684e199a6e4072152258d436c8038cc0c18dae6` |
-| Regtest | `241082330d4dff9f1b18d86ef332c09eb3023cf377ce1faefc4e974f8190c6ca` |
+| Mainnet | `5e75acddb491c5bcdb51e04574cf23ac7eb2778ebc88b20783924569732e7d9d` |
+| Testnet | `6bf5c9e898d1d3a592a7711fce36f9ceefbd0443fc1811fc230c932fce05d06d` |
+| Regtest | `2fc4bf1a171e7df3348f44190f018132f50c11432b5a81410969e97870d9b29b` |
 
 The genesis coinbase does not introduce a spendable initial allocation.
 

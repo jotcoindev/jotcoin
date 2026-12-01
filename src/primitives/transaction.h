@@ -142,18 +142,18 @@ public:
  * REMOVED. CTxOut is now standard Bitcoin (nValue + scriptPubKey) — identical
  * to the foreign/AuxPoW-parent encoding. Asset and visibility classification
  * follow the witness version in scriptPubKey:
- *   - USDSOQ transparent   ⟺ witness v7  (OP_7 <SHA256(pubkey)>) → IsUSDSOQ()
- *   - USDSOQ confidential  ⟺ witness v10 (OP_10 <commitment>)    → IsV10ConfidentialUSDSOQ()
- *   - JOT confidential     ⟺ witness v4  (OP_4 <commitment>)     → IsV4ConfidentialSOQ()
- *   - Frozen               ⟺ DB_USDSOQ_FROZEN registry           → no CTxOut field
+ *   - USDJOT transparent   ⟺ witness v7  (OP_7 <SHA256(pubkey)>) → IsUSDJOT()
+ *   - USDJOT confidential  ⟺ witness v10 (OP_10 <commitment>)    → IsV10ConfidentialUSDJOT()
+ *   - JOT confidential     ⟺ witness v4  (OP_4 <commitment>)     → IsV4ConfidentialJOT()
+ *   - Frozen               ⟺ DB_USDJOT_FROZEN registry           → no CTxOut field
  *
  * One byte carries BOTH the asset and the confidentiality mode, deliberately.
  * Because scriptPubKey[0] is a single opcode, a combination that needs two
- * versions at once cannot be expressed — which is why confidential USDSOQ needs
+ * versions at once cannot be expressed — which is why confidential USDJOT needs
  * its own version rather than being "v4 that is also v7". That was a real
- * defect: IsConfidential() && IsUSDSOQ() was always false, so confidential
- * USDSOQ was unrepresentable and the SOQ-ARCH-004 rules governing it were dead
- * code. See doc/design/DL-SOQUOBSCURA-ASSET-TYPE-TRACE.md.
+ * defect: IsConfidential() && IsUSDJOT() was always false, so confidential
+ * USDJOT was unrepresentable and the ARCH-004 rules governing it were dead
+ * code.
  *
  * ⛔ WITNESS VERSION ALLOCATION — v10, NOT v6. v6 is ALREADY P2WSH-Dilithium
  * (script execution under the opcode set of IsWitnessV6ScriptOpcode), see
@@ -161,14 +161,14 @@ public:
  * DEPLOYMENT_P2WSH_DILITHIUM ("Witness v6"). An earlier revision of this change
  * used v6 and collided with it byte-for-byte. When v10 was allocated the
  * occupied versions were v1 (Dilithium), v2 (PAT), v3 (LatticeFold+),
- * v4 (confidential JOT), v5 (USDSOQ authority), v6 (P2WSH-Dilithium),
- * v7 (USDSOQ holding) and v8/v9 (BTCSOQ holding/authority), so v10 was the
+ * v4 (confidential JOT), v5 (USDJOT authority), v6 (P2WSH-Dilithium),
+ * v7 (USDJOT holding) and v8/v9 (BTCJOT holding/authority), so v10 was the
  * lowest free version. Versions allocated since are not listed here.
  * ⛔ Derive the list from interpreter.cpp, never from a design document;
  * witness_version_allocation_tests derives the free range from the code.
  *
- * SoquObscura tiers map onto these versions:
- *   - Tier A (institutional USDSOQ) = v10, MANDATORY consensus-enforced issuer
+ * JotPrivacy tiers map onto these versions:
+ *   - Tier A (institutional USDJOT) = v10, MANDATORY consensus-enforced issuer
  *     disclosure;
  *   - Tier B (individual JOT)       = v4, USER-HELD view keys, no mandatory
  *     issuer disclosure.
@@ -193,7 +193,7 @@ public:
         // CTxOut migration Phase 4: the nVisibility/nAssetType extension bytes were
         // REMOVED. CTxOut is now standard Bitcoin (nValue + scriptPubKey) — identical to
         // the foreign/AuxPoW-parent encoding, so the SERIALIZE_TXOUT_STANDARD dual-format
-        // seam is gone. Asset/visibility follow the witness version (USDSOQ=v7, confidential=v4).
+        // seam is gone. Asset/visibility follow the witness version (USDJOT=v7, confidential=v4).
         READWRITE(nValue);
         READWRITE(*(CScriptBase*)(&scriptPubKey));
     }
@@ -209,38 +209,37 @@ public:
         return (nValue == -1);
     }
 
-    //! Returns true if this output is a v7 USDSOQ holding (OP_7 <SHA256(pubkey)>).
-    //! Phase 3: the witness version is the asset discriminator for USDSOQ value holdings,
-    //! spent via the (audited) v1 single-key Dilithium path. v5 = USDSOQ *authority* output.
-    bool IsV7USDSOQHolding() const {
+    //! Returns true if this output is a v7 USDJOT holding (OP_7 <SHA256(pubkey)>).
+    //! Phase 3: the witness version is the asset discriminator for USDJOT value holdings,
+    //! spent via the (audited) v1 single-key Dilithium path. v5 = USDJOT *authority* output.
+    bool IsV7USDJOTHolding() const {
         return scriptPubKey.size() == 34 && scriptPubKey[0] == OP_7 && scriptPubKey[1] == 32;
     }
 
-    //! Returns true if this output carries USDSOQ (witness v7).
-    bool IsUSDSOQ() const { return IsV7USDSOQHolding(); }
+    //! Returns true if this output carries USDJOT (witness v7).
+    bool IsUSDJOT() const { return IsV7USDJOTHolding(); }
 
-    //! Returns true if this output is a v8 BTCSOQ holding (OP_8 <SHA256(pubkey)>).
-    //! BTCSOQ is the Bitcoin-backed consensus asset (DL-BTCSOQ-CONSENSUS-NATIVE).
-    //! Spent via the v1 single-key Dilithium path, like USDSOQ v7. The BTCSOQ
+    //! Returns true if this output is a v8 BTCJOT holding (OP_8 <SHA256(pubkey)>).
+    //! BTCJOT is the Bitcoin-backed consensus asset (DL-BTCJOT-CONSENSUS-NATIVE).
+    //! Spent via the v1 single-key Dilithium path, like USDJOT v7. The BTCJOT
     //! authority marker is witness v9 (OP_9 <32>) — deliberately DISTINCT from the
-    //! USDSOQ v5 marker so each asset's enforcement routes on an unforgeable,
-    //! sighash-covered output (never on malleable witness tags). See consensus/btcsoq.h.
-    bool IsV8BTCSOQHolding() const {
+    //! USDJOT v5 marker so each asset's enforcement routes on an unforgeable,
+    //! sighash-covered output (never on malleable witness tags). See consensus/btcjot.h.
+    bool IsV8BTCJOTHolding() const {
         return scriptPubKey.size() == 34 && scriptPubKey[0] == OP_8 && scriptPubKey[1] == 32;
     }
 
-    //! Returns true if this output carries BTCSOQ (witness v8).
-    bool IsBTCSOQ() const { return IsV8BTCSOQHolding(); }
+    //! Returns true if this output carries BTCJOT (witness v8).
+    bool IsBTCJOT() const { return IsV8BTCJOTHolding(); }
 
-    //! Returns true if this output is a v10 CONFIDENTIAL USDSOQ holding
-    //! (OP_10 <commitment>) — SoquObscura Tier A.
+    //! Returns true if this output is a v10 CONFIDENTIAL USDJOT holding
+    //! (OP_10 <commitment>) — JotPrivacy Tier A.
     //!
-    //! Why a distinct witness version rather than "confidential AND USDSOQ":
+    //! Why a distinct witness version rather than "confidential AND USDJOT":
     //! classification is structural, so the asset lives in scriptPubKey[0], and
     //! one byte cannot be both OP_4 and OP_7. Before this version existed,
-    //! IsConfidential() && IsUSDSOQ() was ALWAYS FALSE, which made confidential
-    //! USDSOQ unrepresentable and left the SOQ-ARCH-004 rules unreachable. See
-    //! doc/design/DL-SOQUOBSCURA-ASSET-TYPE-TRACE.md.
+    //! IsConfidential() && IsUSDJOT() was ALWAYS FALSE, which made confidential
+    //! USDJOT unrepresentable and left the ARCH-004 rules unreachable.
     //!
     //! ⛔ v10 and NOT v6: v6 is already P2WSH-Dilithium (interpreter.cpp
     //! is_p2wsh_dilithium, consensus/params.h DEPLOYMENT_P2WSH_DILITHIUM).
@@ -251,25 +250,25 @@ public:
     //! it means the disclosure rule and the asset-type determination are one
     //! evaluation on one input that cannot diverge, and an unknown witness
     //! version is simply not a confidential output at all (fails closed).
-    bool IsV10ConfidentialUSDSOQ() const {
+    bool IsV10ConfidentialUSDJOT() const {
         return scriptPubKey.size() == 34 && scriptPubKey[0] == OP_10 && scriptPubKey[1] == 32;
     }
 
-    //! Returns true if this output carries USDSOQ in EITHER mode: transparent
-    //! v7 or confidential v10. Use this wherever "is this USDSOQ value" is the
-    //! question; use IsUSDSOQ()/IsV10ConfidentialUSDSOQ() only where the mode
+    //! Returns true if this output carries USDJOT in EITHER mode: transparent
+    //! v7 or confidential v10. Use this wherever "is this USDJOT value" is the
+    //! question; use IsUSDJOT()/IsV10ConfidentialUSDJOT() only where the mode
     //! itself matters (e.g. authority transparency).
-    bool IsAnyUSDSOQ() const { return IsUSDSOQ() || IsV10ConfidentialUSDSOQ(); }
+    bool IsAnyUSDJOT() const { return IsUSDJOT() || IsV10ConfidentialUSDJOT(); }
 
     //! Returns true if this output carries native JOT (i.e. no other asset).
     //! MUST exclude every non-JOT asset: the per-asset fee filter treats "native JOT"
     //! value as miner-claimable, so a missing exclusion silently inflates JOT fees.
-    //! ⚠️ v10 (confidential USDSOQ) is USDSOQ value and MUST be excluded here, exactly
-    //! as v7 is. Omitting it would let USDSOQ value be claimed as JOT fees.
-    bool IsNativeJOT() const { return !IsAnyUSDSOQ() && !IsBTCSOQ(); }
+    //! ⚠️ v10 (confidential USDJOT) is USDJOT value and MUST be excluded here, exactly
+    //! as v7 is. Omitting it would let USDJOT value be claimed as JOT fees.
+    bool IsNativeJOT() const { return !IsAnyUSDJOT() && !IsBTCJOT(); }
 
     //! Returns true if this output is confidential — witness v4 (native JOT,
-    //! Tier B) or witness v10 (USDSOQ, Tier A). Confidentiality mechanics
+    //! Tier B) or witness v10 (USDJOT, Tier A). Confidentiality mechanics
     //! (commitment + range proof) are identical for both; only the asset
     //! discriminator differs.
     bool IsConfidential() const {
@@ -280,7 +279,7 @@ public:
     //! Returns true if this output is confidential native JOT (witness v4, Tier B).
     //! Tier B uses USER-HELD view keys and is exempt from the mandatory issuer
     //! disclosure; Tier A (v10) is not. This is the predicate that distinguishes them.
-    bool IsV4ConfidentialSOQ() const {
+    bool IsV4ConfidentialJOT() const {
         return scriptPubKey.size() == 34 && scriptPubKey[0] == OP_4 && scriptPubKey[1] == 32;
     }
 

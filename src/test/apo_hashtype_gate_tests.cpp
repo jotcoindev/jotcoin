@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Soqucoin Labs Inc.
 // Distributed under the MIT software license.
 //
-// apo_hashtype_gate_tests.cpp — SOQ-I010. DEPLOYMENT_APO must actually gate
+// apo_hashtype_gate_tests.cpp — I010. DEPLOYMENT_APO must actually gate
 // SIGHASH_ANYPREVOUT (0x41) and SIGHASH_ANYPREVOUTANYSCRIPT (0x42).
 //
 // SignatureHash() has computed BIP 118 sighashes unconditionally since June
@@ -10,7 +10,7 @@
 // argued this was safe because "the policy layer is the correct and sufficient
 // gate" and "STANDARD_SCRIPT_VERIFY_FLAGS now includes SCRIPT_VERIFY_APO".
 // The second claim is false: policy.h deliberately OMITS APO from
-// STANDARD_SCRIPT_VERIFY_FLAGS (SOQ-COV-012), and the ATMP block mirrors the
+// STANDARD_SCRIPT_VERIFY_FLAGS (COV-012), and the ATMP block mirrors the
 // deployment instead. So the stated gate did not exist in the place claimed,
 // and APO semantics were live on mainnet from genesis with the deployment off.
 //

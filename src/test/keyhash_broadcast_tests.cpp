@@ -3,7 +3,7 @@
 //
 // keyhash_broadcast_tests.cpp
 // ---------------------------------------------------------------------------
-// Phase 1a on-chain broadcast integration test (SOQ-COV-013).
+// Phase 1a on-chain broadcast integration test (COV-013).
 //
 // WHAT THIS ASSERTS, each step at relay and then in a mined block:
 //   1) A transaction that funds a keyhash-2-of-2 v6 output is accepted.
@@ -146,7 +146,7 @@ static bool ToMemPool(CMutableTransaction& tx)
 }
 
 // Coinbase maturity for Jotcoin regtest: 60 * 4 = 240 blocks.
-static const int COINBASE_MATURITY_SOQ = 60 * 4;
+static const int COINBASE_MATURITY_JOT = 60 * 4;
 
 } // namespace
 
@@ -177,7 +177,7 @@ struct DilithiumCoinbaseChainSetup : public TestingSetup {
         BOOST_REQUIRE_EQUAL(coinbaseSpk[1], 32);      // 32-byte program
 
         // Mine 240 blocks (coinbase maturity)
-        for (int i = 0; i < COINBASE_MATURITY_SOQ; i++) {
+        for (int i = 0; i < COINBASE_MATURITY_JOT; i++) {
             std::vector<CMutableTransaction> noTxns;
             CBlock b = CreateAndProcessBlock(noTxns, coinbaseSpk);
             coinbaseTxns.push_back(*b.vtx[0]);

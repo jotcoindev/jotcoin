@@ -225,16 +225,16 @@ enum opcodetype {
     OP_PUBKEYS_TEMPLATE = 0xf2,
     OP_SMALLINTEGER_TEMPLATE = 0xf3,
 
-    // SOQ-AUD2-002: USDSOQ stablecoin authority opcodes (witness v5)
-    // Gated behind DEPLOYMENT_USDSOQ BIP9 activation (bit 6).
+    // AUD2-002: USDJOT stablecoin authority opcodes (witness v5)
+    // Gated behind DEPLOYMENT_USDJOT BIP9 activation (bit 6).
     // All require M-of-N Dilithium multisig authorization.
-    OP_USDSOQ_MINT   = 0xf4,  // Mint new USDSOQ supply
-    OP_USDSOQ_BURN   = 0xf5,  // Burn USDSOQ supply
-    OP_USDSOQ_FREEZE = 0xf6,  // Freeze a USDSOQ UTXO (GENIUS Act compliance)
-    OP_USDSOQ_ROTATE = 0xf7,  // Rotate authority key set
+    OP_USDJOT_MINT   = 0xf4,  // Mint new USDJOT supply
+    OP_USDJOT_BURN   = 0xf5,  // Burn USDJOT supply
+    OP_USDJOT_FREEZE = 0xf6,  // Freeze a USDJOT UTXO (GENIUS Act compliance)
+    OP_USDJOT_ROTATE = 0xf7,  // Rotate authority key set
 
-    // Post-quantum privacy: Lattice-BP++ range proof (SOQ-P003)
-    OP_SOQUOBSCURA_RANGEPROOF = 0xfa,
+    // Post-quantum privacy: Lattice-BP++ range proof (P003)
+    OP_JOTPRIVACY_RANGEPROOF = 0xfa,
 
     OP_CHECKDILITHIUMSIG = 0xfb,
     OP_CHECKFOLDPROOF = 0xfc,
@@ -243,7 +243,7 @@ enum opcodetype {
     OP_INVALIDOPCODE = 0xff,
 };
 
-// SOQ-I002: RESERVED — 0xfe permanently deprecated (was OP_CHECKBATCHSIG).
+// I002: RESERVED — 0xfe permanently deprecated (was OP_CHECKBATCHSIG).
 // The old Binius SNARK batch verifier was replaced by OP_CHECKFOLDPROOF (0xfc).
 // This byte must NEVER be reassigned to prevent consensus divergence.
 static const unsigned char OP_RESERVED_BATCHSIG = 0xfe;

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Soqucoin Labs Inc.
 // Distributed under the MIT software license.
 //
-// soquobscura_keyimage_deadcode_tests.cpp — proof BY EXECUTION that the
+// jotprivacy_keyimage_deadcode_tests.cpp — proof BY EXECUTION that the
 // key-image double-spend protection in ConnectBlock cannot run (bead p4wv).
 //
 // These tests assert that a rule does NOT fire. That is unusual and deliberate.
@@ -13,7 +13,7 @@
 //
 // WHAT IS DEAD AND WHY
 //
-// The loop in validation.cpp (SOQ-ARCH-001 Phase 2) resolves each input with
+// The loop in validation.cpp (ARCH-001 Phase 2) resolves each input with
 // view.AccessCoins(prevout.hash)->IsAvailable(n). It runs in the LAST pass over
 // the block, and UpdateCoins already spent every input during the FIRST pass, so
 // IsAvailable is false for all of them and the body is skipped unconditionally.
@@ -24,14 +24,13 @@
 // connect path, so the DB the cross-block check consults is never populated.
 //
 // This is the THIRD instance of one root cause. The freeze guard (bead e2n) and
-// the USDSOQ input-isolation rule (bead 0r2) were both dead for exactly this
+// the USDJOT input-isolation rule (bead 0r2) were both dead for exactly this
 // reason and were both fixed. The asymmetry is visible inside validation.cpp
 // itself: DisconnectBlock's mirror loop does the same walk and works, and its
 // own comment says why — ApplyTxInUndo has already RESTORED the inputs there.
 //
 // ⛔ DO NOT "FIX" THIS BY READING BLOCK UNDO. That was the first instinct and it
-// is wrong. The ratified design (DL-LATTICEBP-STATE-ANALYSIS-2026-07-18 Part II,
-// DL-SOQUOBSCURA-NAMING-POLICY) CUT ring signatures, stealth addresses and
+// is wrong. The earlier design removed ring signatures, stealth addresses and
 // decoys from launch, and key images exist only to make ring signatures
 // double-spend-safe. II.6 records the disposition explicitly: "Key images leave
 // launch scope", and Phase 2 says "remove LF+/ring/key-image opcodes from launch
@@ -54,7 +53,7 @@
 
 #include <boost/test/unit_test.hpp>
 
-BOOST_FIXTURE_TEST_SUITE(soquobscura_keyimage_deadcode_tests, DilithiumChainSetup)
+BOOST_FIXTURE_TEST_SUITE(jotprivacy_keyimage_deadcode_tests, DilithiumChainSetup)
 
 // ---------------------------------------------------------------------------
 // The measurement, updated for FC4. Two CONFIDENTIAL (witness v10) inputs are
@@ -75,7 +74,7 @@ BOOST_FIXTURE_TEST_SUITE(soquobscura_keyimage_deadcode_tests, DilithiumChainSetu
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(connectblock_never_extracts_key_images_from_confidential_inputs)
 {
-    ScopedRegtestActivation on(Consensus::DEPLOYMENT_SOQUOBSCURA, 0);
+    ScopedRegtestActivation on(Consensus::DEPLOYMENT_JOTPRIVACY, 0);
 
     const CAmount valA = 3 * COIN, valB = 2 * COIN;
     const CScript v10 = Spk(OP_10);
@@ -85,7 +84,7 @@ BOOST_AUTO_TEST_CASE(connectblock_never_extracts_key_images_from_confidential_in
     CMutableTransaction tx; tx.nVersion = 2;
     { CTxIn i0; i0.prevout = a; i0.nSequence = CTxIn::SEQUENCE_FINAL; tx.vin.push_back(i0); }
     { CTxIn i1; i1.prevout = b; i1.nSequence = CTxIn::SEQUENCE_FINAL; tx.vin.push_back(i1); }
-    // USDSOQ conservation counts v10, so the single output carries the full sum.
+    // USDJOT conservation counts v10, so the single output carries the full sum.
     { CTxOut o; o.nValue = valA + valB; o.scriptPubKey = v10; tx.vout.push_back(o); }
     SignInput(tx, 0, v10, valA);
     SignInput(tx, 1, v10, valB);
@@ -96,7 +95,7 @@ BOOST_AUTO_TEST_CASE(connectblock_never_extracts_key_images_from_confidential_in
         LatticeKeyImageHash::FromSerializedKeyImage(tx.vin[0].scriptWitness.stack.back());
 
     // BlockIsValid, not RejectReasonFor: the rejection comes from VerifyScript
-    // (SCRIPT_ERR_CONFIDENTIAL_USDSOQ_UNVERIFIED), and script failures inside a
+    // (SCRIPT_ERR_CONFIDENTIAL_USDJOT_UNVERIFIED), and script failures inside a
     // block carry an EMPTY reject string, which RejectReasonFor cannot tell
     // apart from a valid block. The exact script error is pinned separately in
     // witness_version_allocation_tests / v10_fails_closed_when_both_gates_are_active.

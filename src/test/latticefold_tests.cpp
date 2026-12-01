@@ -1,7 +1,7 @@
 // Copyright (c) 2025-2026 The Soqucoin Core developers
 // Distributed under the MIT software license
 //
-// LatticeFold verifier tests — updated for SOQ-A005 redesign.
+// LatticeFold verifier tests — updated for A005 redesign.
 // Tests the new API with external binding (sighash, pubkey_hash, dilithium_sigs).
 
 #include "crypto/latticefold/verifier.h"
@@ -188,13 +188,13 @@ BOOST_AUTO_TEST_CASE(mainnet_latticefold_deployment_never_active)
         // The sibling range-proof deployment (bead x1wf, same zero-generator
         // class) must likewise stay inactive on mainnet.
         const Consensus::BIP9Deployment& bp =
-            consensus.vDeployments[Consensus::DEPLOYMENT_SOQUOBSCURA];
+            consensus.vDeployments[Consensus::DEPLOYMENT_JOTPRIVACY];
         BOOST_CHECK_MESSAGE(bp.nStartTime != Consensus::BIP9Deployment::ALWAYS_ACTIVE,
-            "mainnet DEPLOYMENT_SOQUOBSCURA must NOT be ALWAYS_ACTIVE at height " << h);
+            "mainnet DEPLOYMENT_JOTPRIVACY must NOT be ALWAYS_ACTIVE at height " << h);
         BOOST_CHECK_EQUAL(bp.nActivationHeight,
                           Consensus::BIP9Deployment::NOT_SCHEDULED);
         BOOST_CHECK(!Consensus::DeploymentActiveAtHeight(
-            h, consensus, Consensus::DEPLOYMENT_SOQUOBSCURA));
+            h, consensus, Consensus::DEPLOYMENT_JOTPRIVACY));
     }
 }
 

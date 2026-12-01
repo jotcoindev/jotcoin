@@ -11,7 +11,7 @@
 // honest case exercises the real producer and the real validator against each
 // other — the pair whose drift is the failure mode.
 //
-// Regtest posture: USDSOQ and BTCSOQ are active from height 0, so the attested
+// Regtest posture: USDJOT and BTCJOT are active from height 0, so the attested
 // set here is the fully-extended one. The activation BOUNDARY (v7 joining the
 // set) is pinned at module level in pat_attestation_tests; these tests pin the
 // block-level rule.

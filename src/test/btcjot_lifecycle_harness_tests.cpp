@@ -1,14 +1,14 @@
 // Copyright (c) 2026 Soqucoin Labs Inc.
 // Distributed under the MIT software license.
 //
-// btcsoq_lifecycle_harness_tests.cpp — REAL consensus-path proof of the
-// BTCSOQ money-path (Steps 2C/2D). Drives actual ConnectBlock / DisconnectBlock
+// btcjot_lifecycle_harness_tests.cpp — REAL consensus-path proof of the
+// BTCJOT money-path (Steps 2C/2D). Drives actual ConnectBlock / DisconnectBlock
 // through the validation engine on a regtest chain, with real ML-DSA-44
 // authority keypairs, exercising:
 //   * bootstrap MINT bound to a Bitcoin deposit (v9 marker + signed OP_RETURN
 //     op envelope + v8 output; supply counter moves; deposit recorded)
 //   * a plain v8 TRANSFER (non-authority, conserves value, spent via the
-//     audited v1 Dilithium path now that SCRIPT_VERIFY_BTCSOQ gates v8)
+//     audited v1 Dilithium path now that SCRIPT_VERIFY_BTCJOT gates v8)
 //   * an authority BURN (v8 input destroyed, release intent == burned sats,
 //     supply decremented)
 //   * reorg UNDO (supply reversal + minted-deposit erase so the same deposit
@@ -19,8 +19,8 @@
 // CreateNewBlock's dilithium-only coinbase rule is satisfied on regtest).
 
 #include "chainparams.h"
-#include "consensus/btcsoq.h"
-#include "consensus/usdsoq.h"     // ComputeAuthorityKeyHash, DILITHIUM_* sizes
+#include "consensus/btcjot.h"
+#include "consensus/usdjot.h"     // ComputeAuthorityKeyHash, DILITHIUM_* sizes
 #include "consensus/validation.h"
 #include "key.h"
 #include "miner.h"
@@ -45,10 +45,10 @@ extern "C" {
 
 namespace {
 
-static const int COINBASE_MATURITY_SOQ = 60 * 4;  // 240, regtest
+static const int COINBASE_MATURITY_JOT = 60 * 4;  // 240, regtest
 static const CAmount MINT_SATS = 1000000;          // above the UTXO-cost floor
 
-// Raw ML-DSA-44 keypair (matches CBTCSOQAuthority::VerifyAuthoritySignatures,
+// Raw ML-DSA-44 keypair (matches CBTCJOTAuthority::VerifyAuthoritySignatures,
 // which calls pqcrystals_dilithium2_ref_verify with an empty context).
 struct AuthKey {
     std::vector<uint8_t> pk, sk;
@@ -84,7 +84,7 @@ static CScript MakeV8Spk(const std::vector<unsigned char>& rawPubkey)
     return s;
 }
 
-// Confidential v4 — the "exotic input" a BTCSOQ transfer must refuse.
+// Confidential v4 — the "exotic input" a BTCJOT transfer must refuse.
 static CScript MakeV4Spk()
 {
     CScript s; s << OP_4 << std::vector<unsigned char>(32, 0x11);
@@ -99,7 +99,7 @@ static std::vector<unsigned char> Prefixed(const std::vector<unsigned char>& raw
     return out;
 }
 
-// OP_RETURN <[tag][payload]> — the signed BTCSOQ op envelope.
+// OP_RETURN <[tag][payload]> — the signed BTCJOT op envelope.
 static CScript MakeOpEnvelope(uint8_t tag, const std::vector<uint8_t>& payload)
 {
     std::vector<uint8_t> data; data.reserve(1 + payload.size());
@@ -119,7 +119,7 @@ static const uint256 OPBIND_RELEASE = uint256S(
 } // namespace
 
 // ---------------------------------------------------------------------------
-struct BTCSOQChainSetup : public TestingSetup {
+struct BTCJOTChainSetup : public TestingSetup {
     CKey coinbaseKey;
     CScript coinbaseSpk;
     std::vector<unsigned char> coinbasePk;
@@ -129,7 +129,7 @@ struct BTCSOQChainSetup : public TestingSetup {
     std::vector<std::vector<uint8_t>> authKeys;
     CScript markerSpk;
 
-    BTCSOQChainSetup() : TestingSetup(CBaseChainParams::REGTEST)
+    BTCJOTChainSetup() : TestingSetup(CBaseChainParams::REGTEST)
     {
         coinbaseKey.MakeNewKey(true);
         CPubKey pk = coinbaseKey.GetPubKey();
@@ -145,30 +145,30 @@ struct BTCSOQChainSetup : public TestingSetup {
         authKeys = {a0.pk, a1.pk, a2.pk};
         {
             LOCK(cs_main);
-            g_btcsoq_supply.Reset();
-            g_btcsoq_authority_outpoint.SetNull();
-            g_btcsoq_authority.Reset();   // never inherit a previous suite's authority
-            BOOST_REQUIRE(g_btcsoq_authority.Initialize(authKeys, 2));
+            g_btcjot_supply.Reset();
+            g_btcjot_authority_outpoint.SetNull();
+            g_btcjot_authority.Reset();   // never inherit a previous suite's authority
+            BOOST_REQUIRE(g_btcjot_authority.Initialize(authKeys, 2));
         }
         uint256 kh = ComputeAuthorityKeyHash(authKeys);
         markerSpk = CScript() << OP_9 << std::vector<unsigned char>(kh.begin(), kh.end());
         BOOST_REQUIRE_EQUAL(markerSpk.size(), 34u);
 
-        for (int i = 0; i < COINBASE_MATURITY_SOQ; i++) {
+        for (int i = 0; i < COINBASE_MATURITY_JOT; i++) {
             std::vector<CMutableTransaction> none;
             CBlock b = CreateAndProcessBlock(none, coinbaseSpk);
             coinbaseTxns.push_back(*b.vtx[0]);
         }
     }
 
-    ~BTCSOQChainSetup() {
+    ~BTCJOTChainSetup() {
         LOCK(cs_main);
-        g_btcsoq_supply.Reset();
-        g_btcsoq_authority_outpoint.SetNull();
+        g_btcjot_supply.Reset();
+        g_btcjot_authority_outpoint.SetNull();
         // Without this the authority stayed installed for every later suite, so
         // authority_skip_gate_tests' no-keyset default-deny passed alone and
         // failed in the full run. Link order must not decide test outcomes.
-        g_btcsoq_authority.Reset();
+        g_btcjot_authority.Reset();
     }
 
     CBlock CreateAndProcessBlock(const std::vector<CMutableTransaction>& txns, const CScript& spk)
@@ -316,22 +316,22 @@ struct BTCSOQChainSetup : public TestingSetup {
         }
 
         CScript v8spk = MakeV8Spk(recipientPk);
-        uint256 commit = ComputeBTCSOQRecipientCommitment(v8spk);
-        std::vector<uint8_t> payload = BuildBTCSOQMintPayload(btcTxid, btcVout, MINT_SATS, commit);
+        uint256 commit = ComputeBTCJOTRecipientCommitment(v8spk);
+        std::vector<uint8_t> payload = BuildBTCJOTMintPayload(btcTxid, btcVout, MINT_SATS, commit);
 
         tx.vout.push_back(CTxOut(0, markerSpk));                                  // v9 marker
         tx.vout.push_back(CTxOut(MINT_SATS, v8spk));                             // v8 mint
-        tx.vout.push_back(CTxOut(0, MakeOpEnvelope(BTCSOQ_OP_MINT, payload)));   // signed op
+        tx.vout.push_back(CTxOut(0, MakeOpEnvelope(BTCJOT_OP_MINT, payload)));   // signed op
         tx.vout.push_back(CTxOut(fund - 10000, coinbaseSpk));                    // JOT change
 
         if (prevMarker)
             SignV1(tx, 1, coinbaseSpk, fund, coinbaseKey, coinbasePk);  // fee witness (not verified; HasDilithium)
-        SignAuthority(tx, 0, BTCSOQ_OP_MINT);
+        SignAuthority(tx, 0, BTCJOT_OP_MINT);
         return tx;
     }
 
-    //! A FREEZE/UNFREEZE authority tx. Payload is the USDSOQ freeze layout
-    //! [op:1][txid:32][vout:4 LE] carried inside the BTCSOQ op envelope.
+    //! A FREEZE/UNFREEZE authority tx. Payload is the USDJOT freeze layout
+    //! [op:1][txid:32][vout:4 LE] carried inside the BTCJOT op envelope.
     //! Creates no v8 output, so it cannot trip the unbound-mint rule.
     CMutableTransaction BuildFreeze(const CTransaction& fundCoinbase, uint8_t freezeOp,
                                     const COutPoint& target, const COutPoint* prevMarker)
@@ -358,12 +358,12 @@ struct BTCSOQChainSetup : public TestingSetup {
         payload.push_back((uint8_t)((target.n >> 24) & 0xff));
 
         tx.vout.push_back(CTxOut(0, markerSpk));
-        tx.vout.push_back(CTxOut(0, MakeOpEnvelope(BTCSOQ_OP_FREEZE, payload)));
+        tx.vout.push_back(CTxOut(0, MakeOpEnvelope(BTCJOT_OP_FREEZE, payload)));
         tx.vout.push_back(CTxOut(fund - 10000, coinbaseSpk));
 
         if (prevMarker)
             SignV1(tx, 1, coinbaseSpk, fund, coinbaseKey, coinbasePk);
-        SignAuthority(tx, 0, BTCSOQ_OP_FREEZE);
+        SignAuthority(tx, 0, BTCJOT_OP_FREEZE);
         return tx;
     }
 
@@ -406,20 +406,20 @@ struct BTCSOQChainSetup : public TestingSetup {
             tx.vin.push_back(v8);
         }
 
-        std::vector<uint8_t> payload = BuildBTCSOQBurnPayload(OPBIND_RELEASE, burnSats);
+        std::vector<uint8_t> payload = BuildBTCJOTBurnPayload(OPBIND_RELEASE, burnSats);
         tx.vout.push_back(CTxOut(0, markerSpk));
-        tx.vout.push_back(CTxOut(0, MakeOpEnvelope(BTCSOQ_OP_BURN, payload)));
+        tx.vout.push_back(CTxOut(0, MakeOpEnvelope(BTCJOT_OP_BURN, payload)));
         tx.vout.push_back(CTxOut(fund - 10000, coinbaseSpk));
 
         SignV1(tx, 1, coinbaseSpk, fund, coinbaseKey, coinbasePk);
         if (spendV8)
             SignV1(tx, 2, MakeV8Spk(coinbasePk), v8Value, coinbaseKey, coinbasePk);
-        SignAuthority(tx, 0, BTCSOQ_OP_BURN);
+        SignAuthority(tx, 0, BTCJOT_OP_BURN);
         return tx;
     }
 };
 
-BOOST_FIXTURE_TEST_SUITE(btcsoq_lifecycle_harness_tests, BTCSOQChainSetup)
+BOOST_FIXTURE_TEST_SUITE(btcjot_lifecycle_harness_tests, BTCJOTChainSetup)
 
 // ---------------------------------------------------------------------------
 // The full happy-path lifecycle in one chain: MINT -> TRANSFER -> BURN.
@@ -436,12 +436,12 @@ BOOST_AUTO_TEST_CASE(mint_transfer_burn_lifecycle)
         "MINT block must connect");
     {
         LOCK(cs_main);
-        BOOST_CHECK_EQUAL(g_btcsoq_supply.Outstanding(), MINT_SATS);
-        BOOST_CHECK_EQUAL(g_btcsoq_supply.TotalMinted(), MINT_SATS);
-        BOOST_CHECK(pcoinsdbview->IsBTCSOQMinted(COutPoint(depositTxid, 0)));
-        // v8 UTXO exists and is a BTCSOQ holding.
+        BOOST_CHECK_EQUAL(g_btcjot_supply.Outstanding(), MINT_SATS);
+        BOOST_CHECK_EQUAL(g_btcjot_supply.TotalMinted(), MINT_SATS);
+        BOOST_CHECK(pcoinsdbview->IsBTCJOTMinted(COutPoint(depositTxid, 0)));
+        // v8 UTXO exists and is a BTCJOT holding.
         CCoins c; BOOST_REQUIRE(pcoinsTip->GetCoins(mintHash, c));
-        BOOST_CHECK(c.vout[1].IsBTCSOQ());
+        BOOST_CHECK(c.vout[1].IsBTCJOT());
         BOOST_CHECK_EQUAL(c.vout[1].nValue, MINT_SATS);
     }
 
@@ -467,9 +467,9 @@ BOOST_AUTO_TEST_CASE(mint_transfer_burn_lifecycle)
         "TRANSFER block must connect");
     {
         LOCK(cs_main);
-        BOOST_CHECK_EQUAL(g_btcsoq_supply.Outstanding(), MINT_SATS);  // transfers are supply-neutral
+        BOOST_CHECK_EQUAL(g_btcjot_supply.Outstanding(), MINT_SATS);  // transfers are supply-neutral
         CCoins c; BOOST_REQUIRE(pcoinsTip->GetCoins(xferHash, c));
-        BOOST_CHECK(c.vout[0].IsBTCSOQ());
+        BOOST_CHECK(c.vout[0].IsBTCJOT());
     }
 
     // ---- BURN (authority tx: spends prev marker + the v8, no v8 out, sats == v8 in) ----
@@ -481,9 +481,9 @@ BOOST_AUTO_TEST_CASE(mint_transfer_burn_lifecycle)
     CTxIn burnFee; burnFee.prevout = COutPoint(coinbaseTxns[2].GetHash(), 0);
     burnFee.nSequence = CTxIn::SEQUENCE_FINAL; burn.vin.push_back(burnFee);
     uint256 releaseHash = uint256S("re1ea5e00000000000000000000000000000000000000000000000000000c0de");
-    std::vector<uint8_t> burnPayload = BuildBTCSOQBurnPayload(releaseHash, MINT_SATS);
+    std::vector<uint8_t> burnPayload = BuildBTCJOTBurnPayload(releaseHash, MINT_SATS);
     burn.vout.push_back(CTxOut(0, markerSpk));                                       // continue chain
-    burn.vout.push_back(CTxOut(0, MakeOpEnvelope(BTCSOQ_OP_BURN, burnPayload)));      // signed op
+    burn.vout.push_back(CTxOut(0, MakeOpEnvelope(BTCJOT_OP_BURN, burnPayload)));      // signed op
     burn.vout.push_back(CTxOut(coinbaseTxns[2].vout[0].nValue - 10000, coinbaseSpk)); // JOT change
     // Every input needs a Dilithium witness to pass CheckTransaction's
     // HasDilithiumSignatures (context-free, runs before the authority
@@ -491,14 +491,14 @@ BOOST_AUTO_TEST_CASE(mint_transfer_burn_lifecycle)
     // v8/fee inputs, but the witnesses must be structurally present.
     SignV1(burn, 1, MakeV8Spk(newOwnerPk), MINT_SATS, newOwner, newOwnerPk);          // v8 being burned
     SignV1(burn, 2, coinbaseSpk, coinbaseTxns[2].vout[0].nValue, coinbaseKey, coinbasePk); // fee
-    SignAuthority(burn, 0, BTCSOQ_OP_BURN);  // authority witness on the marker-spending input
+    SignAuthority(burn, 0, BTCJOT_OP_BURN);  // authority witness on the marker-spending input
     CBlock bBurn = CreateAndProcessBlock({burn}, coinbaseSpk);
     BOOST_REQUIRE_MESSAGE(chainActive.Tip()->GetBlockHash() == bBurn.GetHash(),
         "BURN block must connect");
     {
         LOCK(cs_main);
-        BOOST_CHECK_EQUAL(g_btcsoq_supply.TotalBurned(), MINT_SATS);
-        BOOST_CHECK_EQUAL(g_btcsoq_supply.Outstanding(), 0);
+        BOOST_CHECK_EQUAL(g_btcjot_supply.TotalBurned(), MINT_SATS);
+        BOOST_CHECK_EQUAL(g_btcjot_supply.Outstanding(), 0);
     }
 }
 
@@ -514,8 +514,8 @@ BOOST_AUTO_TEST_CASE(reorg_undoes_mint_and_erases_deposit)
     BOOST_REQUIRE(chainActive.Tip()->GetBlockHash() == bMint.GetHash());
     {
         LOCK(cs_main);
-        BOOST_CHECK_EQUAL(g_btcsoq_supply.Outstanding(), MINT_SATS);
-        BOOST_CHECK(pcoinsdbview->IsBTCSOQMinted(COutPoint(depositTxid, 7)));
+        BOOST_CHECK_EQUAL(g_btcjot_supply.Outstanding(), MINT_SATS);
+        BOOST_CHECK(pcoinsdbview->IsBTCJOTMinted(COutPoint(depositTxid, 7)));
     }
 
     {
@@ -529,9 +529,9 @@ BOOST_AUTO_TEST_CASE(reorg_undoes_mint_and_erases_deposit)
     BOOST_REQUIRE(chainActive.Tip()->GetBlockHash() != bMint.GetHash());
     {
         LOCK(cs_main);
-        BOOST_CHECK_MESSAGE(g_btcsoq_supply.Outstanding() == 0,
+        BOOST_CHECK_MESSAGE(g_btcjot_supply.Outstanding() == 0,
             "reorg must UndoMint the supply");
-        BOOST_CHECK_MESSAGE(!pcoinsdbview->IsBTCSOQMinted(COutPoint(depositTxid, 7)),
+        BOOST_CHECK_MESSAGE(!pcoinsdbview->IsBTCJOTMinted(COutPoint(depositTxid, 7)),
             "reorg must erase the minted deposit so it can re-mint");
     }
 }
@@ -561,14 +561,14 @@ BOOST_AUTO_TEST_CASE(double_mint_rejected)
         "double-mint block must be rejected — tip unchanged");
     {
         LOCK(cs_main);
-        BOOST_CHECK_EQUAL(g_btcsoq_supply.TotalMinted(), MINT_SATS);  // only the first mint counted
+        BOOST_CHECK_EQUAL(g_btcjot_supply.TotalMinted(), MINT_SATS);  // only the first mint counted
     }
 }
 
 // ===========================================================================
 // REJECT-PATH COVERAGE (beads n1vf, r0vn).
 //
-// The three rejects below are REACHABLE — unlike the USDSOQ pair, nothing about
+// The three rejects below are REACHABLE — unlike the USDJOT pair, nothing about
 // them was dead — and until now none of these strings appeared anywhere under
 // src/test/ or qa/. Reachable and unexercised is not a lesser state than dead:
 // it is the state a dead rule is indistinguishable from, which is the whole
@@ -576,12 +576,12 @@ BOOST_AUTO_TEST_CASE(double_mint_rejected)
 // and asserts the exact string.
 // ===========================================================================
 
-// A non-authority tx cannot conjure BTCSOQ. v8 out > v8 in = 0, so the per-asset
-// conservation rule must reject it. This is the BTCSOQ mirror of
-// usdsoq_v7_conservation_harness_tests::v7_minted_from_soq_is_rejected, and the
+// A non-authority tx cannot conjure BTCJOT. v8 out > v8 in = 0, so the per-asset
+// conservation rule must reject it. This is the BTCJOT mirror of
+// usdjot_v7_conservation_harness_tests::v7_minted_from_jot_is_rejected, and the
 // property is load-bearing: without it, any miner could emit a v8 output from
 // ordinary JOT and create Bitcoin-backed supply with no deposit behind it.
-BOOST_AUTO_TEST_CASE(connectblock_rejects_btcsoq_minted_from_soq)
+BOOST_AUTO_TEST_CASE(connectblock_rejects_btcjot_minted_from_jot)
 {
     const CTransaction& cb = coinbaseTxns[0];
     const CAmount fund = cb.vout[0].nValue;
@@ -593,20 +593,20 @@ BOOST_AUTO_TEST_CASE(connectblock_rejects_btcsoq_minted_from_soq)
     tx.vout.push_back(CTxOut(fund - MINT_SATS - 10000, coinbaseSpk));    // JOT change
     SignV1(tx, 0, coinbaseSpk, fund, coinbaseKey, coinbasePk);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({tx}), "bad-txns-btcsoq-not-conserved");
+    BOOST_CHECK_EQUAL(RejectReasonFor({tx}), "bad-txns-btcjot-not-conserved");
 }
 
-// Input-type isolation: a BTCSOQ transfer may spend v8 inputs (the asset) and
+// Input-type isolation: a BTCJOT transfer may spend v8 inputs (the asset) and
 // transparent native-JOT inputs (the fee), nothing else. Here the tx CONSERVES
 // v8 exactly, so conservation cannot be what rejects it, and the only thing
-// wrong is the v7 USDSOQ input mixed in. Keeping the two assets from meeting in
+// wrong is the v7 USDJOT input mixed in. Keeping the two assets from meeting in
 // one transfer is what stops cross-asset accounting from ever being needed.
-BOOST_AUTO_TEST_CASE(connectblock_rejects_exotic_input_in_btcsoq_transfer)
+BOOST_AUTO_TEST_CASE(connectblock_rejects_exotic_input_in_btcjot_transfer)
 {
     const CAmount v8Val = MINT_SATS;
     COutPoint v8op = SeedCoin(MakeV8Spk(coinbasePk), v8Val, 0xb8);
-    // A CONFIDENTIAL v4 input is the exotic one to use here. A v7 USDSOQ input
-    // would trip the USDSOQ conservation rule first (v7 in, no v7 out) and the
+    // A CONFIDENTIAL v4 input is the exotic one to use here. A v7 USDJOT input
+    // would trip the USDJOT conservation rule first (v7 in, no v7 out) and the
     // test would pin the wrong string — it did exactly that on the first run.
     // v4 is native JOT by asset, so it is invisible to both conservation rules,
     // and the only thing it violates is the transparency half of the isolation
@@ -621,24 +621,24 @@ BOOST_AUTO_TEST_CASE(connectblock_rejects_exotic_input_in_btcsoq_transfer)
     // The v4 input still needs a witness ending in an ML-DSA pubkey, or
     // CheckTransaction's bad-txns-requires-dilithium fires before we ever reach
     // the isolation rule. The v4 program itself is anyone-can-spend while
-    // SoquObscura is dormant, so the signature is not what is being tested.
+    // JotPrivacy is dormant, so the signature is not what is being tested.
     SignV1(tx, 1, MakeV4Spk(), MINT_SATS, coinbaseKey, coinbasePk);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({tx}), "bad-txns-btcsoq-input-mismatch");
+    BOOST_CHECK_EQUAL(RejectReasonFor({tx}), "bad-txns-btcjot-input-mismatch");
 }
 
 // Authority operations must be fully transparent: the mint/burn boundary is
 // where supply is auditable, and a hidden amount there breaks the invariant
 // outright (GENIUS Act 4(a)(2)).
 //
-// SoquObscura is activated here so the confidential output is a real
+// JotPrivacy is activated here so the confidential output is a real
 // confidential output rather than a dormant anyone-can-spend shape. (Until
-// 2026-09 SOQ-ARCH-001 rejected every confidential output block-wide while
-// SoquObscura was dormant and would have shadowed this rule; it was retired
+// 2026-09 ARCH-001 rejected every confidential output block-wide while
+// JotPrivacy was dormant and would have shadowed this rule; it was retired
 // with the additive-asset genesis door.)
-BOOST_AUTO_TEST_CASE(connectblock_rejects_confidential_output_in_btcsoq_authority_tx)
+BOOST_AUTO_TEST_CASE(connectblock_rejects_confidential_output_in_btcjot_authority_tx)
 {
-    ScopedRegtestActivation on(Consensus::DEPLOYMENT_SOQUOBSCURA, 0);
+    ScopedRegtestActivation on(Consensus::DEPLOYMENT_JOTPRIVACY, 0);
 
     uint256 depositTxid = uint256S("bccc00000000000000000000000000000000000000000000000000000000dc04");
     CMutableTransaction mint = BuildMint(coinbaseTxns[1], depositTxid, 0, coinbasePk);
@@ -652,17 +652,17 @@ BOOST_AUTO_TEST_CASE(connectblock_rejects_confidential_output_in_btcsoq_authorit
     BOOST_REQUIRE(change.nValue > MINT_SATS);
     change.nValue -= MINT_SATS;
     mint.vout.push_back(CTxOut(MINT_SATS, v4spk));
-    SignAuthority(mint, 0, BTCSOQ_OP_MINT);
+    SignAuthority(mint, 0, BTCJOT_OP_MINT);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({mint}), "bad-btcsoq-authority-must-be-transparent");
+    BOOST_CHECK_EQUAL(RejectReasonFor({mint}), "bad-btcjot-authority-must-be-transparent");
 }
 
 // Reachability control for the case above: the SAME mint without the
 // confidential output must connect, so the rejection is the transparency rule
 // and not an artefact of the edit.
-BOOST_AUTO_TEST_CASE(transparent_btcsoq_authority_mint_is_accepted)
+BOOST_AUTO_TEST_CASE(transparent_btcjot_authority_mint_is_accepted)
 {
-    ScopedRegtestActivation on(Consensus::DEPLOYMENT_SOQUOBSCURA, 0);
+    ScopedRegtestActivation on(Consensus::DEPLOYMENT_JOTPRIVACY, 0);
 
     uint256 depositTxid = uint256S("bccc00000000000000000000000000000000000000000000000000000000dc05");
     CMutableTransaction mint = BuildMint(coinbaseTxns[2], depositTxid, 0, coinbasePk);
@@ -672,11 +672,11 @@ BOOST_AUTO_TEST_CASE(transparent_btcsoq_authority_mint_is_accepted)
 }
 
 // ---------------------------------------------------------------------------
-// FREEZE RULES (bead btcsoq-freeze-pins). These three rejections were added to
-// restore symmetry with USDSOQ after the first freeze pass fixed only one of
-// the two sibling subsystems. Same five-case shape as usdsoq_freeze_rules_tests.
+// FREEZE RULES (bead btcjot-freeze-pins). These three rejections were added to
+// restore symmetry with USDJOT after the first freeze pass fixed only one of
+// the two sibling subsystems. Same five-case shape as usdjot_freeze_rules_tests.
 //
-// bad-btcsoq-freeze-dead-target was FAIL-OPEN: a freeze naming something that is
+// bad-btcjot-freeze-dead-target was FAIL-OPEN: a freeze naming something that is
 // not a live v8 UTXO was skipped with a log line, so the issuer believed a coin
 // was frozen when consensus had ignored the op. The two redundancy rules exist
 // because DisconnectBlock inverts freeze ops blindly with no record of prior
@@ -689,7 +689,7 @@ BOOST_AUTO_TEST_CASE(transparent_btcsoq_authority_mint_is_accepted)
 static const uint256 FREEZE_DEPOSIT = uint256S(
     "bccc00000000000000000000000000000000000000000000000000000000f001");
 
-BOOST_AUTO_TEST_CASE(freezing_a_live_btcsoq_utxo_is_accepted)
+BOOST_AUTO_TEST_CASE(freezing_a_live_btcjot_utxo_is_accepted)
 {
     CMutableTransaction mint = BuildMint(coinbaseTxns[0], FREEZE_DEPOSIT, 0, coinbasePk);
     CBlock bm = CreateAndProcessBlock({mint}, coinbaseSpk);
@@ -701,7 +701,7 @@ BOOST_AUTO_TEST_CASE(freezing_a_live_btcsoq_utxo_is_accepted)
         "control: freezing a live v8 UTXO must connect");
 }
 
-BOOST_AUTO_TEST_CASE(freezing_a_dead_btcsoq_target_is_rejected_by_name)
+BOOST_AUTO_TEST_CASE(freezing_a_dead_btcjot_target_is_rejected_by_name)
 {
     CMutableTransaction mint = BuildMint(coinbaseTxns[0], FREEZE_DEPOSIT, 0, coinbasePk);
     CBlock bm = CreateAndProcessBlock({mint}, coinbaseSpk);
@@ -710,10 +710,10 @@ BOOST_AUTO_TEST_CASE(freezing_a_dead_btcsoq_target_is_rejected_by_name)
     COutPoint marker(mint.GetHash(), 0);
     COutPoint ghost(uint256S("00000000000000000000000000000000000000000000000000000000deadbeef"), 0);
     CMutableTransaction fz = BuildFreeze(coinbaseTxns[1], FREEZE_OP_FREEZE, ghost, &marker);
-    BOOST_CHECK_EQUAL(RejectReasonFor({fz}), "bad-btcsoq-freeze-dead-target");
+    BOOST_CHECK_EQUAL(RejectReasonFor({fz}), "bad-btcjot-freeze-dead-target");
 }
 
-BOOST_AUTO_TEST_CASE(refreezing_a_frozen_btcsoq_outpoint_is_rejected_by_name)
+BOOST_AUTO_TEST_CASE(refreezing_a_frozen_btcjot_outpoint_is_rejected_by_name)
 {
     CMutableTransaction mint = BuildMint(coinbaseTxns[0], FREEZE_DEPOSIT, 0, coinbasePk);
     CBlock bm = CreateAndProcessBlock({mint}, coinbaseSpk);
@@ -727,10 +727,10 @@ BOOST_AUTO_TEST_CASE(refreezing_a_frozen_btcsoq_outpoint_is_rejected_by_name)
 
     COutPoint m2(fz1.GetHash(), 0);
     CMutableTransaction fz2 = BuildFreeze(coinbaseTxns[2], FREEZE_OP_FREEZE, v8, &m2);
-    BOOST_CHECK_EQUAL(RejectReasonFor({fz2}), "bad-btcsoq-freeze-redundant");
+    BOOST_CHECK_EQUAL(RejectReasonFor({fz2}), "bad-btcjot-freeze-redundant");
 }
 
-BOOST_AUTO_TEST_CASE(unfreezing_a_non_frozen_btcsoq_outpoint_is_rejected_by_name)
+BOOST_AUTO_TEST_CASE(unfreezing_a_non_frozen_btcjot_outpoint_is_rejected_by_name)
 {
     CMutableTransaction mint = BuildMint(coinbaseTxns[0], FREEZE_DEPOSIT, 0, coinbasePk);
     CBlock bm = CreateAndProcessBlock({mint}, coinbaseSpk);
@@ -738,13 +738,13 @@ BOOST_AUTO_TEST_CASE(unfreezing_a_non_frozen_btcsoq_outpoint_is_rejected_by_name
 
     COutPoint marker(mint.GetHash(), 0), v8(mint.GetHash(), 1);
     CMutableTransaction uz = BuildFreeze(coinbaseTxns[1], FREEZE_OP_UNFREEZE, v8, &marker);
-    BOOST_CHECK_EQUAL(RejectReasonFor({uz}), "bad-btcsoq-unfreeze-redundant");
+    BOOST_CHECK_EQUAL(RejectReasonFor({uz}), "bad-btcjot-unfreeze-redundant");
 }
 
 // Not optional. Guards against the redundancy rules hardening into "an outpoint
 // may only ever be frozen once", which would be a different bug wearing the
 // same shape.
-BOOST_AUTO_TEST_CASE(btcsoq_freeze_unfreeze_freeze_round_trip_is_accepted)
+BOOST_AUTO_TEST_CASE(btcjot_freeze_unfreeze_freeze_round_trip_is_accepted)
 {
     CMutableTransaction mint = BuildMint(coinbaseTxns[0], FREEZE_DEPOSIT, 0, coinbasePk);
     CBlock bm = CreateAndProcessBlock({mint}, coinbaseSpk);
@@ -771,12 +771,12 @@ BOOST_AUTO_TEST_CASE(btcsoq_freeze_unfreeze_freeze_round_trip_is_accepted)
 // ===========================================================================
 // AUTHORITY-SIGNATURE REJECT PATHS.
 //
-// bad-btcsoq-authority-sig, bad-btcsoq-tag-mismatch, bad-btcsoq-missing-op,
-// bad-btcsoq-unbound-mint and bad-btcsoq-unbound-burn. The cases above this
+// bad-btcjot-authority-sig, bad-btcjot-tag-mismatch, bad-btcjot-missing-op,
+// bad-btcjot-unbound-mint and bad-btcjot-unbound-burn. The cases above this
 // block all sign with the real authority; these drive a wrong or missing
 // signature and assert the exact reject string.
 //
-// bad-btcsoq-authority-sig is emitted at several sites, so asserting the string
+// bad-btcjot-authority-sig is emitted at several sites, so asserting the string
 // alone does not say which rule ran. In ConnectBlock the sites are, in the
 // order a transaction meets them: the marker prevout unavailable in both the
 // view and the block undo; a null witness on the authority input; an empty
@@ -792,7 +792,7 @@ static const uint256 AUTHSIG_DEPOSIT_A = uint256S(
 static const uint256 AUTHSIG_DEPOSIT_B = uint256S(
     "bccc00000000000000000000000000000000000000000000000000000000a002");
 
-BOOST_AUTO_TEST_CASE(chained_btcsoq_mint_signed_by_outsiders_is_rejected)
+BOOST_AUTO_TEST_CASE(chained_btcjot_mint_signed_by_outsiders_is_rejected)
 {
     CMutableTransaction m1 = BuildMint(coinbaseTxns[0], AUTHSIG_DEPOSIT_A, 0, coinbasePk);
     const uint256 m1Hash = CTransaction(m1).GetHash();
@@ -810,14 +810,14 @@ BOOST_AUTO_TEST_CASE(chained_btcsoq_mint_signed_by_outsiders_is_rejected)
         CTransaction ctx(m2);
         uint256 h = SignatureHash(markerSpk, ctx, 0, SIGHASH_ALL, CAmount(0),
                                   SIGVERSION_WITNESS_V0, nullptr);
-        BuildAuthorityWitnessStack(m2.vin[0].scriptWitness.stack, BTCSOQ_OP_MINT,
+        BuildAuthorityWitnessStack(m2.vin[0].scriptWitness.stack, BTCJOT_OP_MINT,
                                    AuthSign(h, out0.sk), AuthSign(h, out1.sk));
     }
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcsoq-authority-sig");
+    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcjot-authority-sig");
 }
 
-BOOST_AUTO_TEST_CASE(chained_btcsoq_mint_below_threshold_is_rejected)
+BOOST_AUTO_TEST_CASE(chained_btcjot_mint_below_threshold_is_rejected)
 {
     CMutableTransaction m1 = BuildMint(coinbaseTxns[0], AUTHSIG_DEPOSIT_A, 0, coinbasePk);
     const uint256 m1Hash = CTransaction(m1).GetHash();
@@ -833,12 +833,12 @@ BOOST_AUTO_TEST_CASE(chained_btcsoq_mint_below_threshold_is_rejected)
     // threshold of two.
     m2.vin[0].scriptWitness.stack[5] = std::vector<unsigned char>{0x00};
     BOOST_REQUIRE_EQUAL(
-        ExtractBTCSOQWitnessSignatures(m2.vin[0].scriptWitness.stack).size(), 1u);
+        ExtractBTCJOTWitnessSignatures(m2.vin[0].scriptWitness.stack).size(), 1u);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcsoq-authority-sig");
+    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcjot-authority-sig");
 }
 
-// THE NULL-WITNESS ARM. ConnectBlock rejects a BTCSOQ authority transaction
+// THE NULL-WITNESS ARM. ConnectBlock rejects a BTCJOT authority transaction
 // whose authority input carries no witness ("has no witness on authority
 // input"). Which rule rejects such a transaction depends on what
 // CheckTransaction does with it first.
@@ -854,7 +854,7 @@ BOOST_AUTO_TEST_CASE(chained_btcsoq_mint_below_threshold_is_rejected)
 //                            runs and the null-witness arm rejects
 //
 // Both cases are kept, and each asserts the string it produces.
-BOOST_AUTO_TEST_CASE(chained_btcsoq_mint_with_no_witness_on_the_authority_input_dies_earlier)
+BOOST_AUTO_TEST_CASE(chained_btcjot_mint_with_no_witness_on_the_authority_input_dies_earlier)
 {
     CMutableTransaction m1 = BuildMint(coinbaseTxns[0], AUTHSIG_DEPOSIT_A, 0, coinbasePk);
     const uint256 m1Hash = CTransaction(m1).GetHash();
@@ -879,7 +879,7 @@ BOOST_AUTO_TEST_CASE(chained_btcsoq_mint_with_no_witness_on_the_authority_input_
 // The same transaction with a 0x00-leading scriptSig push, so CheckTransaction
 // passes and the null-witness arm is reached. Emit site: "has no witness on
 // authority input".
-BOOST_AUTO_TEST_CASE(chained_btcsoq_mint_with_a_scriptsig_in_place_of_the_authority_witness_is_rejected)
+BOOST_AUTO_TEST_CASE(chained_btcjot_mint_with_a_scriptsig_in_place_of_the_authority_witness_is_rejected)
 {
     CMutableTransaction m1 = BuildMint(coinbaseTxns[0], AUTHSIG_DEPOSIT_A, 0, coinbasePk);
     const uint256 m1Hash = CTransaction(m1).GetHash();
@@ -897,21 +897,21 @@ BOOST_AUTO_TEST_CASE(chained_btcsoq_mint_with_a_scriptsig_in_place_of_the_author
         "the scriptSig fallback must be satisfied, or this case degenerates "
         "into the bad-txns-requires-dilithium case above");
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcsoq-authority-sig");
+    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcjot-authority-sig");
 }
 
 // The third emit site: a witness that survives extraction with zero signatures.
-// ExtractBTCSOQWitnessSignatures selects items of exactly DILITHIUM_SIG_SIZE
+// ExtractBTCJOTWitnessSignatures selects items of exactly DILITHIUM_SIG_SIZE
 // from indices [4, size-1), so a six-item stack carrying the correct op tag and
 // no 2420-byte item passes the tag check and arrives at the verifier empty.
 // Emit site: "has no signatures in witness". Distinct from the below-threshold
 // case, which keeps one real signature and reaches M-of-N verification.
 //
 // Removing the empty-signature guard does not fail this case:
-// CBTCSOQAuthority::VerifyAuthoritySignatures rejects an empty set itself, one
+// CBTCJOTAuthority::VerifyAuthoritySignatures rejects an empty set itself, one
 // site later, with the same string. The case is kept because it pins that the
 // input shape is rejected and that the verifier is not vacuous on an empty set.
-BOOST_AUTO_TEST_CASE(chained_btcsoq_mint_with_no_extractable_signatures_is_rejected)
+BOOST_AUTO_TEST_CASE(chained_btcjot_mint_with_no_extractable_signatures_is_rejected)
 {
     CMutableTransaction m1 = BuildMint(coinbaseTxns[0], AUTHSIG_DEPOSIT_A, 0, coinbasePk);
     const uint256 m1Hash = CTransaction(m1).GetHash();
@@ -925,20 +925,20 @@ BOOST_AUTO_TEST_CASE(chained_btcsoq_mint_with_no_extractable_signatures_is_rejec
     std::vector<std::vector<unsigned char>> stack;
     stack.push_back(std::vector<unsigned char>{0x00});             // [0] payout_sig
     stack.push_back(std::vector<unsigned char>{0x00});             // [1] payout_pk
-    stack.push_back(std::vector<unsigned char>{BTCSOQ_OP_MINT});   // [2] op tag
+    stack.push_back(std::vector<unsigned char>{BTCJOT_OP_MINT});   // [2] op tag
     stack.push_back(std::vector<unsigned char>{0x00});             // [3] payload
     stack.push_back(std::vector<unsigned char>{0x00});             // [4] not a sig
     stack.push_back(std::vector<unsigned char>{0x00});             // [5] authority_set
     m2.vin[0].scriptWitness.stack = stack;
 
-    // The tag check must pass, or this case asserts bad-btcsoq-tag-mismatch and
+    // The tag check must pass, or this case asserts bad-btcjot-tag-mismatch and
     // never reaches the extractor.
-    BOOST_REQUIRE_EQUAL(GetBTCSOQWitnessTag(m2.vin[0].scriptWitness.stack),
-                        BTCSOQ_OP_MINT);
+    BOOST_REQUIRE_EQUAL(GetBTCJOTWitnessTag(m2.vin[0].scriptWitness.stack),
+                        BTCJOT_OP_MINT);
     BOOST_REQUIRE_EQUAL(
-        ExtractBTCSOQWitnessSignatures(m2.vin[0].scriptWitness.stack).size(), 0u);
+        ExtractBTCJOTWitnessSignatures(m2.vin[0].scriptWitness.stack).size(), 0u);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcsoq-authority-sig");
+    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcjot-authority-sig");
 }
 
 // bad-txns-dual-authority-marker. Each marker grants its own asset's ex-nihilo
@@ -957,18 +957,18 @@ BOOST_AUTO_TEST_CASE(an_authority_tx_carrying_both_asset_markers_is_rejected)
     CMutableTransaction m2 =
         BuildMint(coinbaseTxns[1], AUTHSIG_DEPOSIT_B, 1, coinbasePk, &marker);
 
-    // Splice a USDSOQ v5 marker in beside the BTCSOQ v9 one, funded from change.
+    // Splice a USDJOT v5 marker in beside the BTCJOT v9 one, funded from change.
     uint256 kh;
     CSHA256().Write(coinbasePk.data(), coinbasePk.size()).Finalize(kh.begin());
     CScript v5spk = CScript() << OP_5 << std::vector<unsigned char>(kh.begin(), kh.end());
     m2.vout.back().nValue -= 10000;
     m2.vout.push_back(CTxOut(10000, v5spk));
-    ReSignChainedAuthority(m2, coinbaseTxns[1], BTCSOQ_OP_MINT);
+    ReSignChainedAuthority(m2, coinbaseTxns[1], BTCJOT_OP_MINT);
 
     BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-txns-dual-authority-marker");
 }
 
-BOOST_AUTO_TEST_CASE(btcsoq_witness_tag_must_match_the_signed_op_tag)
+BOOST_AUTO_TEST_CASE(btcjot_witness_tag_must_match_the_signed_op_tag)
 {
     CMutableTransaction m1 = BuildMint(coinbaseTxns[0], AUTHSIG_DEPOSIT_A, 0, coinbasePk);
     const uint256 m1Hash = CTransaction(m1).GetHash();
@@ -982,12 +982,12 @@ BOOST_AUTO_TEST_CASE(btcsoq_witness_tag_must_match_the_signed_op_tag)
     // The signed OP_RETURN still says MINT. Only the unsigned witness tag moves,
     // which is the whole reason the equality check exists: the witness is not
     // sighash-covered and is malleable in flight.
-    m2.vin[0].scriptWitness.stack[2] = std::vector<unsigned char>{BTCSOQ_OP_FREEZE};
+    m2.vin[0].scriptWitness.stack[2] = std::vector<unsigned char>{BTCJOT_OP_FREEZE};
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcsoq-tag-mismatch");
+    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcjot-tag-mismatch");
 }
 
-BOOST_AUTO_TEST_CASE(btcsoq_authority_tx_without_an_op_envelope_is_rejected)
+BOOST_AUTO_TEST_CASE(btcjot_authority_tx_without_an_op_envelope_is_rejected)
 {
     CMutableTransaction m1 = BuildMint(coinbaseTxns[0], AUTHSIG_DEPOSIT_A, 0, coinbasePk);
     const uint256 m1Hash = CTransaction(m1).GetHash();
@@ -1004,14 +1004,14 @@ BOOST_AUTO_TEST_CASE(btcsoq_authority_tx_without_an_op_envelope_is_rejected)
     // Re-sign: removing an output changes the SIGHASH_ALL sighash for the fee
     // input as well as the authority input, and an authority-sig rejection
     // would then shadow the missing-op rule.
-    ReSignChainedAuthority(m2, coinbaseTxns[1], BTCSOQ_OP_MINT);
+    ReSignChainedAuthority(m2, coinbaseTxns[1], BTCJOT_OP_MINT);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcsoq-missing-op");
+    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcjot-missing-op");
 }
 
 // Asset flows must match the signed op: v8 outputs may only be created under
 // MINT. Here a FREEZE-tagged authority tx carries a v8 output.
-BOOST_AUTO_TEST_CASE(btcsoq_v8_output_under_a_non_mint_op_is_rejected)
+BOOST_AUTO_TEST_CASE(btcjot_v8_output_under_a_non_mint_op_is_rejected)
 {
     CMutableTransaction m1 = BuildMint(coinbaseTxns[0], AUTHSIG_DEPOSIT_A, 0, coinbasePk);
     const uint256 m1Hash = CTransaction(m1).GetHash();
@@ -1026,19 +1026,19 @@ BOOST_AUTO_TEST_CASE(btcsoq_v8_output_under_a_non_mint_op_is_rejected)
     BOOST_REQUIRE_EQUAL(fz.vout.size(), 3u);
     fz.vout.back().nValue -= MINT_SATS;
     fz.vout.push_back(CTxOut(MINT_SATS, MakeV8Spk(coinbasePk)));
-    ReSignChainedAuthority(fz, coinbaseTxns[1], BTCSOQ_OP_FREEZE);
+    ReSignChainedAuthority(fz, coinbaseTxns[1], BTCJOT_OP_FREEZE);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({fz}), "bad-btcsoq-unbound-mint");
+    BOOST_CHECK_EQUAL(RejectReasonFor({fz}), "bad-btcjot-unbound-mint");
 }
 
 // ===========================================================================
 // MINT/BURN OP-BINDING REJECT PATHS. The rules that bind a mint to a Bitcoin
 // deposit and a burn to a release intent.
 //
-// bad-btcsoq-mint-payload and bad-btcsoq-burn-payload are reached only through
-// the amount field. ParseBTCSOQAuthorityOp requires the OP_RETURN push to be
-// exactly 1 + BTCSOQOpPayloadLen(tag) bytes, so a length malformation is
-// reported as bad-btcsoq-missing-op before the op-specific parse runs. The two
+// bad-btcjot-mint-payload and bad-btcjot-burn-payload are reached only through
+// the amount field. ParseBTCJOTAuthorityOp requires the OP_RETURN push to be
+// exactly 1 + BTCJOTOpPayloadLen(tag) bytes, so a length malformation is
+// reported as bad-btcjot-missing-op before the op-specific parse runs. The two
 // payload cases below therefore drive the sats field rather than truncating
 // the payload, which would assert the wrong rule.
 // ===========================================================================
@@ -1047,7 +1047,7 @@ BOOST_AUTO_TEST_CASE(btcsoq_v8_output_under_a_non_mint_op_is_rejected)
 // ---- MINT binding ---------------------------------------------------------
 
 // The envelope length check passes and the amount field does not: sats == 0.
-BOOST_AUTO_TEST_CASE(btcsoq_mint_payload_with_a_non_positive_amount_is_rejected)
+BOOST_AUTO_TEST_CASE(btcjot_mint_payload_with_a_non_positive_amount_is_rejected)
 {
     const uint256 m1 = SeedAuthorityChain(coinbaseTxns[0], OPBIND_DEPOSIT_A);
     COutPoint marker(m1, 0);
@@ -1055,18 +1055,18 @@ BOOST_AUTO_TEST_CASE(btcsoq_mint_payload_with_a_non_positive_amount_is_rejected)
     CMutableTransaction m2 =
         BuildMint(coinbaseTxns[1], OPBIND_DEPOSIT_B, 1, coinbasePk, &marker);
 
-    std::vector<uint8_t> zeroSats = BuildBTCSOQMintPayload(
-        OPBIND_DEPOSIT_B, 1, 0, ComputeBTCSOQRecipientCommitment(MakeV8Spk(coinbasePk)));
-    BOOST_REQUIRE_EQUAL(zeroSats.size(), BTCSOQ_MINT_PAYLOAD_LEN);
-    m2.vout[2] = CTxOut(0, MakeOpEnvelope(BTCSOQ_OP_MINT, zeroSats));
-    ReSignChainedAuthority(m2, coinbaseTxns[1], BTCSOQ_OP_MINT);
+    std::vector<uint8_t> zeroSats = BuildBTCJOTMintPayload(
+        OPBIND_DEPOSIT_B, 1, 0, ComputeBTCJOTRecipientCommitment(MakeV8Spk(coinbasePk)));
+    BOOST_REQUIRE_EQUAL(zeroSats.size(), BTCJOT_MINT_PAYLOAD_LEN);
+    m2.vout[2] = CTxOut(0, MakeOpEnvelope(BTCJOT_OP_MINT, zeroSats));
+    ReSignChainedAuthority(m2, coinbaseTxns[1], BTCJOT_OP_MINT);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcsoq-mint-payload");
+    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcjot-mint-payload");
 }
 
 // One deposit backs exactly one v8 output. A second v8 output would let one
 // attested deposit mint twice its sats in a single transaction.
-BOOST_AUTO_TEST_CASE(btcsoq_mint_with_two_v8_outputs_is_rejected)
+BOOST_AUTO_TEST_CASE(btcjot_mint_with_two_v8_outputs_is_rejected)
 {
     const uint256 m1 = SeedAuthorityChain(coinbaseTxns[0], OPBIND_DEPOSIT_A);
     COutPoint marker(m1, 0);
@@ -1075,13 +1075,13 @@ BOOST_AUTO_TEST_CASE(btcsoq_mint_with_two_v8_outputs_is_rejected)
         BuildMint(coinbaseTxns[1], OPBIND_DEPOSIT_B, 1, coinbasePk, &marker);
     m2.vout.back().nValue -= MINT_SATS;   // fund the extra output out of the JOT change
     m2.vout.push_back(CTxOut(MINT_SATS, MakeV8Spk(coinbasePk)));
-    ReSignChainedAuthority(m2, coinbaseTxns[1], BTCSOQ_OP_MINT);
+    ReSignChainedAuthority(m2, coinbaseTxns[1], BTCJOT_OP_MINT);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcsoq-mint-outputs");
+    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcjot-mint-outputs");
 }
 
 // The minted amount must equal the attested deposit, to the base unit.
-BOOST_AUTO_TEST_CASE(btcsoq_mint_output_value_must_equal_the_attested_deposit)
+BOOST_AUTO_TEST_CASE(btcjot_mint_output_value_must_equal_the_attested_deposit)
 {
     const uint256 m1 = SeedAuthorityChain(coinbaseTxns[0], OPBIND_DEPOSIT_A);
     COutPoint marker(m1, 0);
@@ -1089,14 +1089,14 @@ BOOST_AUTO_TEST_CASE(btcsoq_mint_output_value_must_equal_the_attested_deposit)
     CMutableTransaction m2 =
         BuildMint(coinbaseTxns[1], OPBIND_DEPOSIT_B, 1, coinbasePk, &marker);
     m2.vout[1].nValue = MINT_SATS + 1;   // the payload still commits MINT_SATS
-    ReSignChainedAuthority(m2, coinbaseTxns[1], BTCSOQ_OP_MINT);
+    ReSignChainedAuthority(m2, coinbaseTxns[1], BTCJOT_OP_MINT);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcsoq-mint-amount");
+    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcjot-mint-amount");
 }
 
 // The recipient commitment is what stops an authority signature from being
 // replayed to a different recipient, so redirecting the v8 output must fail.
-BOOST_AUTO_TEST_CASE(btcsoq_mint_recipient_must_match_the_signed_commitment)
+BOOST_AUTO_TEST_CASE(btcjot_mint_recipient_must_match_the_signed_commitment)
 {
     const uint256 m1 = SeedAuthorityChain(coinbaseTxns[0], OPBIND_DEPOSIT_A);
     COutPoint marker(m1, 0);
@@ -1110,15 +1110,15 @@ BOOST_AUTO_TEST_CASE(btcsoq_mint_recipient_must_match_the_signed_commitment)
     std::vector<unsigned char> thiefPk(thiefPub.begin(), thiefPub.end());
     BOOST_REQUIRE_EQUAL(thiefPk.size(), 1312u);
     m2.vout[1].scriptPubKey = MakeV8Spk(thiefPk);   // value unchanged, so only the commitment can reject
-    ReSignChainedAuthority(m2, coinbaseTxns[1], BTCSOQ_OP_MINT);
+    ReSignChainedAuthority(m2, coinbaseTxns[1], BTCJOT_OP_MINT);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcsoq-mint-recipient");
+    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcjot-mint-recipient");
 }
 
 // Anti-replay, PERSISTED arm: the deposit is already in the minted set on disk.
 // The existing double_mint_rejected case asserts only that the tip did not move,
 // which passes for the wrong reject as readily as for the right one.
-BOOST_AUTO_TEST_CASE(btcsoq_double_mint_is_rejected_by_name)
+BOOST_AUTO_TEST_CASE(btcjot_double_mint_is_rejected_by_name)
 {
     const uint256 m1 = SeedAuthorityChain(coinbaseTxns[0], OPBIND_DEPOSIT_A);
     COutPoint marker(m1, 0);
@@ -1126,7 +1126,7 @@ BOOST_AUTO_TEST_CASE(btcsoq_double_mint_is_rejected_by_name)
     CMutableTransaction m2 =
         BuildMint(coinbaseTxns[1], OPBIND_DEPOSIT_A, 0, coinbasePk, &marker);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcsoq-double-mint");
+    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcjot-double-mint");
 }
 
 // Anti-replay, IN-BLOCK arm: neither mint is on disk yet, so only the
@@ -1139,43 +1139,43 @@ BOOST_AUTO_TEST_CASE(two_mints_of_one_deposit_in_the_same_block_are_rejected)
     CMutableTransaction m2 =
         BuildMint(coinbaseTxns[1], OPBIND_DEPOSIT_A, 0, coinbasePk, &marker);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({m1, m2}), "bad-btcsoq-double-mint");
+    BOOST_CHECK_EQUAL(RejectReasonFor({m1, m2}), "bad-btcjot-double-mint");
 }
 
 // ---- BURN binding ---------------------------------------------------------
 
 // Same narrow window as the mint payload: correctly sized, sats == 0.
-BOOST_AUTO_TEST_CASE(btcsoq_burn_payload_with_a_non_positive_amount_is_rejected)
+BOOST_AUTO_TEST_CASE(btcjot_burn_payload_with_a_non_positive_amount_is_rejected)
 {
     const uint256 m1 = SeedAuthorityChain(coinbaseTxns[0], OPBIND_DEPOSIT_A);
     CMutableTransaction bn = BuildBurn(coinbaseTxns[1], m1, /*burnSats=*/0,
                                        /*spendV8=*/true);
-    BOOST_CHECK_EQUAL(RejectReasonFor({bn}), "bad-btcsoq-burn-payload");
+    BOOST_CHECK_EQUAL(RejectReasonFor({bn}), "bad-btcjot-burn-payload");
 }
 
 // A BURN that destroys nothing. Without this rule the authority could record a
 // release intent on Bitcoin against no burned supply at all.
-BOOST_AUTO_TEST_CASE(btcsoq_burn_with_no_v8_inputs_is_rejected)
+BOOST_AUTO_TEST_CASE(btcjot_burn_with_no_v8_inputs_is_rejected)
 {
     const uint256 m1 = SeedAuthorityChain(coinbaseTxns[0], OPBIND_DEPOSIT_A);
     CMutableTransaction bn = BuildBurn(coinbaseTxns[1], m1, MINT_SATS,
                                        /*spendV8=*/false);
-    BOOST_CHECK_EQUAL(RejectReasonFor({bn}), "bad-btcsoq-burn-empty");
+    BOOST_CHECK_EQUAL(RejectReasonFor({bn}), "bad-btcjot-burn-empty");
 }
 
 // The signed release intent must equal the consensus burn, so the gateway can
 // never be told to release more than was destroyed.
-BOOST_AUTO_TEST_CASE(btcsoq_burn_intent_must_equal_the_v8_input_sum)
+BOOST_AUTO_TEST_CASE(btcjot_burn_intent_must_equal_the_v8_input_sum)
 {
     const uint256 m1 = SeedAuthorityChain(coinbaseTxns[0], OPBIND_DEPOSIT_A);
     CMutableTransaction bn = BuildBurn(coinbaseTxns[1], m1, MINT_SATS - 1,
                                        /*spendV8=*/true);
-    BOOST_CHECK_EQUAL(RejectReasonFor({bn}), "bad-btcsoq-burn-amount");
+    BOOST_CHECK_EQUAL(RejectReasonFor({bn}), "bad-btcjot-burn-amount");
 }
 
 // Asset flows must match the signed op in the other direction too: v8 inputs
 // may only be spent under BURN. Here a FREEZE-tagged authority tx spends one.
-BOOST_AUTO_TEST_CASE(btcsoq_v8_inputs_under_a_non_burn_op_are_rejected)
+BOOST_AUTO_TEST_CASE(btcjot_v8_inputs_under_a_non_burn_op_are_rejected)
 {
     const uint256 m1 = SeedAuthorityChain(coinbaseTxns[0], OPBIND_DEPOSIT_A);
     COutPoint marker(m1, 0), v8(m1, 1);
@@ -1184,9 +1184,9 @@ BOOST_AUTO_TEST_CASE(btcsoq_v8_inputs_under_a_non_burn_op_are_rejected)
     CTxIn in; in.prevout = v8; in.nSequence = CTxIn::SEQUENCE_FINAL;
     fz.vin.push_back(in);   // vin[2] = the minted v8, spent under FREEZE
     SignV1(fz, 2, MakeV8Spk(coinbasePk), MINT_SATS, coinbaseKey, coinbasePk);
-    ReSignChainedAuthority(fz, coinbaseTxns[1], BTCSOQ_OP_FREEZE);
+    ReSignChainedAuthority(fz, coinbaseTxns[1], BTCJOT_OP_FREEZE);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({fz}), "bad-btcsoq-unbound-burn");
+    BOOST_CHECK_EQUAL(RejectReasonFor({fz}), "bad-btcjot-unbound-burn");
 }
 
 // ---- FREEZE binding -------------------------------------------------------
@@ -1194,19 +1194,19 @@ BOOST_AUTO_TEST_CASE(btcsoq_v8_inputs_under_a_non_burn_op_are_rejected)
 // The freeze op byte inside the envelope is not the envelope tag, and only
 // FREEZE/UNFREEZE are defined. An unknown byte must not fall through to a
 // default action on a live outpoint.
-BOOST_AUTO_TEST_CASE(btcsoq_freeze_with_an_unknown_op_byte_is_rejected)
+BOOST_AUTO_TEST_CASE(btcjot_freeze_with_an_unknown_op_byte_is_rejected)
 {
     const uint256 m1 = SeedAuthorityChain(coinbaseTxns[0], OPBIND_DEPOSIT_A);
     COutPoint marker(m1, 0), v8(m1, 1);
 
     CMutableTransaction fz = BuildFreeze(coinbaseTxns[1], 0x7f, v8, &marker);
-    BOOST_CHECK_EQUAL(RejectReasonFor({fz}), "bad-btcsoq-freeze-payload");
+    BOOST_CHECK_EQUAL(RejectReasonFor({fz}), "bad-btcjot-freeze-payload");
 }
 
 // ---- The presence control for every case above --------------------------
 
 // PRESENCE CONTROLS. Each of the twelve mutated cases (eleven under the
-// op-binding header plus btcsoq_v8_output_under_a_non_mint_op_is_rejected)
+// op-binding header plus btcjot_v8_output_under_a_non_mint_op_is_rejected)
 // mutates one field of a
 // chained authority tx and asserts one exact reject string. If the unmutated
 // shape were itself invalid, those cases could pass for the wrong reason and
@@ -1216,13 +1216,13 @@ BOOST_AUTO_TEST_CASE(btcsoq_freeze_with_an_unknown_op_byte_is_rejected)
 // Six are built by BuildMint, three by BuildBurn and three by BuildFreeze, and
 // each builder needs its own accepted case:
 //
-//   BuildMint     the_unmutated_chained_btcsoq_mint_is_accepted, below
-//   BuildBurn     the_unmutated_chained_btcsoq_burn_is_accepted, below
-//   BuildFreeze   freezing_a_live_btcsoq_utxo_is_accepted, already in this file
+//   BuildMint     the_unmutated_chained_btcjot_mint_is_accepted, below
+//   BuildBurn     the_unmutated_chained_btcjot_burn_is_accepted, below
+//   BuildFreeze   freezing_a_live_btcjot_utxo_is_accepted, already in this file
 //
 // Each asserts the EMPTY reject reason, so each fails if its baseline ever
 // stops connecting.
-BOOST_AUTO_TEST_CASE(the_unmutated_chained_btcsoq_mint_is_accepted)
+BOOST_AUTO_TEST_CASE(the_unmutated_chained_btcjot_mint_is_accepted)
 {
     const uint256 m1 = SeedAuthorityChain(coinbaseTxns[0], OPBIND_DEPOSIT_A);
     COutPoint marker(m1, 0);
@@ -1235,7 +1235,7 @@ BOOST_AUTO_TEST_CASE(the_unmutated_chained_btcsoq_mint_is_accepted)
 
 // The BuildBurn baseline: the burn amount equals the v8 input sum and the v8
 // input is present, which are the two fields the three burn cases mutate.
-BOOST_AUTO_TEST_CASE(the_unmutated_chained_btcsoq_burn_is_accepted)
+BOOST_AUTO_TEST_CASE(the_unmutated_chained_btcjot_burn_is_accepted)
 {
     const uint256 m1 = SeedAuthorityChain(coinbaseTxns[0], OPBIND_DEPOSIT_A);
 
@@ -1250,22 +1250,22 @@ BOOST_AUTO_TEST_CASE(the_unmutated_chained_btcsoq_burn_is_accepted)
 //
 // Three of the four rules below fire only on an authority or accounting error
 // or on a damaged local state, so their cases inject that state and prove the
-// guard fires. The fourth, bad-btcsoq-authority-outpoint, needs no injected
+// guard fires. The fourth, bad-btcjot-authority-outpoint, needs no injected
 // state.
 //
-//   bad-btcsoq-supply-overflow — CBTCSOQSupply::Mint fails when total_minted
+//   bad-btcjot-supply-overflow — CBTCJOTSupply::Mint fails when total_minted
 //     plus the mint leaves MoneyRange. The counter is cumulative and persisted:
 //     ConnectBlock copies the global, adds the block's mints, and commits the
 //     copy on connect. Every mint that moves it carries M-of-N authority
 //     signatures. Reached below by preloading the counter.
 //
-//   bad-btcsoq-supply-underflow — CBTCSOQSupply::Burn fails when total_burned
+//   bad-btcjot-supply-underflow — CBTCJOTSupply::Burn fails when total_burned
 //     plus the burn exceeds total_minted. Every v8 UTXO on a real chain was
 //     counted into total_minted when created, so a block's v8 inputs sum to at
 //     most the outstanding supply. Reached below by injecting a v8 coin that no
 //     mint produced.
 //
-//   bad-btcsoq-bootstrap-reentry — the database holds an authority outpoint
+//   bad-btcjot-bootstrap-reentry — the database holds an authority outpoint
 //     while the in-memory global is null, which a partial reindex or a
 //     corrupted datadir produces. Reached below by nulling the global and
 //     leaving the database alone.
@@ -1287,28 +1287,28 @@ BOOST_AUTO_TEST_CASE(a_second_authority_tx_that_ignores_the_tracked_outpoint_is_
     // with the transaction is that it ignores the tracked UTXO.
     CMutableTransaction m2 = BuildMint(coinbaseTxns[1], OPBIND_DEPOSIT_B, 1, coinbasePk);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcsoq-authority-outpoint");
+    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcjot-authority-outpoint");
 }
 
-BOOST_AUTO_TEST_CASE(btcsoq_supply_overflow_guard_fires_with_the_counter_at_the_ceiling)
+BOOST_AUTO_TEST_CASE(btcjot_supply_overflow_guard_fires_with_the_counter_at_the_ceiling)
 {
     const uint256 m1 = SeedAuthorityChain(coinbaseTxns[0], OPBIND_DEPOSIT_A);
     COutPoint marker(m1, 0);
 
     {
         LOCK(cs_main);
-        const CAmount headroom = MAX_MONEY - g_btcsoq_supply.TotalMinted() - 1;
-        BOOST_REQUIRE(g_btcsoq_supply.Mint(headroom));
-        BOOST_REQUIRE_EQUAL(g_btcsoq_supply.TotalMinted(), MAX_MONEY - 1);
+        const CAmount headroom = MAX_MONEY - g_btcjot_supply.TotalMinted() - 1;
+        BOOST_REQUIRE(g_btcjot_supply.Mint(headroom));
+        BOOST_REQUIRE_EQUAL(g_btcjot_supply.TotalMinted(), MAX_MONEY - 1);
     }
 
     CMutableTransaction m2 =
         BuildMint(coinbaseTxns[1], OPBIND_DEPOSIT_B, 1, coinbasePk, &marker);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcsoq-supply-overflow");
+    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcjot-supply-overflow");
 }
 
-BOOST_AUTO_TEST_CASE(btcsoq_supply_underflow_guard_fires_on_a_v8_coin_no_mint_produced)
+BOOST_AUTO_TEST_CASE(btcjot_supply_underflow_guard_fires_on_a_v8_coin_no_mint_produced)
 {
     const uint256 m1 = SeedAuthorityChain(coinbaseTxns[0], OPBIND_DEPOSIT_A);
 
@@ -1320,10 +1320,10 @@ BOOST_AUTO_TEST_CASE(btcsoq_supply_underflow_guard_fires_on_a_v8_coin_no_mint_pr
     CMutableTransaction bn = BuildBurn(coinbaseTxns[1], m1, phantom, /*spendV8=*/true,
                                        &ghost, phantom);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({bn}), "bad-btcsoq-supply-underflow");
+    BOOST_CHECK_EQUAL(RejectReasonFor({bn}), "bad-btcjot-supply-underflow");
 }
 
-BOOST_AUTO_TEST_CASE(btcsoq_bootstrap_reentry_is_rejected_while_the_database_holds_an_outpoint)
+BOOST_AUTO_TEST_CASE(btcjot_bootstrap_reentry_is_rejected_while_the_database_holds_an_outpoint)
 {
     SeedAuthorityChain(coinbaseTxns[0], OPBIND_DEPOSIT_A);
 
@@ -1333,22 +1333,22 @@ BOOST_AUTO_TEST_CASE(btcsoq_bootstrap_reentry_is_rejected_while_the_database_hol
         // really did persist an outpoint, so the reject below cannot come from
         // an empty database.
         COutPoint persisted;
-        BOOST_REQUIRE(pcoinsdbview->ReadBTCSOQAuthorityOutpoint(persisted));
+        BOOST_REQUIRE(pcoinsdbview->ReadBTCJOTAuthorityOutpoint(persisted));
         BOOST_REQUIRE(!persisted.IsNull());
-        g_btcsoq_authority_outpoint.SetNull();
+        g_btcjot_authority_outpoint.SetNull();
     }
 
     CMutableTransaction m2 = BuildMint(coinbaseTxns[1], OPBIND_DEPOSIT_B, 1, coinbasePk);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcsoq-bootstrap-reentry");
+    BOOST_CHECK_EQUAL(RejectReasonFor({m2}), "bad-btcjot-bootstrap-reentry");
 }
 
 // ---- The frozen registry ---------------------------------------------------
 //
-// bad-txns-spend-frozen-btcsoq has two arms: the committed frozen set, and the
+// bad-txns-spend-frozen-btcjot has two arms: the committed frozen set, and the
 // block's own freeze/unfreeze ops overlaid on it. Each arm gets a case.
 
-BOOST_AUTO_TEST_CASE(spending_a_frozen_btcsoq_utxo_is_rejected)
+BOOST_AUTO_TEST_CASE(spending_a_frozen_btcjot_utxo_is_rejected)
 {
     const uint256 m1 = SeedAuthorityChain(coinbaseTxns[0], OPBIND_DEPOSIT_A);
     COutPoint marker(m1, 0), v8(m1, 1);
@@ -1360,7 +1360,7 @@ BOOST_AUTO_TEST_CASE(spending_a_frozen_btcsoq_utxo_is_rejected)
         LOCK(cs_main);
         // Presence control: without this the reject below could come from an
         // empty registry and a different rule.
-        BOOST_REQUIRE(pcoinsdbview->IsBTCSOQFrozen(v8));
+        BOOST_REQUIRE(pcoinsdbview->IsBTCJOTFrozen(v8));
     }
 
     // An ORDINARY transfer of the frozen coin — no authority, no marker, so the
@@ -1376,12 +1376,12 @@ BOOST_AUTO_TEST_CASE(spending_a_frozen_btcsoq_utxo_is_rejected)
     SignV1(xfer, 0, MakeV8Spk(coinbasePk), MINT_SATS, coinbaseKey, coinbasePk);
     SignV1(xfer, 1, coinbaseSpk, fund, coinbaseKey, coinbasePk);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({xfer}), "bad-txns-spend-frozen-btcsoq");
+    BOOST_CHECK_EQUAL(RejectReasonFor({xfer}), "bad-txns-spend-frozen-btcjot");
 }
 
 // THE IN-BLOCK OVERLAY. Its two halves behave differently:
 //
-//   FREEZE + spend in ONE block  -> rejected as bad-btcsoq-freeze-dead-target.
+//   FREEZE + spend in ONE block  -> rejected as bad-btcjot-freeze-dead-target.
 //     ConnectBlock spends every input in a first pass, and the FREEZE target
 //     liveness check reads the view in a later pass, by which time the spend
 //     has been applied, so the target reads as dead. The frozen-spend arm is
@@ -1407,9 +1407,9 @@ BOOST_AUTO_TEST_CASE(a_same_block_freeze_and_spend_dies_on_the_dead_target_inste
     CMutableTransaction bn = BuildBurn(coinbaseTxns[2], m1, MINT_SATS, /*spendV8=*/true);
     bn.vin[0].prevout = marker2;
     SignV1(bn, 2, MakeV8Spk(coinbasePk), MINT_SATS, coinbaseKey, coinbasePk);  // v8, not in the helper
-    ReSignChainedAuthority(bn, coinbaseTxns[2], BTCSOQ_OP_BURN);
+    ReSignChainedAuthority(bn, coinbaseTxns[2], BTCJOT_OP_BURN);
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({fz, bn}), "bad-btcsoq-freeze-dead-target");
+    BOOST_CHECK_EQUAL(RejectReasonFor({fz, bn}), "bad-btcjot-freeze-dead-target");
 }
 
 BOOST_AUTO_TEST_CASE(an_unfreeze_earlier_in_the_block_permits_the_spend)
@@ -1424,7 +1424,7 @@ BOOST_AUTO_TEST_CASE(an_unfreeze_earlier_in_the_block_permits_the_spend)
     BOOST_REQUIRE(chainActive.Tip()->GetBlockHash() == bf.GetHash());
     {
         LOCK(cs_main);
-        BOOST_REQUIRE(pcoinsdbview->IsBTCSOQFrozen(v8));
+        BOOST_REQUIRE(pcoinsdbview->IsBTCJOTFrozen(v8));
     }
 
     // Now UNFREEZE and spend in the SAME block.
@@ -1448,15 +1448,15 @@ BOOST_AUTO_TEST_CASE(an_unfreeze_earlier_in_the_block_permits_the_spend)
 
 // ---- The marker chain ------------------------------------------------------
 //
-// bad-btcsoq-marker-spend rejects a non-authority transaction that spends the
-// tracked marker outpoint. It is the mirror of bad-btcsoq-authority-outpoint,
+// bad-btcjot-marker-spend rejects a non-authority transaction that spends the
+// tracked marker outpoint. It is the mirror of bad-btcjot-authority-outpoint,
 // which rejects an authority transaction that does not spend it.
 //
 // The transaction below is an authority transaction in nothing but its input:
-// isBTCSOQAuthorityTx is set solely by the presence of a v9 marker OUTPUT, and
+// isBTCJOTAuthorityTx is set solely by the presence of a v9 marker OUTPUT, and
 // this one creates none, so it takes the non-authority path and reaches the
-// rule. The USDSOQ twin is covered in usdsoq_marker_spend_tests.
-BOOST_AUTO_TEST_CASE(an_ordinary_tx_must_not_spend_the_btcsoq_authority_marker)
+// rule. The USDJOT twin is covered in usdjot_marker_spend_tests.
+BOOST_AUTO_TEST_CASE(an_ordinary_tx_must_not_spend_the_btcjot_authority_marker)
 {
     const uint256 m1 = SeedAuthorityChain(coinbaseTxns[0], OPBIND_DEPOSIT_A);
     COutPoint marker(m1, 0);
@@ -1477,7 +1477,7 @@ BOOST_AUTO_TEST_CASE(an_ordinary_tx_must_not_spend_the_btcsoq_authority_marker)
     BOOST_REQUIRE_MESSAGE(CTransaction(steal).HasDilithiumSignatures(),
         "the tx must clear CheckTransaction, or the marker rule is never reached");
 
-    BOOST_CHECK_EQUAL(RejectReasonFor({steal}), "bad-btcsoq-marker-spend");
+    BOOST_CHECK_EQUAL(RejectReasonFor({steal}), "bad-btcjot-marker-spend");
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -2,7 +2,7 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-// SOQ-ARCH-001 Phase 2: Key-Image Unit & Integration Tests
+// ARCH-001 Phase 2: Key-Image Unit & Integration Tests
 // Design Log: DL-PRIVACY-INTEGRATION-ARCHITECTURE.md
 //
 // Test coverage for:
@@ -242,15 +242,14 @@ BOOST_AUTO_TEST_CASE(txdb_keyimage_overwrite_height)
 // =========================================================================
 // 3. (removed) ViewKeyData — Serialization tests
 // =========================================================================
-// The ChaCha20-Poly1305 ViewKeyData these tests covered was deleted in WI-4;
-// see doc/design/DL-SOQUOBSCURA-VE-CONSENSUS-PLAN.md. It was documented as
+// The ChaCha20-Poly1305 ViewKeyData these tests covered was deleted. It was documented as
 // OPTIONAL, was wired into no validation path, carried no proof of correct
 // encryption, and derived its key from a Diffie-Hellman shared secret, which is
 // classically breakable and therefore a harvest-now-decrypt-later hole inside a
 // post-quantum chain.
 //
-// Its replacement is soquobscura::Disclosure (Module-LWE verifiable encryption,
-// mandatory and consensus-enforced for confidential USDSOQ). Tests for that
+// Its replacement is jotprivacy::Disclosure (Module-LWE verifiable encryption,
+// mandatory and consensus-enforced for confidential USDJOT). Tests for that
 // belong with the adversarial suite in WI-5 and must cover REJECTION paths —
 // missing disclosure, wrong committed value, wrong issuer key, truncated,
 // noise overflow, cross-key — not just serialization round-trips. Round-trip

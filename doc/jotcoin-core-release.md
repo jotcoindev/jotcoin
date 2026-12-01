@@ -37,7 +37,7 @@ Use pinned target toolchains, Qt packages and dependency versions when assemblin
 
 ## Release provenance and genesis
 
-`configure.ac` defines version 1.0.0. The build generator emits `v1.0.0` when the source is clean and HEAD matches that exact release tag. An untagged or dirty build retains its revision, with a dirty suffix where appropriate. Builds from archives without tag metadata retain their commit or unknown-source marker. Publish only artifacts built from the authorized clean tag, with checksums and pinned dependencies. No tag, commit, workflow or release is created by these commands.
+`configure.ac` defines version 1.0.0. All clients display the configured version, regardless of Git checkout state. Publish only artifacts built from the authorized clean tag, with checksums and pinned dependencies. No tag, commit, workflow or release is created by these commands.
 
 The workflow verifies the three fixed [genesis vectors](jotcoin-genesis.json) before it builds. It hashes exactly one fixed serialized header per network, checks the proof against the target and compares the values with the C++ constants. The workflow disables unit tests and benchmarks and never starts a node or searches for a nonce.
 
@@ -78,5 +78,5 @@ Standalone message signing and verification still use the inherited compact-sign
 | Jotoshi display and settings | `src/qt/jotcoinunits.{h,cpp}`, `src/qt/optionsmodel.cpp` |
 | Wallet address, URI and persistence integration | `src/utiladdress.{h,cpp}`, `src/wallet/{wallet,walletdb}.cpp`, `src/qt/{addresstablemodel,jotcoinaddressvalidator,coincontroldialog,guiutil,importkeysdialog,paymentserver,receivecoinsdialog,receiverequestdialog,sendcoinsdialog,transactiondesc,transactionrecord,walletmodel}.cpp`, `src/qt/walletmodel.h` |
 | Branding and active resources | `src/qt/{askpassphrasedialog,networkstyle,openuridialog,overviewpage,splashscreen,utilitydialog}.cpp`, `src/qt/jotcoin.qrc`, `src/qt/forms/{coincontroldialog,helpmessagedialog,modaloverlay,overviewpage,paperwalletdialog,sendcoinsdialog,sendcoinsentry,signverifymessagedialog}.ui`, `src/qt/res/jotcoin-qt-res.rc`, `src/qt/res/icons/{jotcoin.icns,jotcoin.ico,jotcoin.png,paper_wallet.png}`, `share/pixmaps/jotcoin*` |
-| Build and release metadata | `.gitignore`, `Makefile.am`, `src/Makefile.am`, `src/{Makefile.qt.include,Makefile.test.include,jotcoin-tx.cpp,clientversion.cpp}`, `share/genbuild.sh`, `share/qt/Info.plist.in` |
+| Build and release metadata | `.gitignore`, `Makefile.am`, `src/Makefile.am`, `src/{Makefile.qt.include,Makefile.test.include,jotcoin-tx.cpp,clientversion.cpp}`, `share/qt/Info.plist.in` |
 | Fixed genesis verification | `src/test/genesis_chainparams_tests.cpp`, `.github/scripts/verify-genesis.py` |

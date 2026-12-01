@@ -2,13 +2,13 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-// SOQ-AUD2-002: USDSOQ Stablecoin RPC Commands
-// Provides query and diagnostic RPCs for the USDSOQ stablecoin subsystem.
+// AUD2-002: USDJOT Stablecoin RPC Commands
+// Provides query and diagnostic RPCs for the USDJOT stablecoin subsystem.
 // Authority-signed operations (mint, burn, freeze, rotate) are constructed
 // via these RPCs but require Dilithium M-of-N signing offline before broadcast.
 
 #include "rpc/server.h"
-#include "consensus/usdsoq.h"
+#include "consensus/usdjot.h"
 #include "core_io.h"
 #include "primitives/transaction.h"
 #include "pubkey.h"
@@ -31,14 +31,14 @@ extern "C" {
 using namespace std;
 
 // =========================================================================
-// getusdsoqstatus — Query USDSOQ deployment status and supply
+// getusdjotstatus — Query USDJOT deployment status and supply
 // =========================================================================
-static UniValue getusdsoqstatus(const JSONRPCRequest& request)
+static UniValue getusdjotstatus(const JSONRPCRequest& request)
 {
     if (request.fHelp || request.params.size() != 0)
         throw runtime_error(
-            "getusdsoqstatus\n"
-            "\nReturns consensus-level status of the USDSOQ stablecoin subsystem.\n"
+            "getusdjotstatus\n"
+            "\nReturns consensus-level status of the USDJOT stablecoin subsystem.\n"
             "\nResult:\n"
             "{\n"
             "  \"deployment_status\": \"xxxx\",  (string) BIP9 deployment status\n"
@@ -57,8 +57,8 @@ static UniValue getusdsoqstatus(const JSONRPCRequest& request)
             "  }\n"
             "}\n"
             "\nExamples:\n" +
-            HelpExampleCli("getusdsoqstatus", "") +
-            HelpExampleRpc("getusdsoqstatus", ""));
+            HelpExampleCli("getusdjotstatus", "") +
+            HelpExampleRpc("getusdjotstatus", ""));
 
     LOCK(cs_main);
 
@@ -67,8 +67,8 @@ static UniValue getusdsoqstatus(const JSONRPCRequest& request)
     // Deployment status (p96 / Option D: height-gated flag-day activation)
     const Consensus::Params& consensus = Params().GetConsensus(chainActive.Height());
     const bool fActive = Consensus::DeploymentActiveAtHeight(chainActive.Height(),
-        consensus, Consensus::DEPLOYMENT_USDSOQ);
-    const int nActHeight = consensus.vDeployments[Consensus::DEPLOYMENT_USDSOQ].nActivationHeight;
+        consensus, Consensus::DEPLOYMENT_USDJOT);
+    const int nActHeight = consensus.vDeployments[Consensus::DEPLOYMENT_USDJOT].nActivationHeight;
 
     string statusStr;
     if (fActive) statusStr = "active";
@@ -92,10 +92,10 @@ static UniValue getusdsoqstatus(const JSONRPCRequest& request)
     // Supply counters
     UniValue supply(UniValue::VOBJ);
     if (fActive) {
-        // SOQ-AUD2-002 D1: Read from global supply counter (persisted to/from LevelDB)
-        supply.pushKV("total_minted", ValueFromAmount(g_usdsoq_supply.TotalMinted()));
-        supply.pushKV("total_burned", ValueFromAmount(g_usdsoq_supply.TotalBurned()));
-        supply.pushKV("outstanding", ValueFromAmount(g_usdsoq_supply.Outstanding()));
+        // AUD2-002 D1: Read from global supply counter (persisted to/from LevelDB)
+        supply.pushKV("total_minted", ValueFromAmount(g_usdjot_supply.TotalMinted()));
+        supply.pushKV("total_burned", ValueFromAmount(g_usdjot_supply.TotalBurned()));
+        supply.pushKV("outstanding", ValueFromAmount(g_usdjot_supply.Outstanding()));
     } else {
         supply.pushKV("total_minted", ValueFromAmount(0));
         supply.pushKV("total_burned", ValueFromAmount(0));
@@ -107,14 +107,14 @@ static UniValue getusdsoqstatus(const JSONRPCRequest& request)
 }
 
 // =========================================================================
-// getusdsoqauthority — Query current authority key set
+// getusdjotauthority — Query current authority key set
 // =========================================================================
-static UniValue getusdsoqauthority(const JSONRPCRequest& request)
+static UniValue getusdjotauthority(const JSONRPCRequest& request)
 {
     if (request.fHelp || request.params.size() != 0)
         throw runtime_error(
-            "getusdsoqauthority\n"
-            "\nReturns the current USDSOQ authority key set configuration.\n"
+            "getusdjotauthority\n"
+            "\nReturns the current USDJOT authority key set configuration.\n"
             "\nResult:\n"
             "{\n"
             "  \"initialized\": true|false,       (boolean) Whether authority is initialized\n"
@@ -129,8 +129,8 @@ static UniValue getusdsoqauthority(const JSONRPCRequest& request)
             "  ]\n"
             "}\n"
             "\nExamples:\n" +
-            HelpExampleCli("getusdsoqauthority", "") +
-            HelpExampleRpc("getusdsoqauthority", ""));
+            HelpExampleCli("getusdjotauthority", "") +
+            HelpExampleRpc("getusdjotauthority", ""));
 
     LOCK(cs_main);
 
@@ -139,10 +139,10 @@ static UniValue getusdsoqauthority(const JSONRPCRequest& request)
     // Authority key set is injected during BIP9 activation.
     // Before activation, report uninitialized state.
     const Consensus::Params& consensus = Params().GetConsensus(chainActive.Height());
-    const bool fUsdsoqActive = Consensus::DeploymentActiveAtHeight(chainActive.Height(),
-        consensus, Consensus::DEPLOYMENT_USDSOQ);
+    const bool fUsdjotActive = Consensus::DeploymentActiveAtHeight(chainActive.Height(),
+        consensus, Consensus::DEPLOYMENT_USDJOT);
 
-    if (!fUsdsoqActive) {
+    if (!fUsdjotActive) {
         result.pushKV("initialized", false);
         result.pushKV("threshold", 0);
         result.pushKV("key_count", 0);
@@ -151,17 +151,17 @@ static UniValue getusdsoqauthority(const JSONRPCRequest& request)
         return result;
     }
 
-    // SOQ-AUD2-002 D4: Read from global authority instance
-    if (g_usdsoq_authority.IsInitialized()) {
+    // AUD2-002 D4: Read from global authority instance
+    if (g_usdjot_authority.IsInitialized()) {
         result.pushKV("initialized", true);
-        result.pushKV("threshold", (int)g_usdsoq_authority.GetThreshold());
-        result.pushKV("key_count", (int)g_usdsoq_authority.GetKeyCount());
+        result.pushKV("threshold", (int)g_usdjot_authority.GetThreshold());
+        result.pushKV("key_count", (int)g_usdjot_authority.GetKeyCount());
         result.pushKV("scheme", strprintf("%u-of-%u",
-            g_usdsoq_authority.GetThreshold(), g_usdsoq_authority.GetKeyCount()));
+            g_usdjot_authority.GetThreshold(), g_usdjot_authority.GetKeyCount()));
 
         // Return key hashes (SHA-256 of full pubkeys for readability)
         UniValue keysArr(UniValue::VARR);
-        const auto& keys = g_usdsoq_authority.GetKeys();
+        const auto& keys = g_usdjot_authority.GetKeys();
         for (size_t i = 0; i < keys.size(); ++i) {
             UniValue keyObj(UniValue::VOBJ);
             keyObj.pushKV("index", (int)i);
@@ -185,13 +185,13 @@ static UniValue getusdsoqauthority(const JSONRPCRequest& request)
 }
 
 // =========================================================================
-// verifyusdsoqauthority — Dry-run authority signature verification
+// verifyusdjotauthority — Dry-run authority signature verification
 // =========================================================================
-static UniValue verifyusdsoqauthority(const JSONRPCRequest& request)
+static UniValue verifyusdjotauthority(const JSONRPCRequest& request)
 {
     if (request.fHelp || request.params.size() != 2)
         throw runtime_error(
-            "verifyusdsoqauthority \"message\" [\"sig1\",\"sig2\",...]\n"
+            "verifyusdjotauthority \"message\" [\"sig1\",\"sig2\",...]\n"
             "\nDry-run M-of-N Dilithium authority signature verification.\n"
             "Does NOT broadcast or modify chain state.\n"
             "\nArguments:\n"
@@ -206,19 +206,19 @@ static UniValue verifyusdsoqauthority(const JSONRPCRequest& request)
             "  \"total_keys\": n               (numeric) Total authority keys (N)\n"
             "}\n"
             "\nExamples:\n" +
-            HelpExampleCli("verifyusdsoqauthority", "\"deadbeef...\" '[\"sig1hex\",\"sig2hex\"]'") +
-            HelpExampleRpc("verifyusdsoqauthority", "\"deadbeef...\", [\"sig1hex\",\"sig2hex\"]"));
+            HelpExampleCli("verifyusdjotauthority", "\"deadbeef...\" '[\"sig1hex\",\"sig2hex\"]'") +
+            HelpExampleRpc("verifyusdjotauthority", "\"deadbeef...\", [\"sig1hex\",\"sig2hex\"]"));
 
     LOCK(cs_main);
 
     // Check deployment status
     const Consensus::Params& consensus = Params().GetConsensus(chainActive.Height());
-    const bool fUsdsoqActive = Consensus::DeploymentActiveAtHeight(chainActive.Height(),
-        consensus, Consensus::DEPLOYMENT_USDSOQ);
+    const bool fUsdjotActive = Consensus::DeploymentActiveAtHeight(chainActive.Height(),
+        consensus, Consensus::DEPLOYMENT_USDJOT);
 
-    if (!fUsdsoqActive) {
+    if (!fUsdjotActive) {
         throw JSONRPCError(RPC_MISC_ERROR,
-            "USDSOQ deployment is not active. Cannot verify authority signatures.");
+            "USDJOT deployment is not active. Cannot verify authority signatures.");
     }
 
     // Parse message
@@ -243,9 +243,9 @@ static UniValue verifyusdsoqauthority(const JSONRPCRequest& request)
         sigs.push_back(sig);
     }
 
-    // SOQ-AUD2-002 D4: Verify against live authority
+    // AUD2-002 D4: Verify against live authority
     UniValue result(UniValue::VOBJ);
-    if (!g_usdsoq_authority.IsInitialized()) {
+    if (!g_usdjot_authority.IsInitialized()) {
         result.pushKV("valid", false);
         result.pushKV("threshold_met", false);
         result.pushKV("valid_sigs", 0);
@@ -255,51 +255,51 @@ static UniValue verifyusdsoqauthority(const JSONRPCRequest& request)
         return result;
     }
 
-    bool verified = g_usdsoq_authority.VerifyAuthoritySignatures(msg, sigs);
+    bool verified = g_usdjot_authority.VerifyAuthoritySignatures(msg, sigs);
     result.pushKV("valid", verified);
     result.pushKV("threshold_met", verified);
     // Note: we don't expose individual sig counts for security (prevents
     // attackers from learning which keys they've compromised)
-    result.pushKV("required_sigs", (int)g_usdsoq_authority.GetThreshold());
-    result.pushKV("total_keys", (int)g_usdsoq_authority.GetKeyCount());
+    result.pushKV("required_sigs", (int)g_usdjot_authority.GetThreshold());
+    result.pushKV("total_keys", (int)g_usdjot_authority.GetKeyCount());
 
     return result;
 }
 
 // =========================================================================
-// usdsoqmint — Construct a MINT authority transaction (unsigned)
+// usdjotmint — Construct a MINT authority transaction (unsigned)
 // =========================================================================
-static UniValue usdsoqmint(const JSONRPCRequest& request)
+static UniValue usdjotmint(const JSONRPCRequest& request)
 {
     if (request.fHelp || request.params.size() != 2)
         throw runtime_error(
-            "usdsoqmint amount \"destination\"\n"
-            "\nConstruct an unsigned USDSOQ mint transaction.\n"
+            "usdjotmint amount \"destination\"\n"
+            "\nConstruct an unsigned USDJOT mint transaction.\n"
             "The transaction must be signed with M-of-N Dilithium authority keys\n"
             "before broadcast.\n"
             "\nArguments:\n"
-            "1. amount         (numeric, required) Amount of USDSOQ to mint\n"
-            "2. \"destination\" (string, required) Jotcoin address to receive the minted USDSOQ\n"
+            "1. amount         (numeric, required) Amount of USDJOT to mint\n"
+            "2. \"destination\" (string, required) Jotcoin address to receive the minted USDJOT\n"
             "\nResult:\n"
             "{\n"
             "  \"hex\": \"xxxx\",    (string) Unsigned raw transaction hex\n"
-            "  \"amount\": x.xxx,   (numeric) USDSOQ amount to be minted\n"
+            "  \"amount\": x.xxx,   (numeric) USDJOT amount to be minted\n"
             "  \"opcode_tag\": \"0x01\",\n"
             "  \"witness_version\": 5\n"
             "}\n"
             "\nExamples:\n" +
-            HelpExampleCli("usdsoqmint", "1000.0 \"soq1q...\"") +
-            HelpExampleRpc("usdsoqmint", "1000.0, \"soq1q...\""));
+            HelpExampleCli("usdjotmint", "1000.0 \"jot1p...\"") +
+            HelpExampleRpc("usdjotmint", "1000.0, \"jot1p...\""));
 
     LOCK(cs_main);
 
     const Consensus::Params& consensus = Params().GetConsensus(chainActive.Height());
-    const bool fUsdsoqActive = Consensus::DeploymentActiveAtHeight(chainActive.Height(),
-        consensus, Consensus::DEPLOYMENT_USDSOQ);
+    const bool fUsdjotActive = Consensus::DeploymentActiveAtHeight(chainActive.Height(),
+        consensus, Consensus::DEPLOYMENT_USDJOT);
 
-    if (!fUsdsoqActive) {
+    if (!fUsdjotActive) {
         throw JSONRPCError(RPC_MISC_ERROR,
-            "USDSOQ deployment is not active. Mint operations are not available.");
+            "USDJOT deployment is not active. Mint operations are not available.");
     }
 
     CAmount amount = AmountFromValue(request.params[0]);
@@ -314,7 +314,7 @@ static UniValue usdsoqmint(const JSONRPCRequest& request)
     // Construct the unsigned MINT transaction
     // Output 0: witness v5 authority output (OP_5 <SHA256(authority_pubkey)>)
     //           with opcode_tag=0x01 (MINT) in the witness stack
-    // Output 1: destination output receiving the minted USDSOQ
+    // Output 1: destination output receiving the minted USDJOT
     CMutableTransaction mtx;
     mtx.nVersion = 2;
 
@@ -322,13 +322,13 @@ static UniValue usdsoqmint(const JSONRPCRequest& request)
     // For the unsigned TX template, we leave vin empty — the authority
     // adds their input(s) and signs offline.
 
-    // Destination output: USDSOQ holding = witness v7 (OP_7 <SHA256(pubkey)>), spent via the
+    // Destination output: USDJOT holding = witness v7 (OP_7 <SHA256(pubkey)>), spent via the
     // audited v1 single-key Dilithium path. Phase 4: the witness version is the canonical asset
     // discriminator — no nAssetType byte.
     CScript destScript = GetScriptForDestination(dest);
     if (destScript.size() != 34 || destScript[0] != OP_1 || destScript[1] != 32)
         throw JSONRPCError(RPC_INVALID_ADDRESS_OR_KEY,
-            "USDSOQ mint destination must be a Dilithium (witness v1) address");
+            "USDJOT mint destination must be a Dilithium (witness v1) address");
     CScript v7Script;
     v7Script << OP_7;
     v7Script << std::vector<unsigned char>(destScript.begin() + 2, destScript.end());  // 32-byte pubkey hash
@@ -340,9 +340,9 @@ static UniValue usdsoqmint(const JSONRPCRequest& request)
     result.pushKV("hex", EncodeHexTx(mtx));
     result.pushKV("amount", ValueFromAmount(amount));
     result.pushKV("destination", destination);
-    result.pushKV("opcode_tag", "0x01 (OP_USDSOQ_MINT)");
-    result.pushKV("authority_witness_version", 5);     // OP_5 authority output (added by usdsoqsigntx)
-    result.pushKV("destination_witness_version", 7);   // OP_7 USDSOQ holding (Phase 3)
+    result.pushKV("opcode_tag", "0x01 (OP_USDJOT_MINT)");
+    result.pushKV("authority_witness_version", 5);     // OP_5 authority output (added by usdjotsigntx)
+    result.pushKV("destination_witness_version", 7);   // OP_7 USDJOT holding (Phase 3)
     result.pushKV("status", "unsigned");
     result.pushKV("next_step", "Sign with M-of-N Dilithium authority keys, then broadcast via sendrawtransaction");
 
@@ -350,38 +350,38 @@ static UniValue usdsoqmint(const JSONRPCRequest& request)
 }
 
 // =========================================================================
-// usdsoqburn — Construct a BURN authority transaction (unsigned)
+// usdjotburn — Construct a BURN authority transaction (unsigned)
 // =========================================================================
-static UniValue usdsoqburn(const JSONRPCRequest& request)
+static UniValue usdjotburn(const JSONRPCRequest& request)
 {
     if (request.fHelp || request.params.size() != 1)
         throw runtime_error(
-            "usdsoqburn amount\n"
-            "\nConstruct an unsigned USDSOQ burn transaction.\n"
+            "usdjotburn amount\n"
+            "\nConstruct an unsigned USDJOT burn transaction.\n"
             "The transaction must be signed with M-of-N Dilithium authority keys\n"
             "before broadcast.\n"
             "\nArguments:\n"
-            "1. amount   (numeric, required) Amount of USDSOQ to burn\n"
+            "1. amount   (numeric, required) Amount of USDJOT to burn\n"
             "\nResult:\n"
             "{\n"
             "  \"hex\": \"xxxx\",    (string) Unsigned raw transaction hex\n"
-            "  \"amount\": x.xxx,   (numeric) USDSOQ amount to be burned\n"
+            "  \"amount\": x.xxx,   (numeric) USDJOT amount to be burned\n"
             "  \"opcode_tag\": \"0x02\",\n"
             "  \"witness_version\": 5\n"
             "}\n"
             "\nExamples:\n" +
-            HelpExampleCli("usdsoqburn", "500.0") +
-            HelpExampleRpc("usdsoqburn", "500.0"));
+            HelpExampleCli("usdjotburn", "500.0") +
+            HelpExampleRpc("usdjotburn", "500.0"));
 
     LOCK(cs_main);
 
     const Consensus::Params& consensus = Params().GetConsensus(chainActive.Height());
-    const bool fUsdsoqActive = Consensus::DeploymentActiveAtHeight(chainActive.Height(),
-        consensus, Consensus::DEPLOYMENT_USDSOQ);
+    const bool fUsdjotActive = Consensus::DeploymentActiveAtHeight(chainActive.Height(),
+        consensus, Consensus::DEPLOYMENT_USDJOT);
 
-    if (!fUsdsoqActive) {
+    if (!fUsdjotActive) {
         throw JSONRPCError(RPC_MISC_ERROR,
-            "USDSOQ deployment is not active. Burn operations are not available.");
+            "USDJOT deployment is not active. Burn operations are not available.");
     }
 
     CAmount amount = AmountFromValue(request.params[0]);
@@ -407,18 +407,18 @@ static UniValue usdsoqburn(const JSONRPCRequest& request)
     UniValue result(UniValue::VOBJ);
     result.pushKV("hex", EncodeHexTx(mtx));
     result.pushKV("amount", ValueFromAmount(amount));
-    result.pushKV("opcode_tag", "0x02 (OP_USDSOQ_BURN)");
+    result.pushKV("opcode_tag", "0x02 (OP_USDJOT_BURN)");
     result.pushKV("witness_version", 5);
     result.pushKV("status", "unsigned");
-    result.pushKV("next_step", "Add USDSOQ input(s), sign with authority keys, then broadcast");
+    result.pushKV("next_step", "Add USDJOT input(s), sign with authority keys, then broadcast");
 
     return result;
 }
 
-// Build the unsigned registry-format freeze/unfreeze tx. NO inputs — usdsoqsigntx adds the
+// Build the unsigned registry-format freeze/unfreeze tx. NO inputs — usdjotsigntx adds the
 // authority input + OP_5 authority output and signs (opcode_tag=3). The target outpoint is
 // NAMED in the OP_RETURN as DATA (it is NOT spent and stays unspent); ConnectBlock adds/removes
-// it from DB_USDSOQ_FROZEN. Layout matches consensus/usdsoq.cpp ParseUSDSOQFreezeOp exactly:
+// it from DB_USDJOT_FROZEN. Layout matches consensus/usdjot.cpp ParseUSDJOTFreezeOp exactly:
 //   OP_RETURN <"FREEZE"> <[op:1][txid:32 internal][vout:4 LE]>   (payload = FREEZE_OP_PAYLOAD_LEN)
 static CMutableTransaction MakeRegistryFreezeTx(uint8_t freezeOp, const uint256& txid, uint32_t vout)
 {
@@ -442,14 +442,14 @@ static CMutableTransaction MakeRegistryFreezeTx(uint8_t freezeOp, const uint256&
 }
 
 // =========================================================================
-// usdsoqfreeze — Construct a FREEZE authority transaction (unsigned)
+// usdjotfreeze — Construct a FREEZE authority transaction (unsigned)
 // =========================================================================
-static UniValue usdsoqfreeze(const JSONRPCRequest& request)
+static UniValue usdjotfreeze(const JSONRPCRequest& request)
 {
     if (request.fHelp || request.params.size() != 2)
         throw runtime_error(
-            "usdsoqfreeze \"txid\" vout\n"
-            "\nConstruct an unsigned USDSOQ freeze transaction targeting a specific UTXO.\n"
+            "usdjotfreeze \"txid\" vout\n"
+            "\nConstruct an unsigned USDJOT freeze transaction targeting a specific UTXO.\n"
             "The transaction must be signed with M-of-N Dilithium authority keys.\n"
             "GENIUS Act §4(a)(2) compliance: stablecoin issuers must be able to freeze.\n"
             "\nArguments:\n"
@@ -464,18 +464,18 @@ static UniValue usdsoqfreeze(const JSONRPCRequest& request)
             "  \"witness_version\": 5\n"
             "}\n"
             "\nExamples:\n" +
-            HelpExampleCli("usdsoqfreeze", "\"txid\" 0") +
-            HelpExampleRpc("usdsoqfreeze", "\"txid\", 0"));
+            HelpExampleCli("usdjotfreeze", "\"txid\" 0") +
+            HelpExampleRpc("usdjotfreeze", "\"txid\", 0"));
 
     LOCK(cs_main);
 
     const Consensus::Params& consensus = Params().GetConsensus(chainActive.Height());
-    const bool fUsdsoqActive = Consensus::DeploymentActiveAtHeight(chainActive.Height(),
-        consensus, Consensus::DEPLOYMENT_USDSOQ);
+    const bool fUsdjotActive = Consensus::DeploymentActiveAtHeight(chainActive.Height(),
+        consensus, Consensus::DEPLOYMENT_USDJOT);
 
-    if (!fUsdsoqActive) {
+    if (!fUsdjotActive) {
         throw JSONRPCError(RPC_MISC_ERROR,
-            "USDSOQ deployment is not active. Freeze operations are not available.");
+            "USDJOT deployment is not active. Freeze operations are not available.");
     }
 
     uint256 txid = ParseHashV(request.params[0], "txid");
@@ -483,9 +483,9 @@ static UniValue usdsoqfreeze(const JSONRPCRequest& request)
     if (vout < 0)
         throw JSONRPCError(RPC_INVALID_PARAMETER, "vout must be non-negative");
 
-    // Registry format: no inputs; one OP_RETURN naming the target (NOT spent). usdsoqsigntx
+    // Registry format: no inputs; one OP_RETURN naming the target (NOT spent). usdjotsigntx
     // (opcode_tag=3) adds the authority input + OP_5 output and signs; ConnectBlock then adds
-    // the target to DB_USDSOQ_FROZEN (ParseUSDSOQFreezeOp). The target UTXO stays unspent.
+    // the target to DB_USDJOT_FROZEN (ParseUSDJOTFreezeOp). The target UTXO stays unspent.
     CMutableTransaction mtx = MakeRegistryFreezeTx(FREEZE_OP_FREEZE, txid, (uint32_t)vout);
 
     UniValue result(UniValue::VOBJ);
@@ -493,44 +493,44 @@ static UniValue usdsoqfreeze(const JSONRPCRequest& request)
     result.pushKV("target_txid", txid.GetHex());
     result.pushKV("target_vout", vout);
     result.pushKV("op", "freeze");
-    result.pushKV("opcode_tag", "0x03 (OP_USDSOQ_FREEZE)");
+    result.pushKV("opcode_tag", "0x03 (OP_USDJOT_FREEZE)");
     result.pushKV("status", "unsigned");
     result.pushKV("genius_act", "§4(a)(2) compliance: stablecoin issuer freeze capability");
-    result.pushKV("next_step", "Sign with usdsoqsigntx opcode_tag=3, then broadcast via sendrawtransaction");
+    result.pushKV("next_step", "Sign with usdjotsigntx opcode_tag=3, then broadcast via sendrawtransaction");
 
     return result;
 }
 
 // =========================================================================
-// usdsoqunfreeze — Construct an UNFREEZE authority transaction (unsigned)
-// Reverses a freeze: removes the target outpoint from DB_USDSOQ_FROZEN so it can be spent
+// usdjotunfreeze — Construct an UNFREEZE authority transaction (unsigned)
+// Reverses a freeze: removes the target outpoint from DB_USDJOT_FROZEN so it can be spent
 // again. Same registry format as freeze, op = FREEZE_OP_UNFREEZE; signed with opcode_tag=3
 // (the op-flag byte, not the witness tag, distinguishes freeze from unfreeze).
 // =========================================================================
-static UniValue usdsoqunfreeze(const JSONRPCRequest& request)
+static UniValue usdjotunfreeze(const JSONRPCRequest& request)
 {
     if (request.fHelp || request.params.size() != 2)
         throw runtime_error(
-            "usdsoqunfreeze \"txid\" vout\n"
-            "\nConstruct an unsigned USDSOQ UNFREEZE transaction for a specific UTXO.\n"
+            "usdjotunfreeze \"txid\" vout\n"
+            "\nConstruct an unsigned USDJOT UNFREEZE transaction for a specific UTXO.\n"
             "Reverses a prior freeze (removes the outpoint from the frozen set so it can be spent).\n"
-            "Must be signed with M-of-N Dilithium authority keys via usdsoqsigntx (opcode_tag=3).\n"
+            "Must be signed with M-of-N Dilithium authority keys via usdjotsigntx (opcode_tag=3).\n"
             "GENIUS Act §4(a)(2) compliance: issuer freeze/unfreeze capability.\n"
             "\nArguments:\n"
             "1. \"txid\"   (string, required) Transaction ID of the UTXO to unfreeze\n"
             "2. vout      (numeric, required) Output index of the UTXO to unfreeze\n"
             "\nExamples:\n" +
-            HelpExampleCli("usdsoqunfreeze", "\"txid\" 0") +
-            HelpExampleRpc("usdsoqunfreeze", "\"txid\", 0"));
+            HelpExampleCli("usdjotunfreeze", "\"txid\" 0") +
+            HelpExampleRpc("usdjotunfreeze", "\"txid\", 0"));
 
     LOCK(cs_main);
 
     const Consensus::Params& consensus = Params().GetConsensus(chainActive.Height());
-    const bool fUsdsoqActive = Consensus::DeploymentActiveAtHeight(chainActive.Height(),
-        consensus, Consensus::DEPLOYMENT_USDSOQ);
-    if (!fUsdsoqActive) {
+    const bool fUsdjotActive = Consensus::DeploymentActiveAtHeight(chainActive.Height(),
+        consensus, Consensus::DEPLOYMENT_USDJOT);
+    if (!fUsdjotActive) {
         throw JSONRPCError(RPC_MISC_ERROR,
-            "USDSOQ deployment is not active. Unfreeze operations are not available.");
+            "USDJOT deployment is not active. Unfreeze operations are not available.");
     }
 
     uint256 txid = ParseHashV(request.params[0], "txid");
@@ -545,21 +545,21 @@ static UniValue usdsoqunfreeze(const JSONRPCRequest& request)
     result.pushKV("target_txid", txid.GetHex());
     result.pushKV("target_vout", vout);
     result.pushKV("op", "unfreeze");
-    result.pushKV("opcode_tag", "0x03 (OP_USDSOQ_FREEZE; op=unfreeze)");
+    result.pushKV("opcode_tag", "0x03 (OP_USDJOT_FREEZE; op=unfreeze)");
     result.pushKV("status", "unsigned");
-    result.pushKV("next_step", "Sign with usdsoqsigntx opcode_tag=3, then broadcast via sendrawtransaction");
+    result.pushKV("next_step", "Sign with usdjotsigntx opcode_tag=3, then broadcast via sendrawtransaction");
 
     return result;
 }
 
 // =========================================================================
-// usdsoqrotatekeys — Construct authority key rotation transaction (unsigned)
+// usdjotrotatekeys — Construct authority key rotation transaction (unsigned)
 // =========================================================================
-static UniValue usdsoqrotatekeys(const JSONRPCRequest& request)
+static UniValue usdjotrotatekeys(const JSONRPCRequest& request)
 {
     if (request.fHelp || request.params.size() != 2)
         throw runtime_error(
-            "usdsoqrotatekeys threshold [\"pubkey1\",\"pubkey2\",...]\n"
+            "usdjotrotatekeys threshold [\"pubkey1\",\"pubkey2\",...]\n"
             "\nConstruct an unsigned authority key rotation transaction.\n"
             "Replaces the current M-of-N key set with a new set.\n"
             "The transaction must be signed by the CURRENT authority key set.\n"
@@ -576,29 +576,29 @@ static UniValue usdsoqrotatekeys(const JSONRPCRequest& request)
             "  \"witness_version\": 5\n"
             "}\n"
             "\nExamples:\n" +
-            HelpExampleCli("usdsoqrotatekeys", "3 '[\"pk1\",\"pk2\",\"pk3\",\"pk4\",\"pk5\"]'") +
-            HelpExampleRpc("usdsoqrotatekeys", "3, [\"pk1\",\"pk2\",\"pk3\",\"pk4\",\"pk5\"]"));
+            HelpExampleCli("usdjotrotatekeys", "3 '[\"pk1\",\"pk2\",\"pk3\",\"pk4\",\"pk5\"]'") +
+            HelpExampleRpc("usdjotrotatekeys", "3, [\"pk1\",\"pk2\",\"pk3\",\"pk4\",\"pk5\"]"));
 
     LOCK(cs_main);
 
     const Consensus::Params& consensus = Params().GetConsensus(chainActive.Height());
-    const bool fUsdsoqActive = Consensus::DeploymentActiveAtHeight(chainActive.Height(),
-        consensus, Consensus::DEPLOYMENT_USDSOQ);
+    const bool fUsdjotActive = Consensus::DeploymentActiveAtHeight(chainActive.Height(),
+        consensus, Consensus::DEPLOYMENT_USDJOT);
 
-    if (!fUsdsoqActive) {
+    if (!fUsdjotActive) {
         throw JSONRPCError(RPC_MISC_ERROR,
-            "USDSOQ deployment is not active. Key rotation is not available.");
+            "USDJOT deployment is not active. Key rotation is not available.");
     }
 
     uint32_t newThreshold = request.params[0].get_int();
-    if (newThreshold < USDSOQ_MIN_THRESHOLD)
+    if (newThreshold < USDJOT_MIN_THRESHOLD)
         throw JSONRPCError(RPC_INVALID_PARAMETER,
-            strprintf("Threshold must be at least %u", USDSOQ_MIN_THRESHOLD));
+            strprintf("Threshold must be at least %u", USDJOT_MIN_THRESHOLD));
 
     const UniValue& keyArray = request.params[1].get_array();
-    if (keyArray.size() == 0 || keyArray.size() > USDSOQ_MAX_AUTHORITY_KEYS)
+    if (keyArray.size() == 0 || keyArray.size() > USDJOT_MAX_AUTHORITY_KEYS)
         throw JSONRPCError(RPC_INVALID_PARAMETER,
-            strprintf("Key count must be 1-%u", USDSOQ_MAX_AUTHORITY_KEYS));
+            strprintf("Key count must be 1-%u", USDJOT_MAX_AUTHORITY_KEYS));
 
     if (newThreshold > keyArray.size())
         throw JSONRPCError(RPC_INVALID_PARAMETER,
@@ -630,16 +630,16 @@ static UniValue usdsoqrotatekeys(const JSONRPCRequest& request)
 }
 
 // =========================================================================
-// usdsoqgenkeys — Generate a Dilithium ML-DSA-44 keypair for authority use
+// usdjotgenkeys — Generate a Dilithium ML-DSA-44 keypair for authority use
 // =========================================================================
-static UniValue usdsoqgenkeys(const JSONRPCRequest& request)
+static UniValue usdjotgenkeys(const JSONRPCRequest& request)
 {
     if (request.fHelp || request.params.size() != 0)
         throw runtime_error(
-            "usdsoqgenkeys\n"
-            "\nGenerate a fresh Dilithium ML-DSA-44 keypair for USDSOQ authority use.\n"
+            "usdjotgenkeys\n"
+            "\nGenerate a fresh Dilithium ML-DSA-44 keypair for USDJOT authority use.\n"
             "The private key is returned for OFFLINE storage — never expose it on-chain.\n"
-            "Use the public key with usdsoqsetauthority to initialize the authority.\n"
+            "Use the public key with usdjotsetauthority to initialize the authority.\n"
             "\nResult:\n"
             "{\n"
             "  \"pubkey\": \"xxxx\",      (string) Hex-encoded 1312-byte ML-DSA-44 public key\n"
@@ -649,8 +649,8 @@ static UniValue usdsoqgenkeys(const JSONRPCRequest& request)
             "  \"privkey_size\": n      (numeric) Private key size in bytes\n"
             "}\n"
             "\nExamples:\n" +
-            HelpExampleCli("usdsoqgenkeys", "") +
-            HelpExampleRpc("usdsoqgenkeys", ""));
+            HelpExampleCli("usdjotgenkeys", "") +
+            HelpExampleRpc("usdjotgenkeys", ""));
 
     uint8_t pk[1312];
     uint8_t sk[2560];
@@ -670,14 +670,14 @@ static UniValue usdsoqgenkeys(const JSONRPCRequest& request)
 }
 
 // =========================================================================
-// usdsoqsetauthority — Initialize authority key set (stagenet/regtest only)
+// usdjotsetauthority — Initialize authority key set (stagenet/regtest only)
 // =========================================================================
-static UniValue usdsoqsetauthority(const JSONRPCRequest& request)
+static UniValue usdjotsetauthority(const JSONRPCRequest& request)
 {
     if (request.fHelp || request.params.size() != 2)
         throw runtime_error(
-            "usdsoqsetauthority threshold [\"pubkey\",...]\n"
-            "\nInitialize the USDSOQ authority key set at runtime.\n"
+            "usdjotsetauthority threshold [\"pubkey\",...]\n"
+            "\nInitialize the USDJOT authority key set at runtime.\n"
             "Only available on stagenet and regtest (not mainnet).\n"
             "This sets the M-of-N Dilithium multisig that controls MINT/BURN/FREEZE.\n"
             "\nArguments:\n"
@@ -691,33 +691,33 @@ static UniValue usdsoqsetauthority(const JSONRPCRequest& request)
             "  \"key_count\": n\n"
             "}\n"
             "\nExamples:\n" +
-            HelpExampleCli("usdsoqsetauthority", "2 '[\"<hex_pubkey_1>\", \"<hex_pubkey_2>\", \"<hex_pubkey_3>\"]'") +
-            HelpExampleRpc("usdsoqsetauthority", "2, [\"<hex_pubkey_1>\", \"<hex_pubkey_2>\", \"<hex_pubkey_3>\"]"));
+            HelpExampleCli("usdjotsetauthority", "2 '[\"<hex_pubkey_1>\", \"<hex_pubkey_2>\", \"<hex_pubkey_3>\"]'") +
+            HelpExampleRpc("usdjotsetauthority", "2, [\"<hex_pubkey_1>\", \"<hex_pubkey_2>\", \"<hex_pubkey_3>\"]"));
 
     // SECURITY: Only allow on non-mainnet chains
     const CChainParams& chainparams = Params();
     std::string networkId = chainparams.NetworkIDString();
     if (networkId == "main")
         throw JSONRPCError(RPC_MISC_ERROR,
-            "usdsoqsetauthority is not available on mainnet. "
+            "usdjotsetauthority is not available on mainnet. "
             "Mainnet authority is configured via chainparams and can only be "
-            "changed via OP_USDSOQ_ROTATE_AUTHORITY transactions.");
+            "changed via OP_USDJOT_ROTATE_AUTHORITY transactions.");
 
     // SECURITY: Prevent re-initialization (require rotation instead)
-    if (g_usdsoq_authority.IsInitialized())
+    if (g_usdjot_authority.IsInitialized())
         throw JSONRPCError(RPC_MISC_ERROR,
-            "Authority is already initialized. Use usdsoqrotatekeys to change the key set.");
+            "Authority is already initialized. Use usdjotrotatekeys to change the key set.");
 
     uint32_t threshold = request.params[0].get_int();
     const UniValue& keyArray = request.params[1].get_array();
 
-    if (keyArray.size() == 0 || keyArray.size() > USDSOQ_MAX_AUTHORITY_KEYS)
+    if (keyArray.size() == 0 || keyArray.size() > USDJOT_MAX_AUTHORITY_KEYS)
         throw JSONRPCError(RPC_INVALID_PARAMETER,
-            strprintf("Key count must be 1-%u", USDSOQ_MAX_AUTHORITY_KEYS));
+            strprintf("Key count must be 1-%u", USDJOT_MAX_AUTHORITY_KEYS));
 
-    if (threshold < USDSOQ_MIN_THRESHOLD)
+    if (threshold < USDJOT_MIN_THRESHOLD)
         throw JSONRPCError(RPC_INVALID_PARAMETER,
-            strprintf("Threshold must be at least %u", USDSOQ_MIN_THRESHOLD));
+            strprintf("Threshold must be at least %u", USDJOT_MIN_THRESHOLD));
 
     if (threshold > keyArray.size())
         throw JSONRPCError(RPC_INVALID_PARAMETER, "Threshold cannot exceed key count");
@@ -737,20 +737,20 @@ static UniValue usdsoqsetauthority(const JSONRPCRequest& request)
     }
 
     LOCK(cs_main);
-    bool success = g_usdsoq_authority.Initialize(keys, threshold);
+    bool success = g_usdjot_authority.Initialize(keys, threshold);
 
     UniValue result(UniValue::VOBJ);
     result.pushKV("success", success);
     if (success) {
         // Persist authority to LevelDB so it survives daemon restarts
         if (pcoinsdbview) {
-            pcoinsdbview->WriteUSDSOQAuthority(g_usdsoq_authority);
-            LogPrintf("USDSOQ: Authority persisted to chainstate DB\n");
+            pcoinsdbview->WriteUSDJOTAuthority(g_usdjot_authority);
+            LogPrintf("USDJOT: Authority persisted to chainstate DB\n");
         }
         result.pushKV("scheme", strprintf("%u-of-%u", threshold, keys.size()));
         result.pushKV("threshold", (int)threshold);
         result.pushKV("key_count", (int)keys.size());
-        LogPrintf("USDSOQ: Authority set via RPC: %u-of-%u Dilithium multisig\n",
+        LogPrintf("USDJOT: Authority set via RPC: %u-of-%u Dilithium multisig\n",
                   threshold, keys.size());
     } else {
         result.pushKV("error", "Authority initialization failed — check key sizes and threshold");
@@ -760,10 +760,10 @@ static UniValue usdsoqsetauthority(const JSONRPCRequest& request)
 }
 
 // =========================================================================
-// usdsoqsigntx — Sign a USDSOQ authority transaction with Dilithium keys
+// usdjotsigntx — Sign a USDJOT authority transaction with Dilithium keys
 // =========================================================================
-// SOQ-I005: This RPC bridges the gap between unsigned authority TXs
-// (produced by usdsoqmint/burn/freeze) and broadcast via sendrawtransaction.
+// I005: This RPC bridges the gap between unsigned authority TXs
+// (produced by usdjotmint/burn/freeze) and broadcast via sendrawtransaction.
 //
 // It performs the following:
 //   1. Decodes the unsigned TX
@@ -777,17 +777,17 @@ static UniValue usdsoqsetauthority(const JSONRPCRequest& request)
 //
 // SECURITY: Private keys are provided as RPC parameters and are NEVER stored.
 // This RPC is intended for offline/air-gapped signing environments.
-static UniValue usdsoqsigntx(const JSONRPCRequest& request)
+static UniValue usdjotsigntx(const JSONRPCRequest& request)
 {
     if (request.fHelp || request.params.size() < 3 || request.params.size() > 4)
         throw runtime_error(
-            "usdsoqsigntx \"hextx\" opcode_tag [\"privkey1\",\"privkey2\",...] ( \"fee_outpoint\" )\n"
-            "\nSign a USDSOQ authority transaction with Dilithium private keys.\n"
+            "usdjotsigntx \"hextx\" opcode_tag [\"privkey1\",\"privkey2\",...] ( \"fee_outpoint\" )\n"
+            "\nSign a USDJOT authority transaction with Dilithium private keys.\n"
             "Adds the authority input, fee input, OP_5 authority output, and\n"
             "M-of-N Dilithium signatures to an unsigned TX produced by\n"
-            "usdsoqmint, usdsoqburn, or usdsoqfreeze.\n"
+            "usdjotmint, usdjotburn, or usdjotfreeze.\n"
             "\nArguments:\n"
-            "1. \"hextx\"        (string, required) Unsigned raw transaction hex from usdsoqmint/burn/freeze\n"
+            "1. \"hextx\"        (string, required) Unsigned raw transaction hex from usdjotmint/burn/freeze\n"
             "2. opcode_tag      (numeric, required) Operation tag: 1=MINT, 2=BURN, 3=FREEZE, 4=ROTATE\n"
             "3. \"privkeys\"     (array, required) Array of hex-encoded Dilithium ML-DSA-44 private keys (2560 bytes each)\n"
             "4. \"fee_outpoint\" (string, optional) Fee input as \"txid:vout\" (JOT UTXO for miner fees).\n"
@@ -803,24 +803,24 @@ static UniValue usdsoqsigntx(const JSONRPCRequest& request)
             "  \"status\": \"signed\"\n"
             "}\n"
             "\nExamples:\n" +
-            HelpExampleCli("usdsoqsigntx",
+            HelpExampleCli("usdjotsigntx",
                 "\"<unsigned_hex>\" 1 '[\"<privkey1_hex>\",\"<privkey2_hex>\"]' \"<txid>:0\"") +
-            HelpExampleRpc("usdsoqsigntx",
+            HelpExampleRpc("usdjotsigntx",
                 "\"<unsigned_hex>\", 1, [\"<privkey1_hex>\",\"<privkey2_hex>\"], \"<txid>:0\""));
 
     LOCK(cs_main);
 
     // Check deployment
     const Consensus::Params& consensus = Params().GetConsensus(chainActive.Height());
-    const bool fUsdsoqActive = Consensus::DeploymentActiveAtHeight(chainActive.Height(),
-        consensus, Consensus::DEPLOYMENT_USDSOQ);
-    if (!fUsdsoqActive)
+    const bool fUsdjotActive = Consensus::DeploymentActiveAtHeight(chainActive.Height(),
+        consensus, Consensus::DEPLOYMENT_USDJOT);
+    if (!fUsdjotActive)
         throw JSONRPCError(RPC_MISC_ERROR,
-            "USDSOQ deployment is not active.");
+            "USDJOT deployment is not active.");
 
-    if (!g_usdsoq_authority.IsInitialized())
+    if (!g_usdjot_authority.IsInitialized())
         throw JSONRPCError(RPC_MISC_ERROR,
-            "USDSOQ authority is not initialized. Run usdsoqsetauthority first.");
+            "USDJOT authority is not initialized. Run usdjotsetauthority first.");
 
     // --- Parse arguments ---
 
@@ -883,7 +883,7 @@ static UniValue usdsoqsigntx(const JSONRPCRequest& request)
     // This spends the tracked authority UTXO and carries the witness.
 
     // Build the authority output scriptPubKey: OP_5 <SHA256(authority_keys)>
-    uint256 authKeyHash = ComputeAuthorityKeyHash(g_usdsoq_authority.GetKeys());
+    uint256 authKeyHash = ComputeAuthorityKeyHash(g_usdjot_authority.GetKeys());
     CScript authScript;
     authScript << OP_5;
     authScript << std::vector<unsigned char>(authKeyHash.begin(), authKeyHash.end());
@@ -900,19 +900,19 @@ static UniValue usdsoqsigntx(const JSONRPCRequest& request)
     mtx.vout.clear();
 
     // Authority input: spend the tracked authority UTXO
-    COutPoint authOutpoint = g_usdsoq_authority_outpoint;
+    COutPoint authOutpoint = g_usdjot_authority_outpoint;
     if (authOutpoint.IsNull()) {
         // No tracked outpoint yet (pre-bootstrap). Use the fee outpoint
         // as the authority input carrier. The ConnectBlock bootstrap
         // fallback accepts any input as the authority carrier when
-        // g_usdsoq_authority_outpoint is null.
+        // g_usdjot_authority_outpoint is null.
         if (!hasFeeInput)
             throw JSONRPCError(RPC_INVALID_PARAMETER,
                 "Bootstrap mode: fee_outpoint is required for the first authority TX "
                 "(no existing authority UTXO to spend). Provide a JOT UTXO as fee_outpoint.");
         authOutpoint = feeOutpoint;
         hasFeeInput = false;  // Don't add it again as a separate input
-        LogPrintf("USDSOQ: usdsoqsigntx: No tracked authority outpoint — "
+        LogPrintf("USDJOT: usdjotsigntx: No tracked authority outpoint — "
                   "using fee outpoint %s as bootstrap authority input\n",
                   authOutpoint.ToString());
     }
@@ -999,8 +999,8 @@ static UniValue usdsoqsigntx(const JSONRPCRequest& request)
     // This allows the verifier to reconstruct which keys to check against.
     // Format: [threshold (4 bytes LE)][N (4 bytes LE)][key0..keyN]
     vector<uint8_t> authSet;
-    uint32_t threshold = g_usdsoq_authority.GetThreshold();
-    uint32_t keyCount = (uint32_t)g_usdsoq_authority.GetKeyCount();
+    uint32_t threshold = g_usdjot_authority.GetThreshold();
+    uint32_t keyCount = (uint32_t)g_usdjot_authority.GetKeyCount();
     authSet.push_back(threshold & 0xFF);
     authSet.push_back((threshold >> 8) & 0xFF);
     authSet.push_back((threshold >> 16) & 0xFF);
@@ -1009,7 +1009,7 @@ static UniValue usdsoqsigntx(const JSONRPCRequest& request)
     authSet.push_back((keyCount >> 8) & 0xFF);
     authSet.push_back((keyCount >> 16) & 0xFF);
     authSet.push_back((keyCount >> 24) & 0xFF);
-    for (const auto& key : g_usdsoq_authority.GetKeys()) {
+    for (const auto& key : g_usdjot_authority.GetKeys()) {
         authSet.insert(authSet.end(), key.begin(), key.end());
     }
     witness.stack.push_back(authSet);
@@ -1029,7 +1029,7 @@ static UniValue usdsoqsigntx(const JSONRPCRequest& request)
     result.pushKV("next_step", "Broadcast via: jotcoin-cli sendrawtransaction \"" +
         EncodeHexTx(signedTx).substr(0, 32) + "...\"");
 
-    LogPrintf("USDSOQ: usdsoqsigntx: TX %s signed with %u Dilithium signatures "
+    LogPrintf("USDJOT: usdjotsigntx: TX %s signed with %u Dilithium signatures "
               "(tag=%d, sighash=%s)\n",
         signedTx.GetHash().ToString(), signatures.size(), opcodeTag,
         sighash.GetHex());
@@ -1044,20 +1044,20 @@ static const CRPCCommand commands[] =
 {
     //  category    name                    actor (function)          okSafe argNames
     //  ----------  ----------------------  ------------------------  ------ --------
-    { "usdsoq", "getusdsoqstatus",         &getusdsoqstatus,         true,  {} },
-    { "usdsoq", "getusdsoqauthority",      &getusdsoqauthority,      true,  {} },
-    { "usdsoq", "verifyusdsoqauthority",   &verifyusdsoqauthority,   true,  {"message", "signatures"} },
-    { "usdsoq", "usdsoqmint",             &usdsoqmint,              false, {"amount", "destination"} },
-    { "usdsoq", "usdsoqburn",             &usdsoqburn,              false, {"amount"} },
-    { "usdsoq", "usdsoqfreeze",           &usdsoqfreeze,            false, {"txid", "vout"} },
-    { "usdsoq", "usdsoqunfreeze",         &usdsoqunfreeze,          false, {"txid", "vout"} },
-    { "usdsoq", "usdsoqrotatekeys",       &usdsoqrotatekeys,        false, {"threshold", "pubkeys"} },
-    { "usdsoq", "usdsoqgenkeys",          &usdsoqgenkeys,           true,  {} },
-    { "usdsoq", "usdsoqsetauthority",     &usdsoqsetauthority,      false, {"threshold", "pubkeys"} },
-    { "usdsoq", "usdsoqsigntx",           &usdsoqsigntx,            false, {"hextx", "opcode_tag", "privkeys", "fee_outpoint"} },
+    { "usdjot", "getusdjotstatus",         &getusdjotstatus,         true,  {} },
+    { "usdjot", "getusdjotauthority",      &getusdjotauthority,      true,  {} },
+    { "usdjot", "verifyusdjotauthority",   &verifyusdjotauthority,   true,  {"message", "signatures"} },
+    { "usdjot", "usdjotmint",             &usdjotmint,              false, {"amount", "destination"} },
+    { "usdjot", "usdjotburn",             &usdjotburn,              false, {"amount"} },
+    { "usdjot", "usdjotfreeze",           &usdjotfreeze,            false, {"txid", "vout"} },
+    { "usdjot", "usdjotunfreeze",         &usdjotunfreeze,          false, {"txid", "vout"} },
+    { "usdjot", "usdjotrotatekeys",       &usdjotrotatekeys,        false, {"threshold", "pubkeys"} },
+    { "usdjot", "usdjotgenkeys",          &usdjotgenkeys,           true,  {} },
+    { "usdjot", "usdjotsetauthority",     &usdjotsetauthority,      false, {"threshold", "pubkeys"} },
+    { "usdjot", "usdjotsigntx",           &usdjotsigntx,            false, {"hextx", "opcode_tag", "privkeys", "fee_outpoint"} },
 };
 
-void RegisterUSDSOQRPCCommands(CRPCTable &tableRPC)
+void RegisterUSDJOTRPCCommands(CRPCTable &tableRPC)
 {
     for (unsigned int i = 0; i < ARRAYLEN(commands); i++)
         tableRPC.appendCommand(commands[i].name, &commands[i]);

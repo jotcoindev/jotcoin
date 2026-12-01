@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Soqucoin Labs Inc.
 #
 # Builds the Lattice-BP++ crypto primitives as a standalone shared library
-# for FFI consumption by SoquShield (dart:ffi) and third-party integrations.
+# for FFI consumption by external wallet applications (dart:ffi) and third-party integrations.
 #
 # Targets:
 #   macOS arm64:   liblatticebp.dylib

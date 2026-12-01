@@ -1922,9 +1922,9 @@ CAmount CWallet::GetUnconfirmedBalanceByAsset(uint8_t nAssetType) const
             const CWalletTx* pcoin = &(*it).second;
             if (!pcoin->IsTrusted() && pcoin->GetDepthInMainChain() == 0 && pcoin->InMempool()) {
                 for (unsigned int i = 0; i < pcoin->tx->vout.size(); i++) {
-                    // Phase 4: predicate-based asset filter (0x00=JOT, 0x01=USDSOQ)
-                    bool isUSDSOQ = pcoin->tx->vout[i].IsUSDSOQ();
-                    if ((nAssetType == 0x00 && isUSDSOQ) || (nAssetType == 0x01 && !isUSDSOQ))
+                    // Phase 4: predicate-based asset filter (0x00=JOT, 0x01=USDJOT)
+                    bool isUSDJOT = pcoin->tx->vout[i].IsUSDJOT();
+                    if ((nAssetType == 0x00 && isUSDJOT) || (nAssetType == 0x01 && !isUSDJOT))
                         continue;
                     if (!IsSpent(pcoin->GetHash(), i)) {
                         isminetype mine = IsMine(pcoin->tx->vout[i]);
@@ -2004,10 +2004,10 @@ void CWallet::AvailableCoins(vector<COutput>& vCoins, bool fOnlyConfirmed, const
                 continue;
 
             for (unsigned int i = 0; i < pcoin->tx->vout.size(); i++) {
-                // Phase 4: predicate-based asset filter (0=JOT, 1=USDSOQ, -1=all).
+                // Phase 4: predicate-based asset filter (0=JOT, 1=USDJOT, -1=all).
                 if (nFilterAssetType >= 0) {
-                    bool isUSDSOQ = pcoin->tx->vout[i].IsUSDSOQ();
-                    if ((nFilterAssetType == 0 && isUSDSOQ) || (nFilterAssetType == 1 && !isUSDSOQ)) {
+                    bool isUSDJOT = pcoin->tx->vout[i].IsUSDJOT();
+                    if ((nFilterAssetType == 0 && isUSDJOT) || (nFilterAssetType == 1 && !isUSDJOT)) {
                         continue;
                     }
                 }
@@ -3425,7 +3425,7 @@ void CWallet::GetScriptForMining(std::shared_ptr<CReserveScript>& script)
 
     script = rKey;
 
-    // SOQ-P006: Generate witness v1 (Dilithium) coinbase script.
+    // P006: Generate witness v1 (Dilithium) coinbase script.
     // Must match getnewaddress format: OP_1 <32-byte-SHA256(pubkey)>
     // The old P2PK script (pubkey OP_CHECKSIG) is rejected by
     // CreateNewBlock's dilithiumOnlyHeight enforcement.

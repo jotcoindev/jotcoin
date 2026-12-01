@@ -72,9 +72,9 @@ class AuxPOWTest (BitcoinTestFramework):
 
         # 8. mine an auxpow block whose PARENT chain is us, expect: fail
         # (lw7: fStrictChainId=true on regtest since 2026-07-02 — an auxpow parent
-        # carrying our own chain id 0x5351 is self-merge-mining PoW reuse and must be
-        # rejected by the parent-side guard in auxpow.cpp. "5153" = 0x5351 LE.)
-        assert scrypt_auxpow.mineScryptAux(self.nodes[0], "5153", True) is False
+        # carrying our own chain id 0x434e is self-merge-mining PoW reuse and must be
+        # rejected by the parent-side guard in auxpow.cpp. "4e43" = 0x434e LE.)
+        assert scrypt_auxpow.mineScryptAux(self.nodes[0], "4e43", True) is False
 
         # Node 0's step-6 auxpow block must reach node 1 BEFORE node 1 mines,
         # or node 1 extends its own height-19 tip and the 60-block run below

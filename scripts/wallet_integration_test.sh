@@ -12,7 +12,7 @@
 # Prerequisites:
 #   - jotcoind running with -testnet or -stagenet
 #   - Wallet enabled (default)
-#   - At least 0.1 SOQ balance for transaction tests
+#   - At least 0.1 JOT balance for transaction tests
 #
 # Exit codes:
 #   0 = All tests passed
@@ -260,7 +260,7 @@ log ""
 log "--- Test 7: Standard Wallet Compatibility ---"
 
 if BALANCE=$($CLI -$NETWORK getbalance 2>&1); then
-    log "Wallet balance: $BALANCE SOQ"
+    log "Wallet balance: $BALANCE JOT"
     pass "Standard getbalance works"
 else
     fail "Standard getbalance failed: $BALANCE"

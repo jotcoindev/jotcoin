@@ -13,18 +13,6 @@ EXAMPLE_CONF_FILE=${EXAMPLE_CONF_FILE:-$SHARE_DIR/jotcoin.conf}
 
 [ ! -x "$JOTCOIND" ] && echo "$JOTCOIND not found or not executable." && exit 1
 
-DIRTY=""
-VERSION_OUTPUT=$($JOTCOIND --version)
-if [[ $VERSION_OUTPUT == *"dirty"* ]]; then
-  DIRTY="${DIRTY}${JOTCOIND}\n"
-fi
-
-if [ -n "$DIRTY" ]
-then
-  echo -e "WARNING: $JOTCOIND was built from a dirty tree.\n"
-  echo -e "To safely generate a jotcoin.conf file, please commit your changes to $JOTCOIND, rebuild, then run this script again.\n"
-fi
-
 echo 'Generating example jotcoin.conf file in share/'
 
 # create the directory, if it doesn't exist

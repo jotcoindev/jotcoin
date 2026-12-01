@@ -5,7 +5,7 @@
 
 #
 # Chain id rule (Consensus::Params::nChainIdRequiredHeight, bead 0o4b0): from
-# the height every block that is not a legacy block must carry chain id 0x5351
+# the height every block that is not a legacy block must carry chain id 0x434e
 # in the high bits of its version, merge-mined or not; 0 = no rule; release
 # 2.6.0 schedules mainnet and testnet at 67,000. The unit test
 # (consensus_validation_tests, chainid_required_height) drives the check and
@@ -39,8 +39,8 @@ from test_framework.blocktools import create_block, create_coinbase, serialize_s
 # Above the regtest AuxPoW start (20), so the merge-mined block of each pair
 # below is in the AuxPoW era.
 HEIGHT = 30
-CHAIN_ID = 0x5351
-# What the miner stamps on a direct block: base version 4, chain id 0x5351,
+CHAIN_ID = 0x434e
+# What the miner stamps on a direct block: base version 4, chain id 0x434e,
 # the release mark at bit 15 (CPureBlockHeader::VERSION_RELEASE_MARK).
 STAMPED_VERSION = (CHAIN_ID << 16) | (1 << 15) | 4
 # The merge-mining tag that precedes the child's hash in the parent's coinbase.
@@ -133,7 +133,7 @@ class ChainIdRequiredHeightTest(BitcoinTestFramework):
             node.setmocktime(t)
 
         # 0. The startup line names the rule this binary enforces.
-        assert "Chain id rule: 0x5351 required from height %d" % HEIGHT in self.debug_log(0)
+        assert "Chain id rule: 0x434e required from height %d" % HEIGHT in self.debug_log(0)
         assert "Chain id rule: none" in self.debug_log(1)
         assert_equal(armed.getblockchaininfo()['chainid_required_height'], HEIGHT)
         assert_equal(plain.getblockchaininfo()['chainid_required_height'], 0)
@@ -280,7 +280,7 @@ class ChainIdRequiredHeightTest(BitcoinTestFramework):
         stop_node(plain, 1)
         plain = self.nodes[1] = start_node(1, self.options.tmpdir,
                                            ["-debug", "-blockversion=4", "-chainidrequiredheight=%d" % HEIGHT])
-        assert "Chain id rule: 0x5351 required from height %d" % HEIGHT in self.debug_log(1)
+        assert "Chain id rule: 0x434e required from height %d" % HEIGHT in self.debug_log(1)
         assert_equal(plain.getblockchaininfo()['chainid_required_height'], HEIGHT)
         assert_equal(plain.getblockcount(), HEIGHT + ANNOUNCEMENTS_TO_DISCONNECT)
         assert_equal(plain.getbestblockhash(), plain_tip)
@@ -320,7 +320,7 @@ class ChainIdRequiredHeightTest(BitcoinTestFramework):
         try:
             node2 = start_node(2, self.options.tmpdir, ["-chainidrequiredheight=2147483647"])
             stop_node(node2, 2)
-            assert "Chain id rule: 0x5351 required from height 2147483647" in self.debug_log(2)
+            assert "Chain id rule: 0x434e required from height 2147483647" in self.debug_log(2)
             saved_stderr = os.dup(2)
             try:
                 with open(stderr_path, "w") as captured:

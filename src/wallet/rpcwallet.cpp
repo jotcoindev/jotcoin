@@ -4,7 +4,7 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-// SOQ-INFRA-016 Phase 2: Classical ECC Bulletproofs removed.
+// INFRA-016 Phase 2: Classical ECC Bulletproofs removed.
 // Confidential TX will use Lattice-BP++ (post-quantum) once BIP9-activated.
 #include "amount.h"
 #include "base58.h"
@@ -345,14 +345,14 @@ static void SendMoney(const CTxDestination& address, CAmount nValue, bool fSubtr
 
     // Confidential Transaction Logic (v1)
     if (fConfidential) {
-        // SOQ-INFRA-016 Phase 2: Classical ECC confidential TX removed. secp256k1 fully removed (SOQ-SECP-001).
+        // INFRA-016 Phase 2: Classical ECC confidential TX removed. secp256k1 fully removed (SECP-001).
         // Lattice-BP++ confidential transactions are available via witness v4
         // (OP_4 routing in VerifyScript) but require BIP9 activation on mainnet.
         // Wallet-layer CT generation will be implemented post-activation.
         throw JSONRPCError(RPC_INVALID_PARAMETER,
             "Confidential transactions not yet available. "
             "Classical Bulletproofs++ removed; Lattice-BP++ (post-quantum) "
-            "will be enabled via BIP9 activation. See SOQ-P003.");
+            "will be enabled via BIP9 activation. See P003.");
     }
 
     // Create and send the transaction

@@ -1,5 +1,5 @@
 # Jotcoin Node systemd Service File
-# SOQ-INFRA-021: Auto-restart jotcoind on crash/reboot
+# INFRA-021: Auto-restart jotcoind on crash/reboot
 #
 # Installation (Mining VPS):
 #   sudo cp jotcoind.service /etc/systemd/system/

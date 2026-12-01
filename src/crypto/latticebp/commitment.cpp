@@ -114,7 +114,7 @@ constexpr int64_t QINV = 58728449; // q^(-1) mod 2^32
 // Pre-computed twiddle factors — directly from Dilithium's NIST reference (ntt.c).
 // These are powers of ζ=1753 in Montgomery domain.
 // SECURITY NOTE: Using these exact values ensures ring arithmetic matches
-// Dilithium's validated NTT, preventing SOQ-A003-class reduction bugs.
+// Dilithium's validated NTT, preventing A003-class reduction bugs.
 static const int64_t zetas[256] = {
          0,    25847, -2608894,  -518909,   237124,  -777960,  -876248,   466468,
    1826347,  2353451,  -359251, -2091905,  3119733, -2884855,  3111497,  2680103,
@@ -323,7 +323,7 @@ RingElement RingElement::sampleUniform()
     assert(!"sampleUniform() not available in consensus shared lib");
 #else
     // Production: HKDF-expanded CSPRNG
-    // SOQ-D004 FIX: GetStrongRandBytes() has a 32-byte limit (assert at random.cpp:278).
+    // D004 FIX: GetStrongRandBytes() has a 32-byte limit (assert at random.cpp:278).
     // We seed a 32-byte root from GetStrongRandBytes(), then expand via HKDF-SHA256
     // to produce N*8 = 2048 bytes of cryptographically strong randomness.
     uint8_t seed[32];
@@ -364,7 +364,7 @@ RingElement RingElement::sampleGaussian(double sigma)
     assert(!"sampleGaussian() not available in consensus shared lib");
 #else
     // Production: Discrete Gaussian using Box-Muller transform
-    // SOQ-D004 FIX: GetStrongRandBytes() has a 32-byte limit (assert at random.cpp:278).
+    // D004 FIX: GetStrongRandBytes() has a 32-byte limit (assert at random.cpp:278).
     // We seed a 32-byte root from GetStrongRandBytes(), then expand via HKDF-SHA256
     // to produce N*16 = 4096 bytes of cryptographically strong randomness.
     uint8_t seed[32];
@@ -394,7 +394,7 @@ RingElement RingElement::sampleGaussian(double sigma)
 
 std::vector<uint8_t> RingElement::serialize() const
 {
-    // SOQ-D006 FIX: Explicit little-endian byte writes instead of raw memcpy.
+    // D006 FIX: Explicit little-endian byte writes instead of raw memcpy.
     // Raw memcpy is platform-dependent (little-endian on x86, big-endian on some ARM).
     // Canonical LE format ensures proofs generated on any architecture verify on any other.
     std::vector<uint8_t> result;
@@ -418,7 +418,7 @@ std::vector<uint8_t> RingElement::serialize() const
 
 RingElement RingElement::deserialize(const std::vector<uint8_t>& data)
 {
-    // SOQ-D006 FIX: Explicit little-endian byte reads matching serialize().
+    // D006 FIX: Explicit little-endian byte reads matching serialize().
     RingElement result;
     const size_t expected = LatticeParams::N * 8;
     if (data.size() < expected) return result;
@@ -600,7 +600,7 @@ bool LatticeRangeProof::verify(
     // (confirmed audit 2026-05-14, interpreter.cpp L395-396).
     // This stub always returns false to prevent silent bypass if ever
     // called by non-consensus code. See LatticeRangeProofV2 in range_proof.cpp
-    // for the hardened implementation (SOQ-D001, SOQ-D002 fixes applied).
+    // for the hardened implementation (D001, D002 fixes applied).
     (void)commitment; (void)params;
     return false;
 }

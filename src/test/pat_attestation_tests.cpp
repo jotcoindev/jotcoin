@@ -155,8 +155,8 @@ BOOST_AUTO_TEST_CASE(attested_set_matches_the_disposition_table)
 {
     patattest::AttestedSetParams off;                 // flags clear
     patattest::AttestedSetParams on;                  // flags set (must be ignored)
-    on.fUsdsoqActive = true;
-    on.fBtcsoqActive = true;
+    on.fUsdjotActive = true;
+    on.fBtcjotActive = true;
 
     for (int v = -1; v <= 17; ++v) {
         const bool attested = (v == 0 || v == 1 || v == 7 || v == 8);
@@ -241,7 +241,7 @@ BOOST_AUTO_TEST_CASE(v7_is_attested_regardless_of_activation_state)
         patattest::CollectBatch(block, LookupReturning(prevout), genesis).size(), 1u);
 
     patattest::AttestedSetParams activated;
-    activated.fUsdsoqActive = true;
+    activated.fUsdjotActive = true;
     BOOST_CHECK_EQUAL(
         patattest::CollectBatch(block, LookupReturning(prevout), activated).size(), 1u);
 }
@@ -270,8 +270,8 @@ BOOST_AUTO_TEST_CASE(excluded_versions_never_contribute)
 {
     const opcodetype excluded[] = {OP_3, OP_4, OP_5, OP_6, OP_9, OP_10, OP_16};
     patattest::AttestedSetParams everythingOn;
-    everythingOn.fUsdsoqActive = true;
-    everythingOn.fBtcsoqActive = true;
+    everythingOn.fUsdjotActive = true;
+    everythingOn.fBtcjotActive = true;
 
     int idx = 4;
     for (opcodetype v : excluded) {

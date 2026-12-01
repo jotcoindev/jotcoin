@@ -20,7 +20,7 @@
 // coinbase enforcement in CreateNewBlock (dilithiumOnlyHeight = 0 for regtest).
 
 #include "chainparams.h"
-#include "consensus/usdsoq.h"
+#include "consensus/usdjot.h"
 #include "consensus/validation.h"
 #include "key.h"
 #include "miner.h"
@@ -39,7 +39,7 @@
 
 namespace {
 
-static const int COINBASE_MATURITY_SOQ = 60 * 4;  // 240, regtest
+static const int COINBASE_MATURITY_JOT = 60 * 4;  // 240, regtest
 
 // V1 Dilithium single-key scriptPubKey: OP_1 <SHA256(rawPubkey)>.
 static CScript MakeV1Spk(const std::vector<unsigned char>& rawPubkey)
@@ -96,7 +96,7 @@ struct DilithiumChainSetup : public TestingSetup {
         coinbaseSpk = MakeV1Spk(coinbasePkBytes);
         BOOST_REQUIRE_EQUAL(coinbaseSpk.size(), 34u);
 
-        for (int i = 0; i < COINBASE_MATURITY_SOQ; i++) {
+        for (int i = 0; i < COINBASE_MATURITY_JOT; i++) {
             std::vector<CMutableTransaction> noTxns;
             CBlock b = CreateAndProcessBlock(noTxns, coinbaseSpk);
             BOOST_REQUIRE_MESSAGE(b.vtx.size() > 0, "block must have coinbase");
@@ -174,7 +174,7 @@ struct DilithiumChainSetup : public TestingSetup {
         tx.vout.push_back(opret);
 
         // Sign: Dilithium v1 witness path
-        // scriptCode = scriptPubKey for v1 witness (SOQ-P006)
+        // scriptCode = scriptPubKey for v1 witness (P006)
         // SignatureHash with SIGVERSION_WITNESS_V0
         CTransaction ctxForSign(tx);
         uint256 sighash = SignatureHash(coinbaseSpk, ctxForSign, 0, SIGHASH_ALL,
@@ -202,7 +202,7 @@ BOOST_FIXTURE_TEST_SUITE(freeze_registry_harness_tests, DilithiumChainSetup)
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(r1_reverse_skips_non_authority_freeze)
 {
-    // X stands for a legitimately-frozen USDSOQ outpoint (seed directly; how it got
+    // X stands for a legitimately-frozen USDJOT outpoint (seed directly; how it got
     // frozen is irrelevant to the reverse-guard property).
     COutPoint X(uint256S("feed1111feed1111feed1111feed1111feed1111feed1111feed1111feed1111"), 0);
     BOOST_REQUIRE(pcoinsdbview->WriteFrozenOutpoint(X));

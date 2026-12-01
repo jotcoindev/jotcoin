@@ -35,7 +35,7 @@
 
 #include "wallet/pqwallet/pqwallet.h"
 #include "bech32.h"
-#include "crypto/sha256.h"  // SOQ-INFRA-010: SHA-256 replaces BLAKE2b-160
+#include "crypto/sha256.h"  // INFRA-010: SHA-256 replaces BLAKE2b-160
 #include "pubkey.h"
 #include "support/cleanse.h"
 #include "utiladdress.h"
@@ -257,7 +257,7 @@ bool PQKeyPair::Verify(const std::vector<uint8_t>& message,
 //-----------------------------------------------------------------------------
 // SECURITY: Bech32m address encoding with SHA-256 public key hashing
 //
-// SOQ-INFRA-010 REMEDIATION: Changed from BLAKE2b-160 (20 bytes) to SHA-256 (32 bytes)
+// INFRA-010 REMEDIATION: Changed from BLAKE2b-160 (20 bytes) to SHA-256 (32 bytes)
 // to match the consensus-active path:
 //   - VerifyScript() (interpreter.cpp L639-640): SHA-256(pubkey) compared to scriptPubKey[2..34]
 //   - DecodeDestination() (utiladdress.cpp L101-113, through DecodeWitnessProgram() L79): requires conv.size() == 32
@@ -275,7 +275,7 @@ std::array<uint8_t, 32> PQAddress::HashPublicKey(
 {
     std::array<uint8_t, 32> hash;
 
-    // SOQ-INFRA-010: Use SHA-256 to match consensus path in VerifyScript()
+    // INFRA-010: Use SHA-256 to match consensus path in VerifyScript()
     // This is the same hash function used by:
     //   - VerifyScript() (interpreter.cpp L640): CSHA256().Write(pubkeyData, pubkeySize).Finalize(hash.begin())
     //   - EncodeDilithiumAddress() (utiladdress.cpp L133): CSHA256().Write(...).Finalize(hash.begin())

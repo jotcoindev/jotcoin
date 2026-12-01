@@ -24,7 +24,7 @@
 #include "txmempool.h"
 #include "ui_interface.h"
 #include "validation.h"
-// SOQ-INFRA-016: #include "zk/bulletproofs.h" removed — BP++ deprecated
+// INFRA-016: #include "zk/bulletproofs.h" removed — BP++ deprecated
 
 #include "test/testutil.h"
 

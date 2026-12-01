@@ -40,7 +40,7 @@ struct RangeProofParams {
     // With σ=2, N=256, K=4: β = 4 * 2 * √(1024) = 256
     // NOTE: z_response (α-power aggregation over bits) is NOT subject to this
     // bound — its coefficients are O(q) by construction. Security for z_response
-    // comes from the t_reconstruction check (SOQ-D001), not norm rejection.
+    // comes from the t_reconstruction check (D001), not norm rejection.
     static constexpr int64_t NORM_BOUND_BETA = 256;
 
     // Domain separator for Fiat-Shamir (prevents cross-protocol attacks)
@@ -83,8 +83,8 @@ public:
      * @param randomness    Blinding factor used in commitment
      * @param commitment    The commitment to prove against
      * @param params        Consensus range proof parameters
-     * @param sighash       Transaction sighash (external binding, SOQ-A005)
-     * @param pubkey_hash   UTXO pubkey hash (external binding, SOQ-A005)
+     * @param sighash       Transaction sighash (external binding, A005)
+     * @param pubkey_hash   UTXO pubkey hash (external binding, A005)
      * @return true on success, false on failure (invalid value, RNG failure)
      */
     static bool prove(
@@ -118,7 +118,7 @@ public:
     /**
      * Batch verify multiple range proofs (future: LatticeFold+ integration).
      *
-     * SOQ-D002 FIX: Requires actual sighash and pubkey_hash for each proof
+     * D002 FIX: Requires actual sighash and pubkey_hash for each proof
      * to bind the Fiat-Shamir challenge to the specific transaction context.
      * Previous interface passed zero_hash — allowing cross-transaction replay.
      */

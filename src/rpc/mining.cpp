@@ -35,7 +35,7 @@
 
 using namespace std;
 
-// SOQ-INFRA-001: Mutex to serialize access to the static getblocktemplate cache.
+// INFRA-001: Mutex to serialize access to the static getblocktemplate cache.
 // The GBT handler uses static variables (pindexPrev, pblocktemplate) that are
 // shared across all HTTP worker threads. Without this mutex, concurrent RPC calls
 // can null-dereference pindexPrev during template regeneration.
@@ -535,7 +535,7 @@ UniValue getblocktemplate(const JSONRPCRequest& request)
             nTransactionsUpdatedLastLP = nTransactionsUpdatedLast;
         }
 
-        // SOQ-INFRA-003: Cache the current tip hash while we hold cs_main,
+        // INFRA-003: Cache the current tip hash while we hold cs_main,
         // so the long-poll wait loop doesn't dereference chainActive.Tip()
         // without holding the lock (race against concurrent reorgs).
         uint256 hashBestChainCached;
@@ -551,7 +551,7 @@ UniValue getblocktemplate(const JSONRPCRequest& request)
             checktxtime = boost::get_system_time() + boost::posix_time::minutes(1);
 
             boost::unique_lock<boost::mutex> lock(csBestBlock);
-            // SOQ-INFRA-003: Use cached hash instead of live chainActive.Tip() dereference.
+            // INFRA-003: Use cached hash instead of live chainActive.Tip() dereference.
             // cvBlockChange is notified from UpdateTip() which re-caches under cs_main.
             while (hashBestChainCached == hashWatchedChain && IsRPCRunning()) {
                 if (!cvBlockChange.timed_wait(lock, checktxtime)) {
@@ -583,7 +583,7 @@ UniValue getblocktemplate(const JSONRPCRequest& request)
     bool fSupportsSegwit = setClientRules.find(segwit_info.name) != setClientRules.end();
 
     // Update block
-    // SOQ-INFRA-001: All access to the static template cache must be serialized.
+    // INFRA-001: All access to the static template cache must be serialized.
     // Without this lock, concurrent HTTP worker threads can null-dereference
     // pindexPrev during template regeneration (SEGFAULT at offset 0x18).
     LOCK(cs_blocktemplate);
@@ -615,7 +615,7 @@ UniValue getblocktemplate(const JSONRPCRequest& request)
         // Need to update only after we know CreateNewBlock succeeded
         pindexPrev = pindexPrevNew;
     }
-    // SOQ-INFRA-001: pindexPrev dereference is now safe — we hold cs_blocktemplate
+    // INFRA-001: pindexPrev dereference is now safe — we hold cs_blocktemplate
     CBlock* pblock = &pblocktemplate->block; // pointer for convenience
     const Consensus::Params& consensusParams = Params().GetConsensus(pindexPrev->nHeight + 1);
 
@@ -836,7 +836,7 @@ UniValue submitblock(const JSONRPCRequest& request)
     submitblock_StateCatcher sc(block.GetHash());
     RegisterValidationInterface(&sc);
 
-    // SOQ-INFRA-001b: Serialize block processing to prevent concurrent
+    // INFRA-001b: Serialize block processing to prevent concurrent
     // DisconnectBlock/ConnectBlock races that corrupt the UTXO cache.
     // Without this, two submitblock calls can trigger parallel chain
     // reorganizations, causing null dereference in CCoins::IsPruned().

@@ -5,8 +5,8 @@
 // about what a transaction means. Bead v7xm, fork-risk class F7.
 //
 // WHY THIS CLASS MATTERS, from the incident that named it. On stagenet, live bug
-// daf9fd85: the mempool verified a v7 USDSOQ input WITHOUT
-// SCRIPT_VERIFY_USDSOQ, so a mis-signed send (wrong scriptCode, NULLFAIL) was
+// daf9fd85: the mempool verified a v7 USDJOT input WITHOUT
+// SCRIPT_VERIFY_USDJOT, so a mis-signed send (wrong scriptCode, NULLFAIL) was
 // accepted and relayed. It then sat in the mempool poisoning every block
 // template that included it, and the pool mined empty coinbase-only blocks until
 // it expired. Nothing was stolen; the chain simply stopped carrying
@@ -146,7 +146,7 @@ BOOST_AUTO_TEST_CASE(deployment_gated_flags_are_paired)
         SCRIPT_VERIFY_CTV | SCRIPT_VERIFY_APO | SCRIPT_VERIFY_CSFS |
         SCRIPT_VERIFY_P2WSH_DILITHIUM | SCRIPT_VERIFY_DILITHIUM_KEYHASH |
         SCRIPT_VERIFY_V6_CONTROLFLOW | SCRIPT_VERIFY_PAT | SCRIPT_VERIFY_LATTICEFOLD |
-        SCRIPT_VERIFY_SOQUOBSCURA | SCRIPT_VERIFY_USDSOQ | SCRIPT_VERIFY_BTCSOQ;
+        SCRIPT_VERIFY_JOTPRIVACY | SCRIPT_VERIFY_USDJOT | SCRIPT_VERIFY_BTCJOT;
 
     // None of them may be baked into STANDARD: they must be OR-ed in per height,
     // or the mempool would enforce a dormant rule and reject transactions that
@@ -178,7 +178,7 @@ BOOST_AUTO_TEST_CASE(deployment_gated_flags_are_paired)
 // genesis-active, no BIP9 gate needed"). STANDARD_SCRIPT_VERIFY_FLAGS does not
 // contain it, and MANDATORY_SCRIPT_VERIFY_FLAGS is only SCRIPT_VERIFY_P2SH.
 //
-// policy.h lists it under SOQ-COV-012 as an intentional omission, grouped with
+// policy.h lists it under COV-012 as an intentional omission, grouped with
 // SCRIPT_VERIFY_CTV, APO and CSFS, on the reasoning that adding these "would
 // cause the mempool to enforce covenant rules on relay, which is premature
 // before Phase 2 Halborn audit".
@@ -204,7 +204,7 @@ BOOST_AUTO_TEST_CASE(deployment_gated_flags_are_paired)
 // needed"). STANDARD_SCRIPT_VERIFY_FLAGS did not contain it, and
 // MANDATORY_SCRIPT_VERIFY_FLAGS is only SCRIPT_VERIFY_P2SH.
 //
-// policy.h SOQ-COV-012 had listed it as an intentional omission alongside
+// policy.h COV-012 had listed it as an intentional omission alongside
 // SCRIPT_VERIFY_CTV, APO and CSFS. That reasoning was sound for those three and
 // backwards for this one. CTV, APO and CSFS ADD ENFORCEMENT and consensus keeps
 // them NOT_SCHEDULED on mainnet, so policy and consensus agree at off/off until

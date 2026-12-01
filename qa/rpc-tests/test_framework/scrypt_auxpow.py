@@ -41,7 +41,7 @@ def computeAuxpowWithChainId (block, target, chainid, ok):
 
   # Construct the parent block header.  It need not be valid, just good
   # enough for auxpow purposes.  The chain id may be one byte ("62") or, for
-  # upstream's two-byte 0x5351, two bytes little-endian ("5153").
+  # Jotcoin's two-byte 0x434e, two bytes little-endian ("4e43").
   if len (chainid) == 4:
     header = "0100" + chainid
   else:

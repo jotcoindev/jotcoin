@@ -5,10 +5,10 @@
 // through ConnectBlock, shared by the consensus reject-path suites.
 //
 // Five built test files hold a near-identical copy of this fixture, each with
-// its own CreateAndProcessBlock (usdsoq_v7_conservation_harness,
-// freeze_registry_harness, btcsoq_lifecycle_harness, authority_skip_gate and
+// its own CreateAndProcessBlock (usdjot_v7_conservation_harness,
+// freeze_registry_harness, btcjot_lifecycle_harness, authority_skip_gate and
 // the first suite of keyhash_broadcast_tests); the copy that was inside
-// usdsoq_v10_reject_path moved here. This header exists so the count stops
+// usdjot_v10_reject_path moved here. This header exists so the count stops
 // growing; the five are left as they are rather than churned.
 //
 // Two capabilities here are load-bearing and are the reason several consensus
@@ -42,7 +42,7 @@
 #include "uint256.h"
 #include "validation.h"
 
-#include "consensus/usdsoq.h"   // CUSDSOQAuthority, ComputeAuthorityKeyHash
+#include "consensus/usdjot.h"   // CUSDJOTAuthority, ComputeAuthorityKeyHash
 
 extern "C" {
 #include "crypto/dilithium/api.h"
@@ -77,23 +77,23 @@ inline std::vector<unsigned char> PrefixedPubkey(const std::vector<unsigned char
     return out;
 }
 
-//! A real 2-of-3 ML-DSA-44 USDSOQ authority, installed into the consensus
+//! A real 2-of-3 ML-DSA-44 USDJOT authority, installed into the consensus
 //! global for the lifetime of the object.
 //!
-//! SOQ-I009: before that fix, the USDSOQ harnesses ran with NO authority
+//! I009: before that fix, the USDJOT harnesses ran with NO authority
 //! configured and relied on ConnectBlock falling straight through
-//! `isAuthorityTx && g_usdsoq_authority.IsInitialized()` — i.e. they exercised
+//! `isAuthorityTx && g_usdjot_authority.IsInitialized()` — i.e. they exercised
 //! the authority money path with the authority verifier switched off, which is
 //! precisely the state that made forged markers profitable on mainnet. That
 //! fall-through is now a hard default-deny, so a test that wants an authority
 //! transaction has to bring a real authority and real signatures. This helper
-//! is the USDSOQ twin of the fixture already used by
-//! btcsoq_lifecycle_harness_tests.
-struct UsdsoqTestAuthority {
+//! is the USDJOT twin of the fixture already used by
+//! btcjot_lifecycle_harness_tests.
+struct UsdjotTestAuthority {
     std::vector<std::vector<uint8_t>> pks;
     std::vector<std::vector<uint8_t>> sks;
 
-    UsdsoqTestAuthority()
+    UsdjotTestAuthority()
     {
         for (int i = 0; i < 3; i++) {
             std::vector<uint8_t> pk(pqcrystals_dilithium2_PUBLICKEYBYTES);
@@ -103,18 +103,18 @@ struct UsdsoqTestAuthority {
             sks.push_back(sk);
         }
         LOCK(cs_main);
-        g_usdsoq_supply.Reset();
-        g_usdsoq_authority_outpoint.SetNull();
-        g_usdsoq_authority.Reset();   // never inherit a previous suite's authority
-        BOOST_REQUIRE(g_usdsoq_authority.Initialize(pks, 2));
+        g_usdjot_supply.Reset();
+        g_usdjot_authority_outpoint.SetNull();
+        g_usdjot_authority.Reset();   // never inherit a previous suite's authority
+        BOOST_REQUIRE(g_usdjot_authority.Initialize(pks, 2));
     }
 
-    ~UsdsoqTestAuthority()
+    ~UsdjotTestAuthority()
     {
         LOCK(cs_main);
-        g_usdsoq_supply.Reset();
-        g_usdsoq_authority_outpoint.SetNull();
-        g_usdsoq_authority.Reset();   // do not leak into the next suite
+        g_usdjot_supply.Reset();
+        g_usdjot_authority_outpoint.SetNull();
+        g_usdjot_authority.Reset();   // do not leak into the next suite
     }
 
     //! The canonical marker script OP_5 <SHA256(concat(pubkeys))>. ConnectBlock

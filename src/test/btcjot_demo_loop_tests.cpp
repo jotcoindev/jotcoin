@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Soqucoin Labs Inc.
 // Distributed under the MIT software license.
 //
-// btcsoq_demo_loop_tests.cpp — the automated consensus-native BTCSOQ demo loop.
+// btcjot_demo_loop_tests.cpp — the automated consensus-native BTCJOT demo loop.
 //
 // This is NOT a pass/fail test: it is a long-running driver that exercises the
 // REAL validation engine (ConnectBlock / DisconnectBlock) on an isolated
@@ -12,22 +12,22 @@
 // the deposit binding (a rotating synthetic btc_txid:vout for the always-on
 // marquee), which a real testnet4 deposit can replace on demand.
 //
-// It is gated on the BTCSOQ_DEMO_LOOP env var so a normal `make check` skips it.
+// It is gated on the BTCJOT_DEMO_LOOP env var so a normal `make check` skips it.
 // Run:
-//   BTCSOQ_DEMO_LOOP=1 BTCSOQ_DEMO_ITERS=40 BTCSOQ_DEMO_SLEEP=3 \
-//     test/test_jotcoin --run_test=btcsoq_demo_loop_tests
+//   BTCJOT_DEMO_LOOP=1 BTCJOT_DEMO_ITERS=40 BTCJOT_DEMO_SLEEP=3 \
+//     test/test_jotcoin --run_test=btcjot_demo_loop_tests
 // Env:
-//   BTCSOQ_DEMO_ITERS   number of mint/transfer/burn cycles (default 30)
-//   BTCSOQ_DEMO_SLEEP   seconds between cycles (default 3)
-//   BTCSOQ_DEMO_STATUS  status JSON path (default /tmp/btcsoq-demo-status.json)
-//   BTCSOQ_DEMO_STOP    if this file exists, the loop exits cleanly
+//   BTCJOT_DEMO_ITERS   number of mint/transfer/burn cycles (default 30)
+//   BTCJOT_DEMO_SLEEP   seconds between cycles (default 3)
+//   BTCJOT_DEMO_STATUS  status JSON path (default /tmp/btcjot-demo-status.json)
+//   BTCJOT_DEMO_STOP    if this file exists, the loop exits cleanly
 //
-// Construction mirrors btcsoq_lifecycle_harness_tests.cpp (kept separate so the
+// Construction mirrors btcjot_lifecycle_harness_tests.cpp (kept separate so the
 // pass/fail proof stays a clean, fast unit test).
 
 #include "chainparams.h"
-#include "consensus/btcsoq.h"
-#include "consensus/usdsoq.h"
+#include "consensus/btcjot.h"
+#include "consensus/usdjot.h"
 #include "consensus/validation.h"
 #include "key.h"
 #include "miner.h"
@@ -57,7 +57,7 @@ extern "C" {
 
 namespace {
 
-static const int COINBASE_MATURITY_SOQ = 60 * 4;  // 240, regtest
+static const int COINBASE_MATURITY_JOT = 60 * 4;  // 240, regtest
 static const CAmount MINT_SATS = 1000000;
 
 struct AuthKey {
@@ -108,7 +108,7 @@ static const char* EnvOr(const char* k, const char* d) { const char* v = getenv(
 
 } // namespace
 
-struct BTCSOQDemoSetup : public TestingSetup {
+struct BTCJOTDemoSetup : public TestingSetup {
     CKey coinbaseKey;
     CScript coinbaseSpk;
     std::vector<unsigned char> coinbasePk;
@@ -120,7 +120,7 @@ struct BTCSOQDemoSetup : public TestingSetup {
     CScript markerSpk;
     COutPoint trackedMarker;   // advances with each authority tx (null == bootstrap)
 
-    BTCSOQDemoSetup() : TestingSetup(CBaseChainParams::REGTEST)
+    BTCJOTDemoSetup() : TestingSetup(CBaseChainParams::REGTEST)
     {
         coinbaseKey.MakeNewKey(true);
         CPubKey pk = coinbaseKey.GetPubKey();
@@ -129,22 +129,22 @@ struct BTCSOQDemoSetup : public TestingSetup {
         authKeys = {a0.pk, a1.pk, a2.pk};
         {
             LOCK(cs_main);
-            g_btcsoq_supply.Reset();
-            g_btcsoq_authority_outpoint.SetNull();
-            BOOST_REQUIRE(g_btcsoq_authority.Initialize(authKeys, 2));
+            g_btcjot_supply.Reset();
+            g_btcjot_authority_outpoint.SetNull();
+            BOOST_REQUIRE(g_btcjot_authority.Initialize(authKeys, 2));
         }
         uint256 kh = ComputeAuthorityKeyHash(authKeys);
         markerSpk = CScript() << OP_9 << std::vector<unsigned char>(kh.begin(), kh.end());
-        for (int i = 0; i < COINBASE_MATURITY_SOQ; i++) {
+        for (int i = 0; i < COINBASE_MATURITY_JOT; i++) {
             std::vector<CMutableTransaction> none;
             CBlock b = MineBlock(none);
             coinbaseTxns.push_back(*b.vtx[0]);
         }
     }
-    ~BTCSOQDemoSetup() {
+    ~BTCJOTDemoSetup() {
         LOCK(cs_main);
-        g_btcsoq_supply.Reset();
-        g_btcsoq_authority_outpoint.SetNull();
+        g_btcjot_supply.Reset();
+        g_btcjot_authority_outpoint.SetNull();
     }
 
     // Return a matured coinbase to fund the next op, mining more blocks (which
@@ -239,19 +239,19 @@ struct BTCSOQDemoSetup : public TestingSetup {
             fee.nSequence = CTxIn::SEQUENCE_FINAL; tx.vin.push_back(fee);
         }
         CScript v8spk = MakeV8Spk(recipientPk);
-        uint256 commit = ComputeBTCSOQRecipientCommitment(v8spk);
-        std::vector<uint8_t> payload = BuildBTCSOQMintPayload(btcTxid, btcVout, MINT_SATS, commit);
+        uint256 commit = ComputeBTCJOTRecipientCommitment(v8spk);
+        std::vector<uint8_t> payload = BuildBTCJOTMintPayload(btcTxid, btcVout, MINT_SATS, commit);
         tx.vout.push_back(CTxOut(0, markerSpk));
         tx.vout.push_back(CTxOut(MINT_SATS, v8spk));
-        tx.vout.push_back(CTxOut(0, MakeOpEnvelope(BTCSOQ_OP_MINT, payload)));
+        tx.vout.push_back(CTxOut(0, MakeOpEnvelope(BTCJOT_OP_MINT, payload)));
         tx.vout.push_back(CTxOut(fund.vout[0].nValue - 10000, coinbaseSpk));
         if (!bootstrap) SignV1(tx, 1, coinbaseSpk, fund.vout[0].nValue, coinbaseKey, coinbasePk);
-        SignAuthority(tx, 0, BTCSOQ_OP_MINT);
+        SignAuthority(tx, 0, BTCJOT_OP_MINT);
         uint256 hash = CTransaction(tx).GetHash();
         MineBlock({tx});
         {
             LOCK(cs_main);
-            trackedMarker = g_btcsoq_authority_outpoint;   // advanced by ConnectBlock
+            trackedMarker = g_btcjot_authority_outpoint;   // advanced by ConnectBlock
         }
         v8OutHashOut = hash;
         return hash;
@@ -284,16 +284,16 @@ struct BTCSOQDemoSetup : public TestingSetup {
         CTxIn v8in; v8in.prevout = COutPoint(v8hash, 0); v8in.nSequence = CTxIn::SEQUENCE_FINAL; tx.vin.push_back(v8in);
         CTxIn feeIn; feeIn.prevout = COutPoint(fee.GetHash(), 0); feeIn.nSequence = CTxIn::SEQUENCE_FINAL; tx.vin.push_back(feeIn);
         uint256 releaseHash; CSHA256().Write(v8hash.begin(), 32).Finalize(releaseHash.begin());
-        std::vector<uint8_t> payload = BuildBTCSOQBurnPayload(releaseHash, MINT_SATS);
+        std::vector<uint8_t> payload = BuildBTCJOTBurnPayload(releaseHash, MINT_SATS);
         tx.vout.push_back(CTxOut(0, markerSpk));
-        tx.vout.push_back(CTxOut(0, MakeOpEnvelope(BTCSOQ_OP_BURN, payload)));
+        tx.vout.push_back(CTxOut(0, MakeOpEnvelope(BTCJOT_OP_BURN, payload)));
         tx.vout.push_back(CTxOut(fee.vout[0].nValue - 10000, coinbaseSpk));
         SignV1(tx, 1, MakeV8Spk(ownerPk), MINT_SATS, owner, ownerPk);
         SignV1(tx, 2, coinbaseSpk, fee.vout[0].nValue, coinbaseKey, coinbasePk);
-        SignAuthority(tx, 0, BTCSOQ_OP_BURN);
+        SignAuthority(tx, 0, BTCJOT_OP_BURN);
         MineBlock({tx});
         LOCK(cs_main);
-        trackedMarker = g_btcsoq_authority_outpoint;
+        trackedMarker = g_btcjot_authority_outpoint;
     }
 
     void WriteStatus(const std::string& path, int iter, const std::string& lastOp,
@@ -305,7 +305,7 @@ struct BTCSOQDemoSetup : public TestingSetup {
         if (!f) return;
         fprintf(f,
             "{\n"
-            "  \"asset\": \"BTCSOQ\",\n"
+            "  \"asset\": \"BTCJOT\",\n"
             "  \"network\": \"regtest-demo\",\n"
             "  \"consensus_enforced\": true,\n"
             "  \"iteration\": %d,\n"
@@ -319,31 +319,31 @@ struct BTCSOQDemoSetup : public TestingSetup {
             "}\n",
             iter, lastOp.c_str(), deposit.c_str(),
             chainActive.Height(),
-            (long long)g_btcsoq_supply.TotalMinted(),
-            (long long)g_btcsoq_supply.TotalBurned(),
-            (long long)g_btcsoq_supply.Outstanding(),
-            g_btcsoq_authority.GetThreshold(), (unsigned)g_btcsoq_authority.GetKeyCount());
+            (long long)g_btcjot_supply.TotalMinted(),
+            (long long)g_btcjot_supply.TotalBurned(),
+            (long long)g_btcjot_supply.Outstanding(),
+            g_btcjot_authority.GetThreshold(), (unsigned)g_btcjot_authority.GetKeyCount());
         fclose(f);
         rename(tmp.c_str(), path.c_str());
     }
 };
 
-BOOST_FIXTURE_TEST_SUITE(btcsoq_demo_loop_tests, BTCSOQDemoSetup)
+BOOST_FIXTURE_TEST_SUITE(btcjot_demo_loop_tests, BTCJOTDemoSetup)
 
 BOOST_AUTO_TEST_CASE(demo_loop)
 {
-    if (!getenv("BTCSOQ_DEMO_LOOP")) {
-        BOOST_TEST_MESSAGE("btcsoq demo loop skipped (set BTCSOQ_DEMO_LOOP=1 to run)");
+    if (!getenv("BTCJOT_DEMO_LOOP")) {
+        BOOST_TEST_MESSAGE("btcjot demo loop skipped (set BTCJOT_DEMO_LOOP=1 to run)");
         return;
     }
-    if (getenv("BTCSOQ_DEMO_DEBUG")) { ::fPrintToConsole = true; }
-    const int iters = atoi(EnvOr("BTCSOQ_DEMO_ITERS", "30"));
-    const int sleepSecs = atoi(EnvOr("BTCSOQ_DEMO_SLEEP", "3"));
-    const size_t floatTarget = (size_t)atoi(EnvOr("BTCSOQ_DEMO_FLOAT", "5"));
-    const std::string statusPath = EnvOr("BTCSOQ_DEMO_STATUS", "/tmp/btcsoq-demo-status.json");
-    const std::string stopPath = EnvOr("BTCSOQ_DEMO_STOP", "/tmp/btcsoq-demo-STOP");
+    if (getenv("BTCJOT_DEMO_DEBUG")) { ::fPrintToConsole = true; }
+    const int iters = atoi(EnvOr("BTCJOT_DEMO_ITERS", "30"));
+    const int sleepSecs = atoi(EnvOr("BTCJOT_DEMO_SLEEP", "3"));
+    const size_t floatTarget = (size_t)atoi(EnvOr("BTCJOT_DEMO_FLOAT", "5"));
+    const std::string statusPath = EnvOr("BTCJOT_DEMO_STATUS", "/tmp/btcjot-demo-status.json");
+    const std::string stopPath = EnvOr("BTCJOT_DEMO_STOP", "/tmp/btcjot-demo-STOP");
 
-    BOOST_TEST_MESSAGE("BTCSOQ demo loop: " << iters << " cycles, " << sleepSecs
+    BOOST_TEST_MESSAGE("BTCJOT demo loop: " << iters << " cycles, " << sleepSecs
         << "s cadence, standing float target " << floatTarget << ", status -> " << statusPath);
     WriteStatus(statusPath, 0, "starting", "");
 
@@ -392,16 +392,16 @@ BOOST_AUTO_TEST_CASE(demo_loop)
 
         {
             LOCK(cs_main);
-            BOOST_TEST_MESSAGE("cycle " << i << ": minted=" << g_btcsoq_supply.TotalMinted()
-                << " burned=" << g_btcsoq_supply.TotalBurned()
-                << " outstanding=" << g_btcsoq_supply.Outstanding()
+            BOOST_TEST_MESSAGE("cycle " << i << ": minted=" << g_btcjot_supply.TotalMinted()
+                << " burned=" << g_btcjot_supply.TotalBurned()
+                << " outstanding=" << g_btcjot_supply.Outstanding()
                 << " float=" << floatV8.size() << " height=" << chainActive.Height());
         }
     }
     WriteStatus(statusPath, iters, "idle", "");
     // Invariant the whole loop must preserve: outstanding never negative.
     LOCK(cs_main);
-    BOOST_CHECK(g_btcsoq_supply.Outstanding() >= 0);
+    BOOST_CHECK(g_btcjot_supply.Outstanding() >= 0);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

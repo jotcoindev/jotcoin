@@ -11,7 +11,7 @@
 //
 // FIRST: the charge table is stale, not merely conservative. The counter's own
 // comment says "Witness v7+: unknown future program. Soft-fork safe: charge 0",
-// but v7 (USDSOQ holding), v8 (BTCSOQ holding) and v9 (BTCSOQ authority marker)
+// but v7 (USDJOT holding), v8 (BTCJOT holding) and v9 (BTCJOT authority marker)
 // are ALLOCATED. v7 and v8 spend through the same audited single-key Dilithium
 // path as v1, so each one performs a real ML-DSA-44 verification and is charged
 // nothing, while v1 doing the identical work is charged 1. That is the same
@@ -99,15 +99,15 @@ BOOST_AUTO_TEST_CASE(witness_sigop_charges_are_pinned)
         { 1, 1, "Dilithium single key: one ML-DSA verify, charged 1" },
         { 2, 1, "PAT aggregate: one aggregate verify per input" },
         { 3, 1, "LatticeFold+, retired but still counted" },
-        { 4, 1, "Lattice-BP++ / SoquObscura range proof" },
-        { 5, 1, "USDSOQ authority marker" },
+        { 4, 1, "Lattice-BP++ / JotPrivacy range proof" },
+        { 5, 1, "USDJOT authority marker" },
         { 6, 0, "P2WSH-Dilithium, charged 0 while its flag is clear (no script runs)" },
-        { 7, 0, "⚠️ USDSOQ holding: spends via the v1 Dilithium path, so it performs a "
+        { 7, 0, "⚠️ USDJOT holding: spends via the v1 Dilithium path, so it performs a "
                 "REAL ML-DSA verify and is charged NOTHING. v1 doing the same work costs 1" },
-        { 8, 0, "⚠️ BTCSOQ holding: identical situation to v7" },
-        { 9, 0, "BTCSOQ authority marker: default-deny at the script layer, but authority "
+        { 8, 0, "⚠️ BTCJOT holding: identical situation to v7" },
+        { 9, 0, "BTCJOT authority marker: default-deny at the script layer, but authority "
                 "txs skip per-input verification and are checked M-of-N in ConnectBlock" },
-        { 10, 0, "unallocated at the script layer (Tier A confidential USDSOQ elsewhere)" },
+        { 10, 0, "unallocated at the script layer (Tier A confidential USDJOT elsewhere)" },
         { 11, 0, "key-hash and covenant script, charged 0 while its three flags are clear (no script runs)" },
         { 16, 0, "unallocated" },
     };

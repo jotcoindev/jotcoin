@@ -23,7 +23,7 @@
  *
  * HISTORY: Originally BLAKE2b-160 (20 bytes) was specified here for speed,
  * but the consensus layer and core wallet both use SHA-256/32-byte.
- * SOQ-INFRA-010 remediation aligns this module to match consensus.
+ * INFRA-010 remediation aligns this module to match consensus.
  */
 
 #include "pqkeys.h"
@@ -63,7 +63,7 @@ enum class AddressType {
 struct AddressInfo {
     AddressType type = AddressType::Unknown;
     Network network = Network::Unknown;
-    std::array<uint8_t, 32> hash{}; ///< SHA-256 of public key (SOQ-INFRA-010: aligned with consensus)
+    std::array<uint8_t, 32> hash{}; ///< SHA-256 of public key (INFRA-010: aligned with consensus)
     bool valid = false;
     std::string error;
 };

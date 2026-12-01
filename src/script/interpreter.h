@@ -109,23 +109,23 @@ enum {
     //
     SCRIPT_VERIFY_MINIMALIF = (1U << 13),
 
-    // SECURITY NOTE (SOQ-I001): This flag was originally at (1U << 14), which
+    // SECURITY NOTE (I001): This flag was originally at (1U << 14), which
     // collides with SCRIPT_VERIFY_NULLFAIL. Moved to bit 16 to resolve.
     // Enable LatticeFold verification (OP_CHECKFOLDPROOF)
     SCRIPT_VERIFY_LATTICEFOLD = (1U << 16),
 
-    // SOQ-P001: Enable PAT aggregation verification (OP_CHECKPATAGG)
+    // P001: Enable PAT aggregation verification (OP_CHECKPATAGG)
     SCRIPT_VERIFY_PAT = (1U << 17),
 
-    // SOQ-P003: Enable Lattice-BP++ range proof verification (OP_SOQUOBSCURA_RANGEPROOF)
+    // P003: Enable Lattice-BP++ range proof verification (OP_JOTPRIVACY_RANGEPROOF)
     // Lattice-based Ring-LWE commitments with Fiat-Shamir binding for
     // quantum-safe confidential transaction amounts.
-    SCRIPT_VERIFY_SOQUOBSCURA = (1U << 18),
+    SCRIPT_VERIFY_JOTPRIVACY = (1U << 18),
 
-    // SOQ-P004: Enable USDSOQ authority opcode verification
-    // (OP_USDSOQ_MINT, OP_USDSOQ_BURN, OP_USDSOQ_FREEZE, OP_USDSOQ_ROTATE)
-    // Gated behind DEPLOYMENT_USDSOQ BIP9 activation (bit 6).
-    SCRIPT_VERIFY_USDSOQ = (1U << 19),
+    // P004: Enable USDJOT authority opcode verification
+    // (OP_USDJOT_MINT, OP_USDJOT_BURN, OP_USDJOT_FREEZE, OP_USDJOT_ROTATE)
+    // Gated behind DEPLOYMENT_USDJOT BIP9 activation (bit 6).
+    SCRIPT_VERIFY_USDJOT = (1U << 19),
 
     // BIP 119: Enable OP_CHECKTEMPLATEVERIFY
     // Constrains spending outputs via template hash commitment.
@@ -150,13 +150,13 @@ enum {
     // all original DoS vectors. No audit required — trivial math/string ops.
     SCRIPT_VERIFY_SCRIPT_RESTORE = (1U << 23),
 
-    // SOQ-AUD2-009: P2WSH-Dilithium (witness v6) — script execution
+    // AUD2-009: P2WSH-Dilithium (witness v6) — script execution
     // When set, witness v6 programs (OP_6 <32-byte hash>) execute the witnessScript
     // via EvalScript, under the opcode set of IsWitnessV6ScriptOpcode (interpreter.cpp).
     // BIP9-gated: ALWAYS_ACTIVE on stagenet/regtest, nStartTime=0 on mainnet.
     SCRIPT_VERIFY_P2WSH_DILITHIUM = (1U << 24),
 
-    // SOQ-COV-013: OP_CHECKDILITHIUMKEYHASH — key-committed Dilithium sig verify.
+    // COV-013: OP_CHECKDILITHIUMKEYHASH — key-committed Dilithium sig verify.
     // When set, OP_NOP7 (0xb6) enforces SHA256(pubkey)==keyhash + Dilithium sig verify.
     // Enables 2-of-2 multisig with Dilithium pubkeys, which exceed MAX_SCRIPT_ELEMENT_SIZE.
     SCRIPT_VERIFY_DILITHIUM_KEYHASH = (1U << 25),
@@ -169,11 +169,11 @@ enum {
     // When clear, those opcodes remain no-ops (unchanged behaviour).
     SCRIPT_VERIFY_V6_CONTROLFLOW = (1U << 26),
 
-    // DL-BTCSOQ-CONSENSUS-NATIVE: Enable BTCSOQ consensus enforcement
+    // DL-BTCJOT-CONSENSUS-NATIVE: Enable BTCJOT consensus enforcement
     // (witness v9 authority marker + v8 asset outputs). Gated behind
-    // DEPLOYMENT_BTCSOQ (bit 14). Consumed by ConnectBlock's BTCSOQ money-path
+    // DEPLOYMENT_BTCJOT (bit 14). Consumed by ConnectBlock's BTCJOT money-path
     // (Step 2C); interpreter witness-v8 dispatch lands in Step 2D.
-    SCRIPT_VERIFY_BTCSOQ = (1U << 27),
+    SCRIPT_VERIFY_BTCJOT = (1U << 27),
 
     // The key-hash check of witness version 6 refuses a signature with an
     // anyprevout hash type. Under this flag it accepts one. ConnectBlock sets

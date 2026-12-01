@@ -2,7 +2,7 @@
 // Distributed under the MIT software license
 
 // SECURITY NOTE: This file was completely rewritten as part of the Halborn
-// Extension Audit remediation (SOQ-A001/A002/A003/A004). The original
+// Extension Audit remediation (A001/A002/A003/A004). The original
 // implementation contained 4 critical-severity field arithmetic bugs:
 //   A001: Reducible trinomial x^128+x^7+1 (zero divisors exist)
 //   A002: Wrong GFNI intrinsic (_mm_gf2p8mul_epi8 operates on GF(2^8), not GF(2^128))
@@ -226,7 +226,7 @@ Binius64& Binius64::operator*=(const Binius64& rhs) noexcept
     // Since overflow is at most 7 bits, the second pass produces no further
     // overflow (7 + 7 = 14 < 64, well within the low word).
     // SECURITY NOTE: This second pass was MISSING in the original code,
-    // which is the root cause of SOQ-A003 (FIND-003).
+    // which is the root cause of A003 (FIND-003).
     // ========================================================================
     uint64_t ov = s1_ov ^ s2_ov ^ s7_ov;
     uint64_t ov_reduced = ov ^ (ov << 1) ^ (ov << 2) ^ (ov << 7);
@@ -247,7 +247,7 @@ Binius64& Binius64::operator*=(const Binius64& rhs) noexcept
 //   - For bits 127 down to 1 (all '1'): multiply accumulator by base, then square base
 //   - For bit 0 (the trailing '0'): square the accumulator (do NOT multiply)
 //
-// SECURITY NOTE: The original code was missing the final squaring (SOQ-A004/FIND-004).
+// SECURITY NOTE: The original code was missing the final squaring (A004/FIND-004).
 // It computed a^(2^127-1) instead of a^(2^128-2). The final `res *= res` accounts
 // for the trailing zero bit in the exponent.
 // ============================================================================
@@ -265,7 +265,7 @@ Binius64 Binius64::mont_inverse() const noexcept
         base *= base;       // square the base
     }
 
-    // SECURITY NOTE (SOQ-A004): Final squaring for the trailing zero bit.
+    // SECURITY NOTE (A004): Final squaring for the trailing zero bit.
     // 2^128 - 2 = 2 * (2^127 - 1), so a^(2^128-2) = (a^(2^127-1))^2
     res *= res;
 

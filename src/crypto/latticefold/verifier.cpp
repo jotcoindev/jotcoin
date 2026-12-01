@@ -2,14 +2,14 @@
 // Distributed under the MIT software license
 
 // SECURITY NOTE: This file was completely rewritten as part of the Halborn
-// Extension Audit remediation (SOQ-A005/FIND-005). Changes:
+// Extension Audit remediation (A005/FIND-005). Changes:
 //   1. Consensus matrix A derived from SHAKE-128 with domain separation
 //   2. batch_hash independently recomputed from Dilithium signatures
 //   3. External binding via sighash (transaction) and pubkey_hash (UTXO)
 //   4. Fiat-Shamir transcript includes sighash and pubkey_hash for binding
 //   5. VerifyDoubleCommitmentOpening uses consensus matrix A, not hardcoded values
 //
-// SOQ-D001 (simplified matrix) and SOQ-D002 (trusted batch_hash) are
+// D001 (simplified matrix) and D002 (trusted batch_hash) are
 // subsumed by this rewrite — both were independently discovered by Alexis Fabre.
 
 #include "crypto/latticefold/verifier.h"
@@ -23,7 +23,7 @@
 // Matching Boneh & Chen §4.1 (ePrint 2025/247)
 // ============================================================================
 
-// SECURITY NOTE (SOQ-A005/SOQ-D001): The matrix A is deterministically derived
+// SECURITY NOTE (A005/D001): The matrix A is deterministically derived
 // from SHAKE-128 with domain separation 'jotcoin-latticefold-v1'. This ensures:
 //   1. All nodes compute identical matrix A (consensus-critical)
 //   2. The matrix cannot be chosen by a prover to satisfy a forged proof
@@ -62,7 +62,7 @@ void LatticeFoldVerifier::DeriveConsensusMatrixA(
 // batch_hash independent recomputation
 // ============================================================================
 
-// SECURITY NOTE (SOQ-A005/SOQ-D002): The original code accepted batch_hash
+// SECURITY NOTE (A005/D002): The original code accepted batch_hash
 // directly from the proof blob. An attacker could provide any batch_hash
 // that satisfies the sumcheck relation without actually verifying any Dilithium
 // signatures. The batch_hash is now recomputed by the consensus layer from
@@ -122,7 +122,7 @@ bool LatticeFoldVerifier::VerifyDilithiumBatch(
     const Proof& proof,
     const std::array<std::array<Fp, MATRIX_A_COLS>, MATRIX_A_ROWS>& matrixA) noexcept
 {
-    // SECURITY NOTE (SOQ-A005): The Fiat-Shamir transcript now includes
+    // SECURITY NOTE (A005): The Fiat-Shamir transcript now includes
     // external binding data (sighash, pubkey_hash) to prevent proof reuse
     // across different transactions or UTXOs.
 
@@ -207,7 +207,7 @@ bool LatticeFoldVerifier::VerifyRangeAlgebraic(const std::array<Fp, 16>& opening
 // Double commitment opening (§4.1 + §4.4 — now uses consensus matrix A)
 // ============================================================================
 
-// SECURITY NOTE (SOQ-A005/SOQ-D001): The original used hardcoded placeholder
+// SECURITY NOTE (A005/D001): The original used hardcoded placeholder
 // values for matrix A. The redesigned version uses the consensus matrix A
 // derived from SHAKE-128, matching Boneh & Chen §4.1.
 bool LatticeFoldVerifier::VerifyDoubleCommitmentOpening(
@@ -220,7 +220,7 @@ bool LatticeFoldVerifier::VerifyDoubleCommitmentOpening(
     // The double_openings encode [C_y_component, C_cy_component, A_y_component, A_cy_component]
     Fp lhs = proof.double_openings[0] + r * proof.double_openings[1];
 
-    // SECURITY NOTE (SOQ-D001 REMEDIATED): Per-row Ajtai commitment verification.
+    // SECURITY NOTE (D001 REMEDIATED): Per-row Ajtai commitment verification.
     // The original code accumulated all 4 matrix rows into a single scalar:
     //   mat_product += row_sum  (across all rows)
     // This is WRONG per ePrint 2025/247 §4.1 — an attacker could satisfy the
@@ -283,7 +283,7 @@ static void EnsureMatrixInitialized()
     }
 }
 
-// SECURITY NOTE (SOQ-A005): Redesigned API with external binding.
+// SECURITY NOTE (A005): Redesigned API with external binding.
 // Old API: EvalCheckFoldProof(vchProof) — everything from untrusted blob
 // New API: EvalCheckFoldProof(vchProof, sighash, pubkey_hash, dilithium_sigs)
 //   - sighash: from BaseSignatureChecker (transaction context)
@@ -311,7 +311,7 @@ bool EvalCheckFoldProof(
     instance.sighash = sighash;
     instance.pubkey_hash = pubkey_hash;
 
-    // Recompute batch_hash from Dilithium signatures (SOQ-D002)
+    // Recompute batch_hash from Dilithium signatures (D002)
     LatticeFoldVerifier::ComputeBatchHash(dilithium_sigs, instance.batch_hash);
 
     // Parse header: t_coeffs (128 bytes) + c (16 bytes)

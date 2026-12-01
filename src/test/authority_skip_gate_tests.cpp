@@ -5,7 +5,7 @@
 // script-verification skip.
 //
 // validation.cpp CheckInputs() skips per-input script verification for the
-// ENTIRE transaction when the tx "looks like" a USDSOQ authority tx:
+// ENTIRE transaction when the tx "looks like" a USDJOT authority tx:
 //
 //     an OP_5 <32> output  +  some input whose witness has
 //     stack.size() >= 6, stack[2] == {0x55}, and a 2420-byte item at [4..n-2]
@@ -13,15 +13,15 @@
 // Both halves of that predicate are attacker-chosen data. The compensating
 // M-of-N ML-DSA verification lives in ConnectBlock behind TWO guards the skip
 // does not share:
-//     if (flags & SCRIPT_VERIFY_USDSOQ)          // DEPLOYMENT_USDSOQ active
-//         ... if (isAuthorityTx && g_usdsoq_authority.IsInitialized())
+//     if (flags & SCRIPT_VERIFY_USDJOT)          // DEPLOYMENT_USDJOT active
+//         ... if (isAuthorityTx && g_usdjot_authority.IsInitialized())
 //
-// Regtest has DEPLOYMENT_USDSOQ active at height 0 but defines NO
-// usdsoqAuthorityKeys, so IsInitialized() is false — the same posture mainnet
+// Regtest has DEPLOYMENT_USDJOT active at height 0 but defines NO
+// usdjotAuthorityKeys, so IsInitialized() is false — the same posture mainnet
 // has (mainnet defines no authority keys either, and additionally ships the
 // deployment NOT_SCHEDULED). So regtest reproduces the mainnet gap exactly.
 //
-// FIXED by SOQ-I009 (see validation.cpp): the skip is now granted only when
+// FIXED by I009 (see validation.cpp): the skip is now granted only when
 // the deployment is active AND the authority is initialised — the same two
 // guards as the verifier that replaces it. With the deployment DORMANT an
 // authority-shaped tx is an ordinary tx and every input runs ordinary script
@@ -35,10 +35,10 @@
 // witness. If the control is rejected and the attack connects, the skip is
 // unauthenticated and the difference is that single opcode.
 //
-// Fixture shape borrowed from usdsoq_v7_conservation_harness_tests.cpp.
+// Fixture shape borrowed from usdjot_v7_conservation_harness_tests.cpp.
 
 #include "chainparams.h"
-#include "consensus/btcsoq.h"
+#include "consensus/btcjot.h"
 #include "consensus/validation.h"
 #include "key.h"
 #include "miner.h"
@@ -58,7 +58,7 @@
 
 namespace {
 
-static const int COINBASE_MATURITY_SOQ = 60 * 4;  // 240, regtest
+static const int COINBASE_MATURITY_JOT = 60 * 4;  // 240, regtest
 
 static CScript MakeVerSpk(int opN, const std::vector<unsigned char>& rawPubkey)
 {
@@ -98,8 +98,8 @@ struct AuthoritySkipChainSetup : public TestingSetup {
         // process-wide and another suite may have installed one.
         {
             LOCK(cs_main);
-            g_usdsoq_authority.Reset();
-            g_btcsoq_authority.Reset();
+            g_usdjot_authority.Reset();
+            g_btcjot_authority.Reset();
         }
 
         victimKey.MakeNewKey(true);
@@ -114,7 +114,7 @@ struct AuthoritySkipChainSetup : public TestingSetup {
         attackerPkBytes.assign(apk.begin(), apk.end());
         attackerSpk = MakeVerSpk(1, attackerPkBytes);
 
-        for (int i = 0; i < COINBASE_MATURITY_SOQ; i++) {
+        for (int i = 0; i < COINBASE_MATURITY_JOT; i++) {
             std::vector<CMutableTransaction> noTxns;
             CBlock b = CreateAndProcessBlock(noTxns, victimSpk);
             BOOST_REQUIRE(b.vtx.size() > 0);
@@ -209,7 +209,7 @@ struct AuthoritySkipChainSetup : public TestingSetup {
     }
 
     // Steal victim coinbase `cb` to attackerSpk. `markerOpN` picks the opcode of
-    // the marker output: 5 == the USDSOQ authority marker (attack), 1 == an
+    // the marker output: 5 == the USDJOT authority marker (attack), 1 == an
     // ordinary Dilithium output (control). Everything else is identical, and the
     // witness is deliberately garbage in BOTH cases — the victim never signs.
     CMutableTransaction BuildForgedAuthoritySteal(const CTransaction& cb, int markerOpN,
@@ -242,7 +242,7 @@ struct AuthoritySkipChainSetup : public TestingSetup {
         std::vector<unsigned char> authSet(4, 0x00);      // [5] authority_set
         // Leading 0x00 keeps CTransaction::HasDilithiumSignatures()'s fallback
         // happy (it only tests pk_blob[0] == 0x00), which matters for the
-        // BTCSOQ variant: that one's tag byte is not 0x55, so it does not take
+        // BTCJOT variant: that one's tag byte is not 0x55, so it does not take
         // the authority exemption inside HasDilithiumSignatures.
 
         tx.vin[0].scriptWitness.stack.clear();
@@ -280,26 +280,26 @@ BOOST_AUTO_TEST_CASE(control_no_marker_forged_witness_is_rejected)
 }
 
 // ATTACK: the only change is OP_1 -> OP_5 on the marker output. Regtest runs
-// DEPLOYMENT_USDSOQ active but configures no usdsoqAuthorityKeys, so the
-// default-deny (bad-usdsoq-authority-unavailable) is what must catch this.
+// DEPLOYMENT_USDJOT active but configures no usdjotAuthorityKeys, so the
+// default-deny (bad-usdjot-authority-unavailable) is what must catch this.
 BOOST_AUTO_TEST_CASE(op5_marker_does_not_skip_script_verification)
 {
     const std::string why = RejectReasonFor({ BuildForgedAuthoritySteal(coinbaseTxns[1], 5) });
     BOOST_TEST_MESSAGE("reject: '" << why << "'");
-    BOOST_CHECK_EQUAL(why, "bad-usdsoq-authority-unavailable");
+    BOOST_CHECK_EQUAL(why, "bad-usdjot-authority-unavailable");
 }
 
-// Same forgery under MAINNET posture: DEPLOYMENT_USDSOQ withdrawn, exactly as
+// Same forgery under MAINNET posture: DEPLOYMENT_USDJOT withdrawn, exactly as
 // CMainParams ships it. No skip is granted while the deployment is dormant, so
 // the forged 6-item witness on someone else's coin is verified like any other
 // input and fails in VerifyScript — the same path as the control, and like the
 // control it has no reject string to pin. (Until 2026-09 this was an outright
-// "bad-usdsoq-authority-not-active" rejection; that rejection would have been
+// "bad-usdjot-authority-not-active" rejection; that rejection would have been
 // relaxed by the activation release, which is a hard fork, so it became a
 // fall-through to ordinary verification.)
-BOOST_AUTO_TEST_CASE(op5_marker_does_not_skip_scripts_when_usdsoq_not_scheduled)
+BOOST_AUTO_TEST_CASE(op5_marker_does_not_skip_scripts_when_usdjot_not_scheduled)
 {
-    UpdateRegtestActivationHeight(Consensus::DEPLOYMENT_USDSOQ,
+    UpdateRegtestActivationHeight(Consensus::DEPLOYMENT_USDJOT,
                                   Consensus::BIP9Deployment::NOT_SCHEDULED);
     SelectParams(CBaseChainParams::REGTEST);
 
@@ -307,55 +307,55 @@ BOOST_AUTO_TEST_CASE(op5_marker_does_not_skip_scripts_when_usdsoq_not_scheduled)
     std::vector<CMutableTransaction> txns{ BuildForgedAuthoritySteal(coinbaseTxns[1], 5) };
     CBlock b = CreateAndProcessBlock(txns, victimSpk);
 
-    UpdateRegtestActivationHeight(Consensus::DEPLOYMENT_USDSOQ, 0);  // restore
+    UpdateRegtestActivationHeight(Consensus::DEPLOYMENT_USDJOT, 0);  // restore
     SelectParams(CBaseChainParams::REGTEST);
 
     BOOST_CHECK_MESSAGE(chainActive.Tip()->GetBlockHash() != b.GetHash(),
-        "STEAL CONNECTED: with DEPLOYMENT_USDSOQ dormant, an OP_5 marker plus an "
+        "STEAL CONNECTED: with DEPLOYMENT_USDJOT dormant, an OP_5 marker plus an "
         "authority-shaped witness skipped script verification and spent someone "
         "else's coin. The skip must never be granted without the verifier.");
     BOOST_CHECK_EQUAL(chainActive.Height(), heightBefore);
 }
 
-// The BTCSOQ twin, with BTCSOQ ACTIVE (stock regtest). Unlike USDSOQ, the
-// BTCSOQ ConnectBlock block carries a default-deny for an uninitialised
-// authority ("bad-btcsoq-authority-unavailable", validation.cpp:4245), so the
-// forgery is caught here. This case documents that asymmetry — USDSOQ has no
+// The BTCJOT twin, with BTCJOT ACTIVE (stock regtest). Unlike USDJOT, the
+// BTCJOT ConnectBlock block carries a default-deny for an uninitialised
+// authority ("bad-btcjot-authority-unavailable", validation.cpp:4245), so the
+// forgery is caught here. This case documents that asymmetry — USDJOT has no
 // equivalent default-deny.
-BOOST_AUTO_TEST_CASE(op9_marker_caught_when_btcsoq_deployment_active)
+BOOST_AUTO_TEST_CASE(op9_marker_caught_when_btcjot_deployment_active)
 {
     const std::string why = RejectReasonFor({
-        BuildForgedAuthoritySteal(coinbaseTxns[2], 9, BTCSOQ_OP_MINT) });
+        BuildForgedAuthoritySteal(coinbaseTxns[2], 9, BTCJOT_OP_MINT) });
     BOOST_TEST_MESSAGE("reject: '" << why << "'");
-    BOOST_CHECK_EQUAL(why, "bad-btcsoq-authority-unavailable");
+    BOOST_CHECK_EQUAL(why, "bad-btcjot-authority-unavailable");
 }
 
-// The BTCSOQ twin under MAINNET posture: DEPLOYMENT_BTCSOQ withdrawn, exactly
-// as CMainParams ships it. SCRIPT_VERIFY_BTCSOQ is never set, so no skip is
+// The BTCJOT twin under MAINNET posture: DEPLOYMENT_BTCJOT withdrawn, exactly
+// as CMainParams ships it. SCRIPT_VERIFY_BTCJOT is never set, so no skip is
 // granted and the forged witness fails ordinary script verification, exactly
-// as in the USDSOQ case above.
-BOOST_AUTO_TEST_CASE(op9_marker_does_not_skip_scripts_when_btcsoq_not_scheduled)
+// as in the USDJOT case above.
+BOOST_AUTO_TEST_CASE(op9_marker_does_not_skip_scripts_when_btcjot_not_scheduled)
 {
-    UpdateRegtestActivationHeight(Consensus::DEPLOYMENT_BTCSOQ,
+    UpdateRegtestActivationHeight(Consensus::DEPLOYMENT_BTCJOT,
                                   Consensus::BIP9Deployment::NOT_SCHEDULED);
     SelectParams(CBaseChainParams::REGTEST);
 
     const int heightBefore = chainActive.Height();
     std::vector<CMutableTransaction> txns{
-        BuildForgedAuthoritySteal(coinbaseTxns[2], 9, BTCSOQ_OP_MINT) };
+        BuildForgedAuthoritySteal(coinbaseTxns[2], 9, BTCJOT_OP_MINT) };
     CBlock b = CreateAndProcessBlock(txns, victimSpk);
 
-    UpdateRegtestActivationHeight(Consensus::DEPLOYMENT_BTCSOQ, 0);  // restore
+    UpdateRegtestActivationHeight(Consensus::DEPLOYMENT_BTCJOT, 0);  // restore
     SelectParams(CBaseChainParams::REGTEST);
 
     BOOST_CHECK_MESSAGE(chainActive.Tip()->GetBlockHash() != b.GetHash(),
-        "STEAL CONNECTED: with DEPLOYMENT_BTCSOQ dormant, a v9 marker plus an "
+        "STEAL CONNECTED: with DEPLOYMENT_BTCJOT dormant, a v9 marker plus an "
         "authority-shaped witness skipped script verification and spent someone "
         "else's coin. The skip must never be granted without the verifier.");
     BOOST_CHECK_EQUAL(chainActive.Height(), heightBefore);
 }
 
-// Positive control: SOQ-I009 must not break ordinary spending. A correctly
+// Positive control: I009 must not break ordinary spending. A correctly
 // signed, non-authority spend still connects.
 BOOST_AUTO_TEST_CASE(honest_signed_spend_still_connects)
 {
@@ -386,7 +386,7 @@ BOOST_AUTO_TEST_CASE(honest_signed_spend_still_connects)
     std::vector<CMutableTransaction> txns{ tx };
     CBlock b = CreateAndProcessBlock(txns, victimSpk);
     BOOST_CHECK_MESSAGE(chainActive.Tip()->GetBlockHash() == b.GetHash(),
-        "SOQ-I009 broke ordinary signed spending");
+        "I009 broke ordinary signed spending");
 }
 
 BOOST_AUTO_TEST_SUITE_END()

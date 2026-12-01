@@ -117,7 +117,7 @@ public:
         READWRITE(cscript);
 
         // CTxOut migration Phase 4: nVisibility/nAssetType are no longer persisted in the
-        // UTXO set. Asset isolation now classifies by the witness VERSION (IsUSDSOQ ⟺ v7,
+        // UTXO set. Asset isolation now classifies by the witness VERSION (IsUSDJOT ⟺ v7,
         // in the scriptPubKey, which IS persisted) and freezing is the DB-backed registry —
         // neither needs the bytes. The chainstate is byte-less (re-created at the genesis reset).
     }

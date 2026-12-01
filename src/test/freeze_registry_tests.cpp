@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Soqucoin Labs Inc.
 // Distributed under the MIT software license.
 //
-// freeze_registry_tests.cpp — USDSOQ freeze registry (CTxOut migration Phase 1).
+// freeze_registry_tests.cpp — USDJOT freeze registry (CTxOut migration Phase 1).
 //
 // Spec + storage tests for the DB-backed frozen-outpoint set that replaces the
 // overloaded nVisibility 0x80 freeze bit. See design-log/DL-FREEZE-REGISTRY-DESIGN.md.
@@ -13,14 +13,14 @@
 //   - Test 4: non-authority freeze not applied — parser rejects wrong format. ✅
 //   - Test 5: reorg inverts — proves inverse-op pattern for DisconnectBlock. ✅
 //   - Test 6: JOT outpoint defense-in-depth — proves Q3 live-target filter. ✅
-//   - Test 7: parser validation — exercises ParseUSDSOQFreezeOp on well/malformed txs. ✅
+//   - Test 7: parser validation — exercises ParseUSDJOTFreezeOp on well/malformed txs. ✅
 //
 // NOT YET in src/Makefile.test.include — register it AFTER confirming it compiles, so a
 // work-in-progress test can't break the main build.
 
 #include "txdb.h"
 #include "primitives/transaction.h"
-#include "consensus/usdsoq.h"
+#include "consensus/usdjot.h"
 #include "script/script.h"
 #include "uint256.h"
 #include "test/test_bitcoin.h"
@@ -87,7 +87,7 @@ BOOST_AUTO_TEST_CASE(freeze_registry_storage_roundtrip)
 // Test 2 — Freeze → spend guard simulation
 //   Proves: after WriteFrozenOutpoint(X), IsFrozenOutpoint(X) returns true.
 //   In ConnectBlock, this is the condition that triggers REJECT_INVALID
-//   "bad-txns-spend-frozen-usdsoq" (validation.cpp enforce guard).
+//   "bad-txns-spend-frozen-usdjot" (validation.cpp enforce guard).
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(freeze_then_spend_rejected)
 {
@@ -106,7 +106,7 @@ BOOST_AUTO_TEST_CASE(freeze_then_spend_rejected)
     bool frozenByRegistry = db.IsFrozenOutpoint(x);
     BOOST_CHECK_MESSAGE(frozenByRegistry,
         "Frozen outpoint X must be caught by IsFrozenOutpoint — "
-        "this is the gate that prevents spend of frozen USDSOQ");
+        "this is the gate that prevents spend of frozen USDJOT");
 
     // A different outpoint should NOT be blocked
     COutPoint y(uint256S("ff00ff00ff"), 0);
@@ -138,7 +138,7 @@ BOOST_AUTO_TEST_CASE(unfreeze_then_spend_allowed)
 
 // ---------------------------------------------------------------------------
 // Test 4 — non-authority freeze not applied
-//   Proves: ParseUSDSOQFreezeOp only parses well-formed OP_RETURN with
+//   Proves: ParseUSDJOTFreezeOp only parses well-formed OP_RETURN with
 //   the "FREEZE" tag. A regular tx without the tag returns false.
 //   In ConnectBlock, the apply block only runs for isAuthorityTx=true,
 //   so even if a non-authority tx has a freeze OP_RETURN, the authority
@@ -159,7 +159,7 @@ BOOST_AUTO_TEST_CASE(non_authority_freeze_not_applied)
 
     uint8_t op = 0xFF;
     COutPoint target;
-    BOOST_CHECK_MESSAGE(!ParseUSDSOQFreezeOp(tx, op, target),
+    BOOST_CHECK_MESSAGE(!ParseUSDJOTFreezeOp(tx, op, target),
         "TX without FREEZE OP_RETURN must not parse as a freeze op");
 
     // Now add a random OP_RETURN (not "FREEZE" tagged)
@@ -172,7 +172,7 @@ BOOST_AUTO_TEST_CASE(non_authority_freeze_not_applied)
     mtx2.vout[0].scriptPubKey = CScript() << OP_RETURN << randomData;
 
     CTransaction tx2(mtx2);
-    BOOST_CHECK_MESSAGE(!ParseUSDSOQFreezeOp(tx2, op, target),
+    BOOST_CHECK_MESSAGE(!ParseUSDJOTFreezeOp(tx2, op, target),
         "TX with non-FREEZE OP_RETURN must not parse as a freeze op");
 }
 
@@ -223,38 +223,38 @@ BOOST_AUTO_TEST_CASE(reorg_inverts_freeze_and_unfreeze)
 //   Proves: the registry is asset-agnostic at the storage level, but the
 //   ConnectBlock Q3 guard prevents JOT outpoints from entering. This test
 //   validates that even if a JOT outpoint somehow enters the registry,
-//   the enforce guard only checks ASSET_USDSOQ inputs (validation.cpp:2999).
+//   the enforce guard only checks ASSET_USDJOT inputs (validation.cpp:2999).
 //   The defense-in-depth is: Q3 stops entry, H3 stops enforcement on JOT.
 // ---------------------------------------------------------------------------
-BOOST_AUTO_TEST_CASE(soq_outpoint_never_frozen)
+BOOST_AUTO_TEST_CASE(jot_outpoint_never_frozen)
 {
     CCoinsViewDB db(1 << 20, /*fMemory=*/true, /*fWipe=*/true);
 
     // Even if someone bypasses Q3 and writes a JOT outpoint to the registry,
     // the storage layer accepts it (it's just a key-value store).
-    COutPoint soqOutpoint(uint256S("0xaaaa"), 0);
-    BOOST_CHECK(db.WriteFrozenOutpoint(soqOutpoint));
-    BOOST_CHECK(db.IsFrozenOutpoint(soqOutpoint));
+    COutPoint jotOutpoint(uint256S("0xaaaa"), 0);
+    BOOST_CHECK(db.WriteFrozenOutpoint(jotOutpoint));
+    BOOST_CHECK(db.IsFrozenOutpoint(jotOutpoint));
 
     // The REAL protection is in ConnectBlock:
-    //   if (prevOut.nAssetType == ASSET_USDSOQ) {  ← JOT skips this branch
+    //   if (prevOut.nAssetType == ASSET_USDJOT) {  ← JOT skips this branch
     //       bool frozenByRegistry = ...
     // So even with the entry present, a JOT spend would never hit the guard.
     // This test documents that the defense layers are:
     //   Layer 1 (Q3): ConnectBlock APPLY checks nAssetType before writing
-    //   Layer 2 (H3): ConnectBlock ENFORCE only checks ASSET_USDSOQ inputs
+    //   Layer 2 (H3): ConnectBlock ENFORCE only checks ASSET_USDJOT inputs
     BOOST_TEST_MESSAGE(
         "Storage layer is asset-agnostic. Defense-in-depth requires "
         "Q3 (apply filter) + H3 (enforce filter) to prevent JOT freeze.");
 
     // Cleanup: the entry would be cleaned by a future registry migration
-    db.EraseFrozenOutpoint(soqOutpoint);
-    BOOST_CHECK(!db.IsFrozenOutpoint(soqOutpoint));
+    db.EraseFrozenOutpoint(jotOutpoint);
+    BOOST_CHECK(!db.IsFrozenOutpoint(jotOutpoint));
 }
 
 // ---------------------------------------------------------------------------
 // Test 7 — Parser validation: well-formed and malformed freeze ops
-//   Exercises ParseUSDSOQFreezeOp on various OP_RETURN shapes.
+//   Exercises ParseUSDJOTFreezeOp on various OP_RETURN shapes.
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(parser_wellformed_freeze_op)
 {
@@ -278,7 +278,7 @@ BOOST_AUTO_TEST_CASE(parser_wellformed_freeze_op)
     uint8_t op = 0xFF;
     COutPoint target;
 
-    BOOST_CHECK_MESSAGE(ParseUSDSOQFreezeOp(tx, op, target),
+    BOOST_CHECK_MESSAGE(ParseUSDJOTFreezeOp(tx, op, target),
         "Well-formed FREEZE OP_RETURN must parse successfully");
     BOOST_CHECK_EQUAL(op, FREEZE_OP_FREEZE);
     BOOST_CHECK(target.hash == targetTxid);
@@ -301,7 +301,7 @@ BOOST_AUTO_TEST_CASE(parser_wellformed_unfreeze_op)
     uint8_t op = 0xFF;
     COutPoint target;
 
-    BOOST_CHECK_MESSAGE(ParseUSDSOQFreezeOp(tx, op, target),
+    BOOST_CHECK_MESSAGE(ParseUSDJOTFreezeOp(tx, op, target),
         "Well-formed UNFREEZE OP_RETURN must parse successfully");
     BOOST_CHECK_EQUAL(op, FREEZE_OP_UNFREEZE);
     BOOST_CHECK(target.hash == targetTxid);
@@ -328,7 +328,7 @@ BOOST_AUTO_TEST_CASE(parser_rejects_wrong_tag)
     CTransaction tx(mtx);
     uint8_t op = 0xFF;
     COutPoint target;
-    BOOST_CHECK_MESSAGE(!ParseUSDSOQFreezeOp(tx, op, target),
+    BOOST_CHECK_MESSAGE(!ParseUSDJOTFreezeOp(tx, op, target),
         "Wrong tag 'FROZEN' must not parse as a freeze op");
 }
 
@@ -352,7 +352,7 @@ BOOST_AUTO_TEST_CASE(parser_rejects_short_payload)
     CTransaction tx(mtx);
     uint8_t op = 0xFF;
     COutPoint target;
-    BOOST_CHECK_MESSAGE(!ParseUSDSOQFreezeOp(tx, op, target),
+    BOOST_CHECK_MESSAGE(!ParseUSDJOTFreezeOp(tx, op, target),
         "Short payload (10 bytes) must not parse as a freeze op");
 }
 
@@ -374,7 +374,7 @@ BOOST_AUTO_TEST_CASE(parser_rejects_duplicate_freeze_opreturn)
     CTransaction tx(mtx);
     uint8_t op = 0xFF;
     COutPoint target;
-    BOOST_CHECK_MESSAGE(!ParseUSDSOQFreezeOp(tx, op, target),
+    BOOST_CHECK_MESSAGE(!ParseUSDJOTFreezeOp(tx, op, target),
         "Duplicate FREEZE OP_RETURNs must be rejected (single-action invariant)");
 }
 

@@ -14,17 +14,17 @@
 //     4. Hash transcript → Fiat-Shamir challenge α
 //     5. Aggregate: z = Σ α^i · b_i (aggregated bit response)
 //     6. Aggregate: z_r = Σ α^i · r_i (aggregated randomness)
-//     7. t_reconstruction[k] = z * A[k] + z_r * S[k]  ← SOQ-D001 FIX
+//     7. t_reconstruction[k] = z * A[k] + z_r * S[k]  ← D001 FIX
 //        (previously: set trivially to commitment[k])
 //
 //   verify(proof, C):
 //     1. Recompute α from transcript (challenge_seed check — already correct)
 //     2. Recompute expected[k] = z_response * A[k] + z_randomness * S[k]
-//     3. Check t_reconstruction == expected  ← SOQ-D001 FIX
+//     3. Check t_reconstruction == expected  ← D001 FIX
 //        (previously: checked t_reconstruction == commitment — trivially bypassable)
 //     4. Check norm bounds on z_response, z_randomness
 //
-// SECURITY NOTE (SOQ-D001 fix): The previous verifier compared t_reconstruction
+// SECURITY NOTE (D001 fix): The previous verifier compared t_reconstruction
 // against the original commitment — a check the prover trivially satisfies by
 // setting t_reconstruction = commitment directly. The fixed verifier independently
 // recomputes z*A + z_r*S from the proof's (z, z_r) responses using the consensus
@@ -42,7 +42,7 @@
 #include <cstring>
 #include <cmath>
 
-// SECURITY NOTE (SOQ-D004 fix): prove() is a prover-side operation requiring
+// SECURITY NOTE (D004 fix): prove() is a prover-side operation requiring
 // CSPRNG (sampleGaussian). Only available in STANDALONE and production builds.
 // verify() is available in all builds (no RNG needed).
 #ifdef LATTICEBP_STANDALONE
@@ -164,7 +164,7 @@ namespace latticebp
 
 // ============================================================================
 // prove() — Generate a lattice-based range proof
-// SOQ-D001 FIX: t_reconstruction now correctly computed as z*A + z_r*S,
+// D001 FIX: t_reconstruction now correctly computed as z*A + z_r*S,
 // not trivially copied from the commitment.
 // ============================================================================
 
@@ -254,7 +254,7 @@ bool LatticeRangeProofV2::prove(
         z_r = z_r + (alpha_powers[i] * r_bits[i]);
     }
 
-    // Step 7: SOQ-D001 FIX — Compute t_reconstruction from actual bit responses.
+    // Step 7: D001 FIX — Compute t_reconstruction from actual bit responses.
     //
     // t_reconstruction[k] = z * A[k] + z_r * S[k]
     //
@@ -298,7 +298,7 @@ bool LatticeRangeProofV2::prove(
 // ============================================================================
 // verify() — Verify a lattice-based range proof (constant-time)
 //
-// SOQ-D001 FIX: Verifier now independently recomputes the expected
+// D001 FIX: Verifier now independently recomputes the expected
 // t_reconstruction from (z_response, z_randomness) using consensus public
 // parameters. A prover who does not correctly decompose v cannot produce
 // (z, z_r) that satisfies this check without finding Schwartz-Zippel collisions.
@@ -339,14 +339,14 @@ bool LatticeRangeProofV2::verify(
     uint8_t recomputed_hash[32];
     hasher.finalize(recomputed_hash);
 
-    // Constant-time challenge comparison (SOQ-H007)
+    // Constant-time challenge comparison (H007)
     uint8_t challenge_diff = 0;
     for (size_t i = 0; i < 32; i++) {
         challenge_diff |= challenge_seed[i] ^ recomputed_hash[i];
     }
     valid &= (challenge_diff == 0) ? 1 : 0;
 
-    // Check 4: SOQ-D001 FIX — Reconstruct expected t from (z_response, z_randomness).
+    // Check 4: D001 FIX — Reconstruct expected t from (z_response, z_randomness).
     //
     // The verifier computes: expected[k] = z_response * A[k] + z_randomness * S[k]
     // Then checks: t_reconstruction[k] == expected[k] for all k
@@ -381,7 +381,7 @@ bool LatticeRangeProofV2::verify(
         }
     }
 
-    // ⛔⛔ SOQ-I011 -- THIS VERIFIER DOES NOT BIND THE COMMITTED AMOUNT.
+    // ⛔⛔ I011 -- THIS VERIFIER DOES NOT BIND THE COMMITTED AMOUNT.
     //
     // t_reconstruction is supplied by the prover and Check 4 is homogeneous in
     // (z_response, z_randomness, t_reconstruction), so the all-zero triple with an
@@ -397,7 +397,7 @@ bool LatticeRangeProofV2::verify(
     // the wrong answer. Nothing below claims binding any more. Do not reintroduce
     // such a claim without a proof and a test that fails when it stops holding.
     //
-    // See soquobscura_degenerate_witness_tests.cpp -- three of its cases fail ON
+    // See jotprivacy_degenerate_witness_tests.cpp -- three of its cases fail ON
     // PURPOSE and are the tripwire for this defect. Never "fix" them green.
     // Status: tripwired, NOT fixed. Blocks CT activation, not launch.
 
@@ -427,7 +427,7 @@ bool LatticeRangeProofV2::verify(
 }
 
 // ============================================================================
-// batchVerify — SOQ-D002 FIX
+// batchVerify — D002 FIX
 //
 // Previous implementation passed zero_hash for sighash and pubkey_hash,
 // allowing a prover to generate a proof valid for the zero-hash context
@@ -445,7 +445,7 @@ bool LatticeRangeProofV2::batchVerify(
     const std::vector<std::array<uint8_t, 32>>& sighashes,
     const std::vector<std::array<uint8_t, 32>>& pubkey_hashes)
 {
-    // SOQ-D002: All four vectors must be the same size.
+    // D002: All four vectors must be the same size.
     if (proofs.size() != commitments.size() ||
         proofs.size() != sighashes.size() ||
         proofs.size() != pubkey_hashes.size()) {
@@ -464,7 +464,7 @@ bool LatticeRangeProofV2::batchVerify(
 
 // ============================================================================
 // Serialization
-// SOQ-D006 NOTE: RingElement::serialize() now writes canonical LE bytes.
+// D006 NOTE: RingElement::serialize() now writes canonical LE bytes.
 // The proof blob inherits canonical byte order via RingElement serialization.
 // ============================================================================
 
@@ -487,7 +487,7 @@ std::vector<uint8_t> LatticeRangeProofV2::serialize() const
 
 bool LatticeRangeProofV2::deserialize(const std::vector<uint8_t>& data, LatticeRangeProofV2& proof_out)
 {
-    const size_t elem_size = LatticeParams::N * 8; // SOQ-D006: 8 bytes per coeff (LE)
+    const size_t elem_size = LatticeParams::N * 8; // D006: 8 bytes per coeff (LE)
     const size_t expected_size = 1 + 32 + elem_size * 2 + LatticeParams::K * elem_size;
 
     if (data.size() < expected_size) return false;

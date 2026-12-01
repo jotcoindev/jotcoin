@@ -4,7 +4,7 @@
 
 // Phase A6: Privacy RPC — getdecoyoutputs, getprivacystatus
 // Returns random confidential (shielded) UTXOs from the chain for use as
-// ring signature decoys in SoquShield unshield transactions.
+// ring signature decoys in external wallet applications unshield transactions.
 //
 // This RPC is read-only, safe for public exposure via CF Worker allowlist.
 // No wallet access required — reads directly from the UTXO set (pcoinsTip).
@@ -41,7 +41,7 @@ static UniValue getdecoyoutputs(const JSONRPCRequest& request)
             "\nArguments:\n"
             "1. count        (numeric, required) Number of decoy outputs to return (1-50)\n"
             "2. asset_type   (numeric, optional, default=0) Asset type filter:\n"
-            "                  0 = JOT, 1 = USDSOQ\n"
+            "                  0 = JOT, 1 = USDJOT\n"
             "\nResult:\n"
             "[\n"
             "  {\n"
@@ -69,7 +69,7 @@ static UniValue getdecoyoutputs(const JSONRPCRequest& request)
         int at = request.params[1].get_int();
         if (at != 0 && at != 1)
             throw JSONRPCError(RPC_INVALID_PARAMETER,
-                "asset_type must be 0 (JOT) or 1 (USDSOQ)");
+                "asset_type must be 0 (JOT) or 1 (USDJOT)");
         assetFilter = static_cast<uint8_t>(at);
     }
 
@@ -129,8 +129,8 @@ static UniValue getdecoyoutputs(const JSONRPCRequest& request)
                 // Only confidential outputs of the requested asset type
                 if (!out.IsConfidential()) continue;
                 // Phase 4: asset classification via witness version, not nAssetType byte
-                bool wantUSDSOQ = (assetFilter == 0x01);
-                if (wantUSDSOQ != out.IsUSDSOQ()) continue;
+                bool wantUSDJOT = (assetFilter == 0x01);
+                if (wantUSDJOT != out.IsUSDJOT()) continue;
 
                 // Verify this output is still unspent via CCoins API
                 const CCoins* coins = pcoinsTip->AccessCoins(txid);
@@ -281,8 +281,8 @@ static UniValue getprivacystatus(const JSONRPCRequest& request)
             "  \"latticebp_active\": true|false,  (bool) Whether Lattice-BP++ is active (BIP9)\n"
             "  \"latticefold_active\": true|false, (bool) Whether LatticeFold accumulation is active\n"
             "  \"confidential_utxo_count\": n,     (numeric) Number of unspent confidential outputs\n"
-            "  \"soq_pool_size\": n,               (numeric) Number of JOT confidential UTXOs\n"
-            "  \"usdsoq_pool_size\": n,            (numeric) Number of USDSOQ confidential UTXOs\n"
+            "  \"jot_pool_size\": n,               (numeric) Number of JOT confidential UTXOs\n"
+            "  \"usdjot_pool_size\": n,            (numeric) Number of USDJOT confidential UTXOs\n"
             "}\n"
             "\nExamples:\n"
             + HelpExampleCli("getprivacystatus", "")
@@ -295,8 +295,8 @@ static UniValue getprivacystatus(const JSONRPCRequest& request)
     const Consensus::Params& consensusParams = Params().GetConsensus(tipHeight);
 
     // Count confidential UTXOs by scanning recent blocks
-    int soqCount = 0;
-    int usdsoqCount = 0;
+    int jotCount = 0;
+    int usdjotCount = 0;
 
     // AV-10: Full-chain scan for accurate pool size (no 1000-block window)
     int scanStart = 1;
@@ -319,8 +319,8 @@ static UniValue getprivacystatus(const JSONRPCRequest& request)
                 if (!coins || !coins->IsAvailable(n)) continue;
 
                 // Phase 4: classify via witness version
-                if (out.IsUSDSOQ()) usdsoqCount++;
-                else soqCount++;
+                if (out.IsUSDJOT()) usdjotCount++;
+                else jotCount++;
             }
         }
     }
@@ -331,7 +331,7 @@ static UniValue getprivacystatus(const JSONRPCRequest& request)
     // On stagenet: ALWAYS_ACTIVE. On mainnet: NEVER_ACTIVE (pre-audit).
     ThresholdState latticebpState = VersionBitsTipState(
         consensusParams,
-        Consensus::DEPLOYMENT_SOQUOBSCURA);
+        Consensus::DEPLOYMENT_JOTPRIVACY);
     bool latticebpActive = (latticebpState == THRESHOLD_ACTIVE);
 
     // LatticeFold+ (separate from Lattice-BP++). Withdrawn from launch consensus:
@@ -343,9 +343,9 @@ static UniValue getprivacystatus(const JSONRPCRequest& request)
 
     result.pushKV("latticebp_active", latticebpActive);
     result.pushKV("latticefold_active", latticefoldActive);
-    result.pushKV("confidential_utxo_count", soqCount + usdsoqCount);
-    result.pushKV("soq_pool_size", soqCount);
-    result.pushKV("usdsoq_pool_size", usdsoqCount);
+    result.pushKV("confidential_utxo_count", jotCount + usdjotCount);
+    result.pushKV("jot_pool_size", jotCount);
+    result.pushKV("usdjot_pool_size", usdjotCount);
 
     return result;
 }
@@ -355,7 +355,7 @@ static UniValue getprivacystatus(const JSONRPCRequest& request)
 // ===================================================================
 //
 // DESIGN: This RPC constructs an unsigned transaction that converts
-// transparent JOT into a confidential output. The caller (soq-signer)
+// transparent JOT into a confidential output. The caller (external signer)
 // is responsible for signing the transparent inputs with Dilithium
 // and broadcasting the final TX.
 //
@@ -365,9 +365,9 @@ static UniValue getprivacystatus(const JSONRPCRequest& request)
 //   3. lbp_range_prove() — range proof (v ∈ [0, 2^64))
 //   4. lbp_stealth_generate() — one-time stealth address
 //
-// SOQ-ARCH-004: This output will have nVisibility=0x01 (confidential)
+// ARCH-004: This output will have nVisibility=0x01 (confidential)
 // and nAssetType=0x00 (JOT). ConnectBlock accepts this when
-// DEPLOYMENT_SOQUOBSCURA is active.
+// DEPLOYMENT_JOTPRIVACY is active.
 
 static UniValue createshieldtx(const JSONRPCRequest& request)
 {
@@ -404,7 +404,7 @@ static UniValue createshieldtx(const JSONRPCRequest& request)
         LOCK(cs_main);
         const Consensus::Params& consensusParams = Params().GetConsensus(chainActive.Height());
         ThresholdState latticebpState = VersionBitsTipState(
-            consensusParams, Consensus::DEPLOYMENT_SOQUOBSCURA);
+            consensusParams, Consensus::DEPLOYMENT_JOTPRIVACY);
         if (latticebpState != THRESHOLD_ACTIVE) {
             throw JSONRPCError(RPC_MISC_ERROR,
                 "LATTICEBP deployment is not active — shielding is not available");
@@ -477,10 +477,10 @@ static UniValue createshieldtx(const JSONRPCRequest& request)
     // tie it to a spending context, so the same proof remains valid across
     // every transaction that reuses this commitment.
     //
-    // This is reachable only when DEPLOYMENT_SOQUOBSCURA is THRESHOLD_ACTIVE,
+    // This is reachable only when DEPLOYMENT_JOTPRIVACY is THRESHOLD_ACTIVE,
     // which it is not on any network (see the gate at the top of this
     // function), so it is not a live exposure today. It must be fixed before
-    // that deployment is ever scheduled. Compare SOQ-D002, which was the same
+    // that deployment is ever scheduled. Compare D002, which was the same
     // class of bug (a zero sighash) in the verifier.
     uint8_t sighashPlaceholder[32];
     uint8_t pubkeyHashPlaceholder[32];
@@ -500,7 +500,7 @@ static UniValue createshieldtx(const JSONRPCRequest& request)
             strprintf("lbp_range_prove failed: %d", rc));
     proof.resize(proofLen);
 
-    // Return all components for soq-signer to assemble the TX
+    // Return all components for external signer to assemble the TX
     UniValue result(UniValue::VOBJ);
     result.pushKV("version", 2);
     result.pushKV("commitment", HexStr(commitment));
@@ -510,7 +510,7 @@ static UniValue createshieldtx(const JSONRPCRequest& request)
     result.pushKV("blinding_factor", HexStr(randomness));
     result.pushKV("script_pub_key", HexStr(scriptPubKey));
     result.pushKV("visibility", 0x01); // VISIBILITY_CONFIDENTIAL
-    result.pushKV("asset_type", 0x00); // ASSET_TYPE_SOQ
+    result.pushKV("asset_type", 0x00); // ASSET_TYPE_JOT
     result.pushKV("proof_size_bytes", (int)proofLen);
 
     // Cleanse blinding factor from memory (already serialized to JSON)
@@ -526,7 +526,7 @@ static UniValue createshieldtx(const JSONRPCRequest& request)
 // DESIGN: This RPC generates the ring signature and key-image needed
 // to spend a confidential UTXO and produce a transparent output.
 //
-// The caller (soq-signer) provides:
+// The caller (external signer) provides:
 //   - The outpoint (txid:vout) of the confidential UTXO to spend
 //   - The amount (known to the sender from their blinding factor)
 //   - The destination address for the transparent output
@@ -549,7 +549,7 @@ static UniValue createunshieldtx(const JSONRPCRequest& request)
             "2. vout            (numeric, required) Output index\n"
             "3. amount          (numeric, required) Amount in the confidential UTXO (known to sender)\n"
             "4. spend_key_hex   (string, required) Sender's private spend key (hex)\n"
-            "5. asset_type      (numeric, optional, default=0) 0=JOT, 1=USDSOQ\n"
+            "5. asset_type      (numeric, optional, default=0) 0=JOT, 1=USDJOT\n"
             "\nResult:\n"
             "{\n"
             "  \"ring_signature\": \"hex\",       (string) MLSAG ring signature\n"
@@ -572,7 +572,7 @@ static UniValue createunshieldtx(const JSONRPCRequest& request)
         LOCK(cs_main);
         const Consensus::Params& consensusParams = Params().GetConsensus(chainActive.Height());
         ThresholdState latticebpState = VersionBitsTipState(
-            consensusParams, Consensus::DEPLOYMENT_SOQUOBSCURA);
+            consensusParams, Consensus::DEPLOYMENT_JOTPRIVACY);
         if (latticebpState != THRESHOLD_ACTIVE) {
             throw JSONRPCError(RPC_MISC_ERROR,
                 "LATTICEBP deployment is not active — unshielding is not available");
@@ -589,7 +589,7 @@ static UniValue createunshieldtx(const JSONRPCRequest& request)
         int at = request.params[4].get_int();
         if (at != 0 && at != 1)
             throw JSONRPCError(RPC_INVALID_PARAMETER,
-                "asset_type must be 0 (JOT) or 1 (USDSOQ)");
+                "asset_type must be 0 (JOT) or 1 (USDJOT)");
         assetFilter = static_cast<uint8_t>(at);
     }
 
@@ -616,12 +616,12 @@ static UniValue createunshieldtx(const JSONRPCRequest& request)
                 "UTXO is not confidential — use regular send instead");
 
         // Phase 4: asset classification via witness version
-        bool isUSDSOQ = out.IsUSDSOQ();
-        bool wantUSDSOQ = (assetFilter == 0x01);
-        if (isUSDSOQ != wantUSDSOQ)
+        bool isUSDJOT = out.IsUSDJOT();
+        bool wantUSDJOT = (assetFilter == 0x01);
+        if (isUSDJOT != wantUSDJOT)
             throw JSONRPCError(RPC_INVALID_PARAMETER,
                 strprintf("UTXO asset type %d does not match requested %d",
-                    isUSDSOQ ? 1 : 0, assetFilter));
+                    isUSDJOT ? 1 : 0, assetFilter));
 
         // Extract stealth public key from the scriptPubKey
         // Format: OP_4 <push-len> <stealth-pk>
@@ -738,15 +738,15 @@ static UniValue createunshieldtx(const JSONRPCRequest& request)
 }
 
 // ===================================================================
-//  getprivacyparams — Consensus parameters for soq-privacy-signer
+//  getprivacyparams — Consensus parameters for external privacy signer
 // ===================================================================
 //
-// SOQ-H3: Exposes the Lattice-BP++ consensus seed so the signer can
+// H3: Exposes the Lattice-BP++ consensus seed so the signer can
 // initialize lbp_init() with the SAME params as the node. Without
 // this, proofs generated by the signer will fail verification.
 //
 // The seed is derived from the genesis block hash via HKDF-SHA256
-// (see ComputeSoquObscuraSeed in chainparams.cpp). It is NOT secret —
+// (see ComputeJotPrivacySeed in chainparams.cpp). It is NOT secret —
 // it's public consensus data that any full node can compute.
 
 static UniValue getprivacyparams(const JSONRPCRequest& request)
@@ -755,7 +755,7 @@ static UniValue getprivacyparams(const JSONRPCRequest& request)
         throw std::runtime_error(
             "getprivacyparams\n"
             "\nReturns consensus parameters for the Lattice-BP++ privacy system.\n"
-            "Used by soq-privacy-signer to initialize liblatticebp with matching\n"
+            "Used by external privacy signer to initialize liblatticebp with matching\n"
             "parameters so that proofs verify correctly on the node.\n"
             "\nResult:\n"
             "{\n"

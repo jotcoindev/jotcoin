@@ -34,7 +34,7 @@ struct LatticeParams {
     static constexpr size_t OPENING_SIZE = N * K * 4;    // ~4KB
 };
 
-// SECURITY NOTE: Compile-time parameter validation (prevents SOQ-A001-class bugs)
+// SECURITY NOTE: Compile-time parameter validation (prevents A001-class bugs)
 static_assert(LatticeParams::N == 256, "N must be 256 for NTT compatibility with Dilithium");
 static_assert((LatticeParams::N & (LatticeParams::N - 1)) == 0, "N must be power of 2 for NTT");
 static_assert(LatticeParams::Q == 8380417, "Q must match Dilithium modulus for NTT twiddle factors");

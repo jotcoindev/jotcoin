@@ -149,11 +149,11 @@ bool CTransaction::HasDilithiumSignatures() const
         return true;
     }
 
-    // SOQ-I005: If this TX has ANY USDSOQ authority witness input, exempt
+    // I005: If this TX has ANY USDJOT authority witness input, exempt
     // the entire TX from this check. Authority TXs are verified by their
     // own M-of-N Dilithium signature scheme in ConnectBlock, which is
     // STRONGER than standard single-sig Dilithium. The fee input provides
-    // SOQ for miner fees — its script verification is handled separately.
+    // JOT for miner fees — its script verification is handled separately.
     //
     // Authority witness layout (appended to fee input's standard witness):
     //   [0] payout_sig+hashtype (2421 bytes — standard Dilithium)
@@ -162,7 +162,7 @@ bool CTransaction::HasDilithiumSignatures() const
     //   [3] auth_payload         (32 bytes — PK hash)
     //   [4..N-1] auth_sig_i     (2420 bytes each — Dilithium authority sigs)
     //   [N] authority_set        (N, bitvector, pk0, pk1, ...)
-    // SOQ-I009: require the unforgeable OP_5 marker OUTPUT before looking at
+    // I009: require the unforgeable OP_5 marker OUTPUT before looking at
     // the witness at all. This is the same H1 fix that CheckInputs received in
     // June 2026 ("require OP_5 output to prevent non-authority TXs from forging
     // witness layout to bypass scripts") — it was applied there and missed

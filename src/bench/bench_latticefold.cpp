@@ -44,7 +44,7 @@ static Fp BenchFiatShamir(const std::vector<Fp>& transcript)
 }
 
 // Generate an instance/proof pair that SATISFIES the post-remediation
-// verifier (SOQ-A005 external binding, SOQ-D001 per-row Ajtai check), so the
+// verifier (A005 external binding, D001 per-row Ajtai check), so the
 // benchmark measures the full verification path ending in `return true`.
 //
 // Construction:
@@ -62,13 +62,13 @@ static Fp BenchFiatShamir(const std::vector<Fp>& transcript)
 static void GenerateTestBatch(LatticeFoldVerifier::BatchInstance& instance,
     LatticeFoldVerifier::Proof& proof)
 {
-    // External binding context (SOQ-A005): random transaction/UTXO/batch context
+    // External binding context (A005): random transaction/UTXO/batch context
     GetRandBytes(instance.sighash.begin(), 32);
     GetRandBytes(instance.pubkey_hash.data(), 32);
     GetRandBytes(instance.batch_hash.data(), 32);
 
     // 1. t_coeffs = 0: satisfies per-row A*t == folded_commitment (both zero,
-    //    SOQ-D001) and the final folded_commitment == t_coeffs check.
+    //    D001) and the final folded_commitment == t_coeffs check.
     for (int i = 0; i < 8; ++i) {
         instance.t_coeffs[i] = Fp::zero();
         proof.folded_commitment[i] = Fp::zero();
@@ -181,7 +181,7 @@ static void LatticeFoldOpcode(benchmark::State& state)
     // Fill with random data
     GetRandBytes(proof.data(), proof.size());
 
-    // Create dummy external binding parameters (matching post-SOQ-A005 API)
+    // Create dummy external binding parameters (matching post-A005 API)
     uint256 sighash;
     GetRandBytes(sighash.begin(), 32);
     std::array<uint8_t, 32> pubkey_hash{};
@@ -198,7 +198,7 @@ BENCHMARK(LatticeFoldVerify512);
 BENCHMARK(LatticeFoldOpcode);
 
 // =========================================================================
-// SOQ-ARCH-001 Phase 2.3: Block Accumulator Benchmarks
+// ARCH-001 Phase 2.3: Block Accumulator Benchmarks
 // Measures the cost of per-block range proof accumulation.
 // Target: < 5ms for 25 proofs (typical block), < 50ms for 100 proofs (heavy block)
 // =========================================================================

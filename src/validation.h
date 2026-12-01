@@ -608,40 +608,40 @@ extern CChain chainActive;
 extern CCoinsViewCache *pcoinsTip;
 
 /** Global variable that points to the active coins database (protected by cs_main).
- *  SOQ-ARCH-001: Used for key-image persistence (ConnectBlock/DisconnectBlock)
+ *  ARCH-001: Used for key-image persistence (ConnectBlock/DisconnectBlock)
  *  which is a separate index from the UTXO set. */
 extern CCoinsViewDB *pcoinsdbview;
 
 /** Global variable that points to the active block tree (protected by cs_main) */
 extern CBlockTreeDB *pblocktree;
 
-/** SOQ-AUD2-002 D4: Global USDSOQ authority key set (protected by cs_main).
- *  Initialized from Consensus::Params on BIP9 DEPLOYMENT_USDSOQ activation.
- *  Updated on OP_USDSOQ_ROTATE_AUTHORITY transactions.
+/** AUD2-002 D4: Global USDJOT authority key set (protected by cs_main).
+ *  Initialized from Consensus::Params on BIP9 DEPLOYMENT_USDJOT activation.
+ *  Updated on OP_USDJOT_ROTATE_AUTHORITY transactions.
  *  Persisted to LevelDB on rotation for crash recovery. */
-class CUSDSOQAuthority;  // Forward declaration
-extern CUSDSOQAuthority g_usdsoq_authority;
+class CUSDJOTAuthority;  // Forward declaration
+extern CUSDJOTAuthority g_usdjot_authority;
 
-/** SOQ-AUD2-002 D1: Global USDSOQ supply counter (protected by cs_main).
+/** AUD2-002 D1: Global USDJOT supply counter (protected by cs_main).
  *  Updated atomically during ConnectBlock/DisconnectBlock.
- *  Persisted to LevelDB after each block with USDSOQ supply changes.
+ *  Persisted to LevelDB after each block with USDJOT supply changes.
  *  Restored from LevelDB on daemon startup in AppInitMain. */
-class CUSDSOQSupply;  // Forward declaration
-extern CUSDSOQSupply g_usdsoq_supply;
+class CUSDJOTSupply;  // Forward declaration
+extern CUSDJOTSupply g_usdjot_supply;
 
-/** SOQ-I005: Tracked USDSOQ authority UTXO outpoint (protected by cs_main).
+/** I005: Tracked USDJOT authority UTXO outpoint (protected by cs_main).
  *  Points to the current authority UTXO that must be spent for mint/burn/freeze/rotate.
  *  Updated in ConnectBlock (advance) and DisconnectBlock (revert).
  *  Persisted to LevelDB for crash recovery. */
-extern COutPoint g_usdsoq_authority_outpoint;
+extern COutPoint g_usdjot_authority_outpoint;
 
-/** DL-BTCSOQ-CONSENSUS-NATIVE: BTCSOQ consensus globals (protected by cs_main).
- *  Mirror the USDSOQ authority/supply/outpoint. Persisted to LevelDB. */
-class CBTCSOQAuthority;  // Forward declaration
-extern CBTCSOQAuthority g_btcsoq_authority;
-class CBTCSOQSupply;     // Forward declaration
-extern CBTCSOQSupply g_btcsoq_supply;
-extern COutPoint g_btcsoq_authority_outpoint;
+/** DL-BTCJOT-CONSENSUS-NATIVE: BTCJOT consensus globals (protected by cs_main).
+ *  Mirror the USDJOT authority/supply/outpoint. Persisted to LevelDB. */
+class CBTCJOTAuthority;  // Forward declaration
+extern CBTCJOTAuthority g_btcjot_authority;
+class CBTCJOTSupply;     // Forward declaration
+extern CBTCJOTSupply g_btcjot_supply;
+extern COutPoint g_btcjot_authority_outpoint;
 
 /**
  * Return the spend height, which is one more than the inputs.GetBestBlock().

@@ -1,20 +1,20 @@
 // Copyright (c) 2026 Soqucoin Labs Inc.
 // Distributed under the MIT software license.
 //
-// usdsoq_v7_conservation_harness_tests.cpp — REAL consensus-path test for the
-// v7 USDSOQ-holding asset-isolation property (CTxOut migration Phase 3).
+// usdjot_v7_conservation_harness_tests.cpp — REAL consensus-path test for the
+// v7 USDJOT-holding asset-isolation property (CTxOut migration Phase 3).
 //
-// The VerifyScript-level tests (usdsoq_v7_holding_tests.cpp) prove a v7 holding
+// The VerifyScript-level tests (usdjot_v7_holding_tests.cpp) prove a v7 holding
 // SPENDS like a v1 key. They do NOT touch the per-asset conservation rule
-// (validation.cpp SOQ-ARCH-002), which lives in ConnectBlock. This file drives
+// (validation.cpp ARCH-002), which lives in ConnectBlock. This file drives
 // that rule through actual block processing to pin the load-bearing value-safety
-// property of routing IsUSDSOQ() onto the witness version (Phase 3-1):
+// property of routing IsUSDJOT() onto the witness version (Phase 3-1):
 //
-//   A NON-authority tx must NOT be able to MINT USDSOQ by emitting a v7 output
-//   from JOT inputs. Because v7 is now USDSOQ-by-version, such a tx has
-//   nUSDSOQIn=0 != nUSDSOQOut>0 → "bad-txns-usdsoq-not-conserved" → block rejected.
+//   A NON-authority tx must NOT be able to MINT USDJOT by emitting a v7 output
+//   from JOT inputs. Because v7 is now USDJOT-by-version, such a tx has
+//   nUSDJOTIn=0 != nUSDJOTOut>0 → "bad-txns-usdjot-not-conserved" → block rejected.
 //
-// Without the Phase-3 chokepoint recognising v7 as USDSOQ, this tx would conserve
+// Without the Phase-3 chokepoint recognising v7 as USDJOT, this tx would conserve
 // (0==0) and a v7 holding could be conjured from thin JOT — silent infinite mint.
 //
 // Reuses the DilithiumChainSetup approach from freeze_registry_harness_tests.cpp
@@ -22,7 +22,7 @@
 // Dilithium-only coinbase enforcement, dilithiumOnlyHeight=0 on regtest).
 
 #include "chainparams.h"
-#include "consensus/usdsoq.h"
+#include "consensus/usdjot.h"
 #include "consensus/validation.h"
 #include "key.h"
 #include "miner.h"
@@ -37,14 +37,14 @@
 #include "validation.h"
 #include "crypto/sha256.h"
 #include "test/test_bitcoin.h"
-#include "test/dilithium_chain_setup.h"   // UsdsoqTestAuthority (SOQ-I009)
+#include "test/dilithium_chain_setup.h"   // UsdjotTestAuthority (I009)
 
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
 
 namespace {
 
-static const int COINBASE_MATURITY_SOQ = 60 * 4;  // 240, regtest
+static const int COINBASE_MATURITY_JOT = 60 * 4;  // 240, regtest
 
 // V1 Dilithium single-key scriptPubKey: OP_1 <SHA256(rawPubkey)>.
 static CScript MakeV1Spk(const std::vector<unsigned char>& rawPubkey)
@@ -56,8 +56,8 @@ static CScript MakeV1Spk(const std::vector<unsigned char>& rawPubkey)
     return spk;
 }
 
-// V7 USDSOQ-holding scriptPubKey: OP_7 <SHA256(rawPubkey)>. Same shape as v1, with
-// OP_7 as the asset discriminator — IsUSDSOQ() is true purely by this version.
+// V7 USDJOT-holding scriptPubKey: OP_7 <SHA256(rawPubkey)>. Same shape as v1, with
+// OP_7 as the asset discriminator — IsUSDJOT() is true purely by this version.
 static CScript MakeV7Spk(const std::vector<unsigned char>& rawPubkey)
 {
     uint256 pkHash;
@@ -69,7 +69,7 @@ static CScript MakeV7Spk(const std::vector<unsigned char>& rawPubkey)
 
 // V5 authority-marker scriptPubKey: OP_5 <32-byte hash>. Its presence in an output
 // makes a tx an AUTHORITY tx (mint/burn/freeze/rotate) — the OP_5 <32> shape is exactly
-// what ConnectBlock scans for. Sig verification only kicks in once g_usdsoq_authority
+// what ConnectBlock scans for. Sig verification only kicks in once g_usdjot_authority
 // is initialized (it is NOT in this harness), so a marker alone flags authority here.
 static CScript MakeV5Spk(const std::vector<unsigned char>& rawPubkey)
 {
@@ -104,16 +104,16 @@ static std::vector<unsigned char> Prefixed(const std::vector<unsigned char>& raw
 
 // ---------------------------------------------------------------------------
 // Dilithium v1 chain fixture: mines 240 blocks with OP_1 <SHA256(pk)> coinbase
-// so CreateNewBlock doesn't reject (dilithiumOnlyHeight=0 for regtest). USDSOQ is
-// ALWAYS_ACTIVE on regtest (chainparams.cpp SOQ-AUD2-002), so the conservation
+// so CreateNewBlock doesn't reject (dilithiumOnlyHeight=0 for regtest). USDJOT is
+// ALWAYS_ACTIVE on regtest (chainparams.cpp AUD2-002), so the conservation
 // rule is live. Distinct name from the freeze harness fixture to avoid an ODR clash.
 // ---------------------------------------------------------------------------
 struct V7ConservationChainSetup : public TestingSetup {
-    // SOQ-I009: this harness used to run with g_usdsoq_authority uninitialized,
+    // I009: this harness used to run with g_usdjot_authority uninitialized,
     // so ConnectBlock skipped M-of-N verification entirely and an OP_5 marker
     // alone conferred authority. That is now a default-deny
-    // (bad-usdsoq-authority-unavailable), so the burn below signs for real.
-    UsdsoqTestAuthority auth;
+    // (bad-usdjot-authority-unavailable), so the burn below signs for real.
+    UsdjotTestAuthority auth;
 
     CKey coinbaseKey;
     CScript coinbaseSpk;
@@ -130,7 +130,7 @@ struct V7ConservationChainSetup : public TestingSetup {
         coinbaseSpk = MakeV1Spk(coinbasePkBytes);
         BOOST_REQUIRE_EQUAL(coinbaseSpk.size(), 34u);
 
-        for (int i = 0; i < COINBASE_MATURITY_SOQ; i++) {
+        for (int i = 0; i < COINBASE_MATURITY_JOT; i++) {
             std::vector<CMutableTransaction> noTxns;
             CBlock b = CreateAndProcessBlock(noTxns, coinbaseSpk);
             BOOST_REQUIRE_MESSAGE(b.vtx.size() > 0, "block must have coinbase");
@@ -246,10 +246,10 @@ struct V7ConservationChainSetup : public TestingSetup {
         return tx;
     }
 
-    // Seed a mature, spendable v7 USDSOQ coin (OP_7 <SHA256(coinbasePk)>) directly into
+    // Seed a mature, spendable v7 USDJOT coin (OP_7 <SHA256(coinbasePk)>) directly into
     // the UTXO set, owned by coinbaseKey. assetByte=0x00 ON PURPOSE: a pure-version
-    // holding, so whatever classifies it as USDSOQ does so by the witness version alone
-    // (the Phase-3 chokepoint), NOT the legacy byte. (No usdsoqmint authority infra needed
+    // holding, so whatever classifies it as USDJOT does so by the witness version alone
+    // (the Phase-3 chokepoint), NOT the legacy byte. (No usdjotmint authority infra needed
     // — direct coins-view seeding, like coins_tests.cpp uses ModifyCoins.)
     //
     // NOTE: We modify pcoinsTip directly (no intermediate CCoinsViewCache) to avoid
@@ -269,13 +269,13 @@ struct V7ConservationChainSetup : public TestingSetup {
             c->vout.resize(1);
             c->vout[0].nValue       = value;
             c->vout[0].scriptPubKey = MakeV7Spk(coinbasePkBytes);
-            // Phase 4: nVisibility/nAssetType bytes removed; classification is structural (v7 witness = USDSOQ)
+            // Phase 4: nVisibility/nAssetType bytes removed; classification is structural (v7 witness = USDJOT)
         }
         return COutPoint(txid, 0);
     }
 
     // Seed a confidential v4 coin directly into the UTXO set (Option B negative
-    // test — an exotic input that a transparent USDSOQ transfer must not mix in).
+    // test — an exotic input that a transparent USDJOT transfer must not mix in).
     COutPoint SeedV4Coin(CAmount value)
     {
         uint256 txid = uint256S("0000000000000000000000000000000000000000000000000000000000007c04");
@@ -307,8 +307,8 @@ struct V7ConservationChainSetup : public TestingSetup {
         tx.vin[idx].scriptWitness.stack.push_back(Prefixed(coinbasePkBytes));
     }
 
-    // v7 USDSOQ input (FULL value preserved) + a coinbase JOT fee input → v7 output
-    // (same USDSOQ value) + JOT change. USDSOQ in == USDSOQ out exactly; fee paid in JOT.
+    // v7 USDJOT input (FULL value preserved) + a coinbase JOT fee input → v7 output
+    // (same USDJOT value) + JOT change. USDJOT in == USDJOT out exactly; fee paid in JOT.
     CMutableTransaction BuildV7ToV7Send(const COutPoint& v7op, CAmount v7Val,
                                         const CTransaction& feeCoinbase, const CScript& v7DestSpk)
     {
@@ -318,10 +318,10 @@ struct V7ConservationChainSetup : public TestingSetup {
         CTxIn vin0; vin0.prevout = v7op; vin0.nSequence = CTxIn::SEQUENCE_FINAL; tx.vin.push_back(vin0);
         CTxIn vin1; vin1.prevout = COutPoint(feeCoinbase.GetHash(), 0); vin1.nSequence = CTxIn::SEQUENCE_FINAL; tx.vin.push_back(vin1);
 
-        CTxOut o0; o0.nValue = v7Val;          o0.scriptPubKey = v7DestSpk;  tx.vout.push_back(o0); // USDSOQ out (full)
+        CTxOut o0; o0.nValue = v7Val;          o0.scriptPubKey = v7DestSpk;  tx.vout.push_back(o0); // USDJOT out (full)
         CTxOut o1; o1.nValue = feeVal - 10000; o1.scriptPubKey = coinbaseSpk; tx.vout.push_back(o1); // JOT change
 
-        SignInput(tx, 0, MakeV7Spk(coinbasePkBytes), v7Val);  // v7 USDSOQ input
+        SignInput(tx, 0, MakeV7Spk(coinbasePkBytes), v7Val);  // v7 USDJOT input
         SignInput(tx, 1, coinbaseSpk, feeVal);                // JOT fee input
         return tx;
     }
@@ -330,7 +330,7 @@ struct V7ConservationChainSetup : public TestingSetup {
     // against the v1 scriptCode (OP_1 <program>) instead of the correct v7 scriptCode
     // (OP_7 <program>). The tx is otherwise valid (conserves, generous JOT fee), so the
     // ONLY thing wrong is the v7 signature — which the node catches as NULLFAIL once
-    // SCRIPT_VERIFY_USDSOQ is set. Used to prove the mempool now enforces that flag.
+    // SCRIPT_VERIFY_USDJOT is set. Used to prove the mempool now enforces that flag.
     CMutableTransaction BuildV7SendMisSigned(const COutPoint& v7op, CAmount v7Val,
                                              const CTransaction& feeCoinbase, const CScript& v7DestSpk)
     {
@@ -338,17 +338,17 @@ struct V7ConservationChainSetup : public TestingSetup {
         CMutableTransaction tx; tx.nVersion = 2;
         CTxIn vin0; vin0.prevout = v7op; vin0.nSequence = CTxIn::SEQUENCE_FINAL; tx.vin.push_back(vin0);
         CTxIn vin1; vin1.prevout = COutPoint(feeCoinbase.GetHash(), 0); vin1.nSequence = CTxIn::SEQUENCE_FINAL; tx.vin.push_back(vin1);
-        CTxOut o0; o0.nValue = v7Val;            o0.scriptPubKey = v7DestSpk;  tx.vout.push_back(o0); // USDSOQ out (full)
+        CTxOut o0; o0.nValue = v7Val;            o0.scriptPubKey = v7DestSpk;  tx.vout.push_back(o0); // USDJOT out (full)
         CTxOut o1; o1.nValue = feeVal - 100000;  o1.scriptPubKey = coinbaseSpk; tx.vout.push_back(o1); // JOT change (generous 100k fee)
         SignInput(tx, 0, MakeV1Spk(coinbasePkBytes), v7Val);  // WRONG: v1 scriptCode for a v7 input (the bug)
         SignInput(tx, 1, coinbaseSpk, feeVal);                // JOT fee input (correct)
         return tx;
     }
 
-    // Mirrors the LIVE drill send daf9fd85: one v7 USDSOQ input (full value) SPLIT into
-    // TWO v7 outputs (split0 + (v7Val-split0)) + a JOT fee input → JOT change. USDSOQ
+    // Mirrors the LIVE drill send daf9fd85: one v7 USDJOT input (full value) SPLIT into
+    // TWO v7 outputs (split0 + (v7Val-split0)) + a JOT fee input → JOT change. USDJOT
     // in==out exactly across the two outputs; fee paid in JOT. This is the shape the app
-    // actually produces (send amount + USDSOQ change), which the single-output helper
+    // actually produces (send amount + USDJOT change), which the single-output helper
     // above does not exercise.
     CMutableTransaction BuildV7SplitSend(const COutPoint& v7op, CAmount v7Val, CAmount split0,
                                          const CTransaction& feeCoinbase, const CScript& v7DestSpk)
@@ -359,8 +359,8 @@ struct V7ConservationChainSetup : public TestingSetup {
         CTxIn vin0; vin0.prevout = v7op; vin0.nSequence = CTxIn::SEQUENCE_FINAL; tx.vin.push_back(vin0);
         CTxIn vin1; vin1.prevout = COutPoint(feeCoinbase.GetHash(), 0); vin1.nSequence = CTxIn::SEQUENCE_FINAL; tx.vin.push_back(vin1);
 
-        CTxOut o0; o0.nValue = split0;          o0.scriptPubKey = v7DestSpk;  tx.vout.push_back(o0); // USDSOQ send
-        CTxOut o1; o1.nValue = v7Val - split0;  o1.scriptPubKey = v7DestSpk;  tx.vout.push_back(o1); // USDSOQ change (v7)
+        CTxOut o0; o0.nValue = split0;          o0.scriptPubKey = v7DestSpk;  tx.vout.push_back(o0); // USDJOT send
+        CTxOut o1; o1.nValue = v7Val - split0;  o1.scriptPubKey = v7DestSpk;  tx.vout.push_back(o1); // USDJOT change (v7)
         CTxOut o2; o2.nValue = feeVal - 10000;  o2.scriptPubKey = coinbaseSpk; tx.vout.push_back(o2); // JOT change
 
         SignInput(tx, 0, MakeV7Spk(coinbasePkBytes), v7Val);
@@ -368,9 +368,9 @@ struct V7ConservationChainSetup : public TestingSetup {
         return tx;
     }
 
-    // AUTHORITY BURN: a v7 USDSOQ input is destroyed (no v7 output), the tx carries an
+    // AUTHORITY BURN: a v7 USDJOT input is destroyed (no v7 output), the tx carries an
     // OP_5 authority marker so it's exempt from value-conservation, and a JOT fee input
-    // covers the marker + fee. USDSOQ in > USDSOQ out → supply must DROP by the burned
+    // covers the marker + fee. USDJOT in > USDJOT out → supply must DROP by the burned
     // amount. Exercises the BUG-20 path: burned inputs are read from the block undo
     // (they're already spent in the coins view by the time the supply loop runs).
     CMutableTransaction BuildV7Burn(const COutPoint& v7op, CAmount v7Val,
@@ -386,7 +386,7 @@ struct V7ConservationChainSetup : public TestingSetup {
         CTxOut mark; mark.nValue = 10000;              mark.scriptPubKey = MakeV5Spk(coinbasePkBytes); tx.vout.push_back(mark);
         CTxOut chg;  chg.nValue  = feeVal - 20000;     chg.scriptPubKey  = coinbaseSpk;                 tx.vout.push_back(chg);  // JOT change (fee=10000)
 
-        SignInput(tx, 0, MakeV7Spk(coinbasePkBytes), v7Val);  // v7 USDSOQ input (to be burned)
+        SignInput(tx, 0, MakeV7Spk(coinbasePkBytes), v7Val);  // v7 USDJOT input (to be burned)
         SignInput(tx, 1, coinbaseSpk, feeVal);                // JOT fee input
         // Bootstrap authority witness on input 0. ConnectBlock's bootstrap path
         // computes the sighash over THIS tx's marker output script, so sign over
@@ -395,26 +395,26 @@ struct V7ConservationChainSetup : public TestingSetup {
         return tx;
     }
 
-    // v7 USDSOQ input → v1 JOT output (no USDSOQ out): converting USDSOQ→JOT, must be rejected.
-    CMutableTransaction BuildV7ToSoq(const COutPoint& v7op, CAmount v7Val, const CScript& soqDestSpk)
+    // v7 USDJOT input → v1 JOT output (no USDJOT out): converting USDJOT→JOT, must be rejected.
+    CMutableTransaction BuildV7ToJot(const COutPoint& v7op, CAmount v7Val, const CScript& jotDestSpk)
     {
         CMutableTransaction tx; tx.nVersion = 2;
         CTxIn in; in.prevout = v7op; in.nSequence = CTxIn::SEQUENCE_FINAL; tx.vin.push_back(in);
-        CTxOut o; o.nValue = v7Val - 10000; o.scriptPubKey = soqDestSpk; tx.vout.push_back(o);
+        CTxOut o; o.nValue = v7Val - 10000; o.scriptPubKey = jotDestSpk; tx.vout.push_back(o);
         SignInput(tx, 0, MakeV7Spk(coinbasePkBytes), v7Val);
         return tx;
     }
 };
 
-BOOST_FIXTURE_TEST_SUITE(usdsoq_v7_conservation_harness_tests, V7ConservationChainSetup)
+BOOST_FIXTURE_TEST_SUITE(usdjot_v7_conservation_harness_tests, V7ConservationChainSetup)
 
 // ---------------------------------------------------------------------------
-// LOAD-BEARING: a non-authority tx that emits a v7 USDSOQ output from JOT inputs
-// must be REJECTED — it would mint USDSOQ from nothing. nUSDSOQIn=0 != nUSDSOQOut>0
-// → bad-txns-usdsoq-not-conserved. Proves the Phase-3 chokepoint (IsUSDSOQ→v7) is
+// LOAD-BEARING: a non-authority tx that emits a v7 USDJOT output from JOT inputs
+// must be REJECTED — it would mint USDJOT from nothing. nUSDJOTIn=0 != nUSDJOTOut>0
+// → bad-txns-usdjot-not-conserved. Proves the Phase-3 chokepoint (IsUSDJOT→v7) is
 // enforced inside ConnectBlock's conservation rule, not just at VerifyScript.
 // ---------------------------------------------------------------------------
-BOOST_AUTO_TEST_CASE(v7_minted_from_soq_is_rejected)
+BOOST_AUTO_TEST_CASE(v7_minted_from_jot_is_rejected)
 {
     CKey recipient; recipient.MakeNewKey(true);
     CPubKey rpk = recipient.GetPubKey();                 // local first
@@ -429,24 +429,24 @@ BOOST_AUTO_TEST_CASE(v7_minted_from_soq_is_rejected)
 
     // The block carrying the JOT→v7 "mint" must NOT become the tip.
     BOOST_CHECK_MESSAGE(chainActive.Tip()->GetBlockHash() != B.GetHash(),
-        "a non-authority SOQ-input → v7-USDSOQ-output tx must be rejected by conservation "
-        "(can't conjure USDSOQ); if this connects, IsUSDSOQ() is not recognising v7");
+        "a non-authority JOT-input → v7-USDJOT-output tx must be rejected by conservation "
+        "(can't conjure USDJOT); if this connects, IsUSDJOT() is not recognising v7");
 }
 
 // ---------------------------------------------------------------------------
 // CONTROL: the identical machinery with a plain v1 JOT output (no asset change)
-// connects cleanly. Proves the rejection above is specifically the v7=USDSOQ
+// connects cleanly. Proves the rejection above is specifically the v7=USDJOT
 // classification tripping conservation, not a broken harness / signature.
 // ---------------------------------------------------------------------------
-BOOST_AUTO_TEST_CASE(soq_to_soq_spend_connects)
+BOOST_AUTO_TEST_CASE(jot_to_jot_spend_connects)
 {
     CKey recipient; recipient.MakeNewKey(true);
     CPubKey rpk = recipient.GetPubKey();                 // local first
     std::vector<unsigned char> rpkBytes(rpk.begin(), rpk.end());
     CScript v1 = MakeV1Spk(rpkBytes);
 
-    CMutableTransaction soqSpend = BuildSpendTo(coinbaseTxns[0], v1);
-    std::vector<CMutableTransaction> txns{soqSpend};
+    CMutableTransaction jotSpend = BuildSpendTo(coinbaseTxns[0], v1);
+    std::vector<CMutableTransaction> txns{jotSpend};
     CBlock B = CreateAndProcessBlock(txns, coinbaseSpk);
 
     BOOST_CHECK_MESSAGE(chainActive.Tip()->GetBlockHash() == B.GetHash(),
@@ -455,15 +455,15 @@ BOOST_AUTO_TEST_CASE(soq_to_soq_spend_connects)
 }
 
 // ---------------------------------------------------------------------------
-// SEND path (Phase-4 prerequisite): a v7 USDSOQ input (legacy byte CLEAR) + a JOT
-// fee input → v7 USDSOQ output (full value) + JOT change. USDSOQ in==out exactly,
-// fee in JOT → conserves → connects. Proves a v7 INPUT is counted as USDSOQ-in by the
+// SEND path (Phase-4 prerequisite): a v7 USDJOT input (legacy byte CLEAR) + a JOT
+// fee input → v7 USDJOT output (full value) + JOT change. USDJOT in==out exactly,
+// fee in JOT → conserves → connects. Proves a v7 INPUT is counted as USDJOT-in by the
 // witness VERSION alone (byte=0), which is what makes a v7→v7 transfer valid post-Phase-4.
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(v7_to_v7_send_conserves)
 {
     const CAmount v7Val = 5 * COIN;
-    COutPoint v7op = SeedV7Coin(v7Val, 0x00);          // byte CLEAR — version-only USDSOQ
+    COutPoint v7op = SeedV7Coin(v7Val, 0x00);          // byte CLEAR — version-only USDJOT
     CScript v7Dest = MakeV7Spk(coinbasePkBytes);       // a v7 holding (send to self)
 
     CMutableTransaction send = BuildV7ToV7Send(v7op, v7Val, coinbaseTxns[0], v7Dest);
@@ -471,33 +471,33 @@ BOOST_AUTO_TEST_CASE(v7_to_v7_send_conserves)
     CBlock B = CreateAndProcessBlock(txns, coinbaseSpk);
 
     BOOST_CHECK_MESSAGE(chainActive.Tip()->GetBlockHash() == B.GetHash(),
-        "a v7→v7 USDSOQ send (USDSOQ in==out, fee in JOT) must connect — the v7 input must be "
-        "counted USDSOQ-in by version (byte=0); if it's rejected, input classification ignores v7");
+        "a v7→v7 USDJOT send (USDJOT in==out, fee in JOT) must connect — the v7 input must be "
+        "counted USDJOT-in by version (byte=0); if it's rejected, input classification ignores v7");
 }
 
 // ---------------------------------------------------------------------------
-// Mirror: a v7 USDSOQ input → v1 JOT output (no USDSOQ out) is converting USDSOQ to JOT
-// and MUST be rejected by conservation (nUSDSOQIn>0 != nUSDSOQOut=0). The v7 input's
+// Mirror: a v7 USDJOT input → v1 JOT output (no USDJOT out) is converting USDJOT to JOT
+// and MUST be rejected by conservation (nUSDJOTIn>0 != nUSDJOTOut=0). The v7 input's
 // legacy byte is CLEAR, so a pass here would mean v7 inputs aren't classified by version.
 // ---------------------------------------------------------------------------
-BOOST_AUTO_TEST_CASE(v7_input_to_soq_output_rejected)
+BOOST_AUTO_TEST_CASE(v7_input_to_jot_output_rejected)
 {
     const CAmount v7Val = 5 * COIN;
     COutPoint v7op = SeedV7Coin(v7Val, 0x00);
-    CScript soqDest; soqDest << OP_1 << std::vector<unsigned char>(32, 0x44);  // v1 JOT
+    CScript jotDest; jotDest << OP_1 << std::vector<unsigned char>(32, 0x44);  // v1 JOT
 
-    CMutableTransaction bad = BuildV7ToSoq(v7op, v7Val, soqDest);
+    CMutableTransaction bad = BuildV7ToJot(v7op, v7Val, jotDest);
     std::vector<CMutableTransaction> txns{bad};
     CBlock B = CreateAndProcessBlock(txns, coinbaseSpk);
 
     BOOST_CHECK_MESSAGE(chainActive.Tip()->GetBlockHash() != B.GetHash(),
-        "a v7-USDSOQ-input → SOQ-output tx must be rejected by conservation (can't convert "
-        "USDSOQ→JOT); if it connects, the v7 input isn't classified USDSOQ by version");
+        "a v7-USDJOT-input → JOT-output tx must be rejected by conservation (can't convert "
+        "USDJOT→JOT); if it connects, the v7 input isn't classified USDJOT by version");
 }
 
 // ---------------------------------------------------------------------------
 // BUG-18: a VALIDATION-ONLY dry-run (TestBlockValidity → ConnectBlock fJustCheck)
-// must NOT mutate the global USDSOQ supply accumulator. CreateNewBlock runs this
+// must NOT mutate the global USDJOT supply accumulator. CreateNewBlock runs this
 // on EVERY getblocktemplate poll; the old code leaked the counter each call, so
 // after ~140 polls the supply inflated and the pool mined empty blocks. Here we
 // build a valid v7→v7-send block and TestBlockValidity it many times, asserting
@@ -513,8 +513,8 @@ BOOST_AUTO_TEST_CASE(v7_send_connects_with_prior_minted_supply)
     const CAmount v7Val = 5 * COIN;
     {
         LOCK(cs_main);
-        g_usdsoq_supply.Reset();
-        BOOST_REQUIRE(g_usdsoq_supply.Mint(v7Val)); // simulate the earlier authority mint
+        g_usdjot_supply.Reset();
+        BOOST_REQUIRE(g_usdjot_supply.Mint(v7Val)); // simulate the earlier authority mint
     }
     COutPoint v7op = SeedV7Coin(v7Val, 0x00);
     CScript v7Dest = MakeV7Spk(coinbasePkBytes);
@@ -526,12 +526,12 @@ BOOST_AUTO_TEST_CASE(v7_send_connects_with_prior_minted_supply)
         "must not be rejected by supply accounting (BUG-19)");
     {
         LOCK(cs_main);
-        BOOST_CHECK_EQUAL(g_usdsoq_supply.Outstanding(), v7Val); // transfer is supply-neutral
-        g_usdsoq_supply.Reset();
+        BOOST_CHECK_EQUAL(g_usdjot_supply.Outstanding(), v7Val); // transfer is supply-neutral
+        g_usdjot_supply.Reset();
     }
 }
 
-BOOST_AUTO_TEST_CASE(dryrun_testblockvalidity_does_not_leak_usdsoq_supply)
+BOOST_AUTO_TEST_CASE(dryrun_testblockvalidity_does_not_leak_usdjot_supply)
 {
     const CAmount v7Val = 5 * COIN;
     COutPoint v7op = SeedV7Coin(v7Val, 0x00);
@@ -540,9 +540,9 @@ BOOST_AUTO_TEST_CASE(dryrun_testblockvalidity_does_not_leak_usdsoq_supply)
     CBlock B = BuildSolvedBlock({send}, coinbaseSpk); // solved but NOT connected
 
     LOCK(cs_main);
-    const CAmount mintedBefore = g_usdsoq_supply.TotalMinted();
-    const CAmount burnedBefore = g_usdsoq_supply.TotalBurned();
-    const CAmount outBefore = g_usdsoq_supply.Outstanding();
+    const CAmount mintedBefore = g_usdjot_supply.TotalMinted();
+    const CAmount burnedBefore = g_usdjot_supply.TotalBurned();
+    const CAmount outBefore = g_usdjot_supply.Outstanding();
 
     // Simulate 25 getblocktemplate polls (each is a TestBlockValidity dry-run).
     bool anyValid = false;
@@ -554,16 +554,16 @@ BOOST_AUTO_TEST_CASE(dryrun_testblockvalidity_does_not_leak_usdsoq_supply)
     BOOST_CHECK_MESSAGE(anyValid, "the send block must pass TestBlockValidity at least once "
         "(else this test isn't exercising the supply-delta path)");
 
-    BOOST_CHECK_EQUAL(g_usdsoq_supply.TotalMinted(), mintedBefore);
-    BOOST_CHECK_EQUAL(g_usdsoq_supply.TotalBurned(), burnedBefore);
-    BOOST_CHECK_EQUAL(g_usdsoq_supply.Outstanding(), outBefore);
+    BOOST_CHECK_EQUAL(g_usdjot_supply.TotalMinted(), mintedBefore);
+    BOOST_CHECK_EQUAL(g_usdjot_supply.TotalBurned(), burnedBefore);
+    BOOST_CHECK_EQUAL(g_usdjot_supply.Outstanding(), outBefore);
 }
 
 // ---------------------------------------------------------------------------
 // BUG-20: an AUTHORITY burn must DECREMENT the supply. Before the fix the
 // burned-input count read the coins view AFTER UpdateCoins had already spent
-// the inputs, so nUSDSOQBurned was always 0 and a burn left the supply
-// unchanged (USDSOQ silently un-destroyable). The fix reads the spent prevouts
+// the inputs, so nUSDJOTBurned was always 0 and a burn left the supply
+// unchanged (USDJOT silently un-destroyable). The fix reads the spent prevouts
 // from the block undo. Seed a prior mint of v7Val, burn the whole v7 coin, and
 // assert outstanding drops to 0.
 // ---------------------------------------------------------------------------
@@ -574,8 +574,8 @@ BOOST_AUTO_TEST_CASE(v7_split_send_connects_with_prior_minted_supply)
     const CAmount v7Val = 1000 * COIN;
     {
         LOCK(cs_main);
-        g_usdsoq_supply.Reset();
-        BOOST_REQUIRE(g_usdsoq_supply.Mint(v7Val));
+        g_usdjot_supply.Reset();
+        BOOST_REQUIRE(g_usdjot_supply.Mint(v7Val));
     }
     COutPoint v7op = SeedV7Coin(v7Val, 0x00);
     CScript v7Dest = MakeV7Spk(coinbasePkBytes);
@@ -586,8 +586,8 @@ BOOST_AUTO_TEST_CASE(v7_split_send_connects_with_prior_minted_supply)
         "a v7→(v7+v7) split send (the app's real shape) must connect with prior supply>0");
     {
         LOCK(cs_main);
-        BOOST_CHECK_EQUAL(g_usdsoq_supply.Outstanding(), v7Val);
-        g_usdsoq_supply.Reset();
+        BOOST_CHECK_EQUAL(g_usdjot_supply.Outstanding(), v7Val);
+        g_usdjot_supply.Reset();
     }
 }
 
@@ -596,8 +596,8 @@ BOOST_AUTO_TEST_CASE(v7_authority_burn_decrements_supply)
     const CAmount v7Val = 5 * COIN;
     {
         LOCK(cs_main);
-        g_usdsoq_supply.Reset();
-        BOOST_REQUIRE(g_usdsoq_supply.Mint(v7Val)); // the earlier authority mint
+        g_usdjot_supply.Reset();
+        BOOST_REQUIRE(g_usdjot_supply.Mint(v7Val)); // the earlier authority mint
     }
     COutPoint v7op = SeedV7Coin(v7Val, 0x00);
     CMutableTransaction burn = BuildV7Burn(v7op, v7Val, coinbaseTxns[0]);
@@ -607,15 +607,15 @@ BOOST_AUTO_TEST_CASE(v7_authority_burn_decrements_supply)
         "an authority burn (v7 in, OP_5 marker, no v7 out) must connect");
     {
         LOCK(cs_main);
-        BOOST_CHECK_EQUAL(g_usdsoq_supply.TotalBurned(), v7Val);   // burn was counted
-        BOOST_CHECK_EQUAL(g_usdsoq_supply.Outstanding(), 0);       // supply destroyed
-        g_usdsoq_supply.Reset();
+        BOOST_CHECK_EQUAL(g_usdjot_supply.TotalBurned(), v7Val);   // burn was counted
+        BOOST_CHECK_EQUAL(g_usdjot_supply.Outstanding(), 0);       // supply destroyed
+        g_usdjot_supply.Reset();
     }
 }
 
 // REGRESSION (mempool ≡ consensus, live bug daf9fd85): the mempool must REJECT a v7
-// USDSOQ input signed against the wrong (v1) scriptCode instead of relaying it. Before
-// the fix the ATMP script flags omitted SCRIPT_VERIFY_USDSOQ, so a v7 input was
+// USDJOT input signed against the wrong (v1) scriptCode instead of relaying it. Before
+// the fix the ATMP script flags omitted SCRIPT_VERIFY_USDJOT, so a v7 input was
 // anyone-can-spend at accept time → the mis-signed tx relayed, then stalled every block
 // template (ConnectBlock enforces the flag and rejects it → empty blocks). With the
 // mempool now mirroring ConnectBlock's flags, ATMP catches the bad signature up front.
@@ -643,8 +643,8 @@ BOOST_AUTO_TEST_CASE(mempool_rejects_v7_input_signed_with_wrong_scriptcode)
 }
 
 // REGRESSION BUG-22 (mempool ≡ consensus, same divergence class as BUG-21): the
-// mempool must REJECT a spend of a registry-frozen USDSOQ outpoint. ConnectBlock
-// enforces the freeze registry (bad-txns-spend-frozen-usdsoq), but a frozen-coin
+// mempool must REJECT a spend of a registry-frozen USDJOT outpoint. ConnectBlock
+// enforces the freeze registry (bad-txns-spend-frozen-usdjot), but a frozen-coin
 // spend is script-VALID (freezing does not alter the holding script), so without
 // the ATMP mirror it relays, sits in the mempool, and fails every block template
 // at TestBlockValidity → coinbase-only blocks (the exact empty-block DoS shape of
@@ -669,9 +669,9 @@ BOOST_AUTO_TEST_CASE(mempool_rejects_spend_of_frozen_v7_outpoint)
     bool missingInputs = false;
     bool ok = AcceptToMemoryPool(mempool, state, MakeTransactionRef(spend), false,
                                  &missingInputs, nullptr, false, 0);
-    BOOST_CHECK_MESSAGE(!ok, "mempool must REJECT a spend of a frozen USDSOQ outpoint "
+    BOOST_CHECK_MESSAGE(!ok, "mempool must REJECT a spend of a frozen USDJOT outpoint "
         "(else it relays and stalls every block template at TestBlockValidity)");
-    BOOST_CHECK_EQUAL(state.GetRejectReason(), "bad-txns-spend-frozen-usdsoq");
+    BOOST_CHECK_EQUAL(state.GetRejectReason(), "bad-txns-spend-frozen-usdjot");
     BOOST_CHECK(!mempool.exists(spend.GetHash()));
 
     // Unfreeze → the SAME tx must now be accepted (isolates the freeze guard).
@@ -717,7 +717,7 @@ BOOST_AUTO_TEST_CASE(connectblock_rejects_spend_of_frozen_v7_outpoint)
     CMutableTransaction frozenSpend = BuildV7ToV7Send(v7op, v7Val, coinbaseTxns[0], v7Dest);
     CBlock B = CreateAndProcessBlock({frozenSpend}, coinbaseSpk);
     BOOST_CHECK_MESSAGE(chainActive.Tip()->GetBlockHash() != B.GetHash(),
-        "a block spending a registry-frozen USDSOQ outpoint MUST be rejected at "
+        "a block spending a registry-frozen USDJOT outpoint MUST be rejected at "
         "ConnectBlock (e2n: freeze enforced at consensus, not only mempool)");
     BOOST_CHECK_MESSAGE(chainActive.Tip()->GetBlockHash() == tipBefore,
         "tip must be unchanged after the frozen-spend block is rejected");
@@ -736,16 +736,16 @@ BOOST_AUTO_TEST_CASE(connectblock_rejects_spend_of_frozen_v7_outpoint)
 }
 
 // ---------------------------------------------------------------------------
-// Option B (0r2/e2n): a transparent USDSOQ transfer may spend v7 USDSOQ inputs
+// Option B (0r2/e2n): a transparent USDJOT transfer may spend v7 USDJOT inputs
 // and transparent native-JOT fee inputs, but NOT exotic inputs (e.g. confidential
 // v4). The positive path (v7 + JOT fee connects) is covered by
-// v7_to_v7_send_conserves. Here a CONSERVING tx (USDSOQ in==out) that mixes a v4
+// v7_to_v7_send_conserves. Here a CONSERVING tx (USDJOT in==out) that mixes a v4
 // confidential input into a v7 transfer must be rejected by CheckTxInputs with
-// bad-txns-usdsoq-input-mismatch. Driven through Consensus::CheckTxInputs directly
+// bad-txns-usdjot-input-mismatch. Driven through Consensus::CheckTxInputs directly
 // to isolate the rule from script/policy checks, and to prove it lives in the
 // single chokepoint shared by ConnectBlock and mempool.
 // ---------------------------------------------------------------------------
-BOOST_AUTO_TEST_CASE(checktxinputs_rejects_exotic_input_in_usdsoq_transfer)
+BOOST_AUTO_TEST_CASE(checktxinputs_rejects_exotic_input_in_usdjot_transfer)
 {
     const CAmount v7Val = 5 * COIN;
     COutPoint v7op = SeedV7Coin(v7Val, 0x00);
@@ -754,7 +754,7 @@ BOOST_AUTO_TEST_CASE(checktxinputs_rejects_exotic_input_in_usdsoq_transfer)
     CMutableTransaction tx; tx.nVersion = 2;
     { CTxIn in; in.prevout = v7op; in.nSequence = CTxIn::SEQUENCE_FINAL; tx.vin.push_back(in); }
     { CTxIn in; in.prevout = v4op; in.nSequence = CTxIn::SEQUENCE_FINAL; tx.vin.push_back(in); }
-    // USDSOQ out == in (conserves); the v4 input's value falls to fee.
+    // USDJOT out == in (conserves); the v4 input's value falls to fee.
     { CTxOut o; o.nValue = v7Val; o.scriptPubKey = MakeV7Spk(coinbasePkBytes); tx.vout.push_back(o); }
 
     CValidationState state;
@@ -765,8 +765,8 @@ BOOST_AUTO_TEST_CASE(checktxinputs_rejects_exotic_input_in_usdsoq_transfer)
                                       chainActive.Height() + 1);
     }
     BOOST_CHECK_MESSAGE(!ok,
-        "a conserving USDSOQ transfer that mixes a confidential v4 input must be rejected");
-    BOOST_CHECK_MESSAGE(state.GetRejectReason() == "bad-txns-usdsoq-input-mismatch",
+        "a conserving USDJOT transfer that mixes a confidential v4 input must be rejected");
+    BOOST_CHECK_MESSAGE(state.GetRejectReason() == "bad-txns-usdjot-input-mismatch",
         "reject reason must be Option-B input isolation, got: " + state.GetRejectReason());
 }
 
@@ -775,7 +775,7 @@ BOOST_AUTO_TEST_CASE(checktxinputs_rejects_exotic_input_in_usdsoq_transfer)
 //
 // The forgery is proven: LatticeRangeProofV2 accepts an all-zero witness whose
 // only nonzero field is a public, recomputable Fiat-Shamir seed
-// (test/soquobscura_degenerate_witness_tests.cpp). Every write-up so far has
+// (test/jotprivacy_degenerate_witness_tests.cpp). Every write-up so far has
 // been careful to say the INFLATION consequence was UNPROVEN. These three tests
 // settle it, and the answer is more useful than a yes or a no.
 //

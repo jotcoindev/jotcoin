@@ -178,9 +178,9 @@ void AbsorbScriptVerdicts(DigestBuilder& d)
 
     const unsigned int flagSets[] = {
         SCRIPT_VERIFY_WITNESS,
-        SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_USDSOQ,
-        SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_BTCSOQ,
-        SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_SOQUOBSCURA,
+        SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_USDJOT,
+        SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_BTCJOT,
+        SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_JOTPRIVACY,
         SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_P2WSH_DILITHIUM,
         SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_PAT,
         // The three deployments of witness v11, under which its branch runs.
@@ -476,11 +476,11 @@ void AbsorbOpcodeVerdicts(DigestBuilder& d)
     const OpCase opCases[] = {
         { "checkpatagg_malformed",  OP_CHECKPATAGG,           SCRIPT_VERIFY_PAT,          4,   32 },
         { "checkfoldproof",         OP_CHECKFOLDPROOF,        SCRIPT_VERIFY_LATTICEFOLD,  4, 1280 },
-        { "soquobscura_rangeproof", OP_SOQUOBSCURA_RANGEPROOF, SCRIPT_VERIFY_SOQUOBSCURA, 3,  256 },
-        { "usdsoq_mint",            OP_USDSOQ_MINT,           SCRIPT_VERIFY_USDSOQ,       4,   64 },
-        { "usdsoq_burn",            OP_USDSOQ_BURN,           SCRIPT_VERIFY_USDSOQ,       4,   64 },
-        { "usdsoq_freeze",          OP_USDSOQ_FREEZE,         SCRIPT_VERIFY_USDSOQ,       4,   64 },
-        { "usdsoq_rotate",          OP_USDSOQ_ROTATE,         SCRIPT_VERIFY_USDSOQ,       4,   64 },
+        { "jotprivacy_rangeproof", OP_JOTPRIVACY_RANGEPROOF, SCRIPT_VERIFY_JOTPRIVACY, 3,  256 },
+        { "usdjot_mint",            OP_USDJOT_MINT,           SCRIPT_VERIFY_USDJOT,       4,   64 },
+        { "usdjot_burn",            OP_USDJOT_BURN,           SCRIPT_VERIFY_USDJOT,       4,   64 },
+        { "usdjot_freeze",          OP_USDJOT_FREEZE,         SCRIPT_VERIFY_USDJOT,       4,   64 },
+        { "usdjot_rotate",          OP_USDJOT_ROTATE,         SCRIPT_VERIFY_USDJOT,       4,   64 },
         { "checkdilithiumkeyhash",  OP_CHECKDILITHIUMKEYHASH, SCRIPT_VERIFY_DILITHIUM_KEYHASH, 3, 64 },
     };
 
@@ -611,9 +611,9 @@ BOOST_AUTO_TEST_CASE(consensus_digest_is_pinned)
 {
     const uint256 digest = ComputeConsensusDigest();
 
-    // Pin the Jotcoin genesis, consensus parameters, and script verdicts.
+    // Pin the Jotcoin genesis, consensus parameters, script verdicts, and case labels.
     const std::string expected =
-        "7842641464404da16484e18e97ab436aaf6d507c7804b4872a980a3993beca73";
+        "1fe27641f7334325d5e94b9491a7bf7c506c40cf70a91a64bfe6d2c6099bc2e3";
 
     BOOST_CHECK_MESSAGE(digest.ToString() == expected,
         "consensus digest is " + digest.ToString() + ", expected " + expected +

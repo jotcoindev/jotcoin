@@ -5,7 +5,7 @@
 //
 // This is the standalone C interface to the Lattice-BP++ post-quantum
 // privacy system. Designed for FFI consumption by mobile wallets
-// (SoquShield via dart:ffi) and third-party integrations.
+// (external wallet applications via dart:ffi) and third-party integrations.
 //
 // Architecture: C API → C++ internals (commitment, range_proof, ring_signature, stealth_address)
 //
@@ -15,8 +15,8 @@
 // SECURITY NOTES:
 //   - All secret material is cleansed via lbp_secure_free()
 //   - No data-dependent branches in verify paths (constant-time)
-//   - Fiat-Shamir transcript binds to sighash + pubkey_hash (SOQ-A005)
-//   - Randomness expanded via HKDF-SHA256 from 32-byte seed (SOQ-D004)
+//   - Fiat-Shamir transcript binds to sighash + pubkey_hash (A005)
+//   - Randomness expanded via HKDF-SHA256 from 32-byte seed (D004)
 //   - All deserialization validates sizes before access
 //
 
@@ -111,7 +111,7 @@ void lbp_secure_free(void* ptr, size_t len);
  *
  * C = value * A + randomness * S  (Ring-LWE Pedersen)
  *
- * @param value           The amount to commit to (SOQ satoshis or USDSOQ cents)
+ * @param value           The amount to commit to (JOT satoshis or USDJOT cents)
  * @param randomness      Blinding factor (from lbp_sample_randomness)
  * @param rand_len        Length of randomness buffer (must be >= LBP_VIEW_KEY_SIZE)
  * @param commitment_out  Output buffer (must be >= LBP_COMMITMENT_SIZE)
@@ -149,7 +149,7 @@ int lbp_commit_verify(
  *
  * Proves that the committed value is in [0, 2^64) without revealing
  * the value. Uses Fiat-Shamir with sighash + pubkey_hash binding
- * (SOQ-A005 audit hardening).
+ * (A005 audit hardening).
  *
  * @param value          The value to prove range for
  * @param randomness     Blinding factor used in commitment
@@ -359,7 +359,7 @@ int lbp_derive_public_keys(
 /**
  * Sample secure randomness for commitment blinding factors.
  *
- * Uses CSPRNG with HKDF-SHA256 expansion (SOQ-D004 compliant).
+ * Uses CSPRNG with HKDF-SHA256 expansion (D004 compliant).
  * The output is a serialized RingElement suitable for use as
  * a blinding factor in lbp_commit().
  *

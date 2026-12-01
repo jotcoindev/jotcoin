@@ -1027,9 +1027,9 @@ UniValue gettxout(const JSONRPCRequest& request)
     ret.pushKV("version", coins.nVersion);
     ret.pushKV("coinbase", coins.fCoinBase);
 
-    // Phase 4: asset type follows the witness version (IsUSDSOQ ⟺ v7), not the
-    // removed nAssetType byte. Returns 1 for USDSOQ, 0 for native JOT.
-    ret.pushKV("assettype", coins.vout[n].IsUSDSOQ() ? 1 : 0);
+    // Phase 4: asset type follows the witness version (IsUSDJOT ⟺ v7), not the
+    // removed nAssetType byte. Returns 1 for USDJOT, 0 for native JOT.
+    ret.pushKV("assettype", coins.vout[n].IsUSDJOT() ? 1 : 0);
 
     return ret;
 }
@@ -1235,9 +1235,9 @@ UniValue getblockchaininfo(const JSONRPCRequest& request)
     // Jotcoin BIP9 deployments — only features that use actual miner signaling.
     // Genesis features (csv, segwit, checkpatagg, latticefold) are ALWAYS_ACTIVE
     // and are NOT shown here since they never went through BIP9 signaling.
-    // SOQ-I002: DEPLOYMENT_CHECKBATCHSIG removed entirely (dead code).
-    BIP9SoftForkDescPushBack(bip9_softforks, "latticebp", consensusParams, Consensus::DEPLOYMENT_SOQUOBSCURA);
-    BIP9SoftForkDescPushBack(bip9_softforks, "usdsoq", consensusParams, Consensus::DEPLOYMENT_USDSOQ);
+    // I002: DEPLOYMENT_CHECKBATCHSIG removed entirely (dead code).
+    BIP9SoftForkDescPushBack(bip9_softforks, "latticebp", consensusParams, Consensus::DEPLOYMENT_JOTPRIVACY);
+    BIP9SoftForkDescPushBack(bip9_softforks, "usdjot", consensusParams, Consensus::DEPLOYMENT_USDJOT);
     BIP9SoftForkDescPushBack(bip9_softforks, "ctv", consensusParams, Consensus::DEPLOYMENT_CTV);
     BIP9SoftForkDescPushBack(bip9_softforks, "apo", consensusParams, Consensus::DEPLOYMENT_APO);
     BIP9SoftForkDescPushBack(bip9_softforks, "csfs", consensusParams, Consensus::DEPLOYMENT_CSFS);
@@ -1602,7 +1602,7 @@ static UniValue getblockstats(const JSONRPCRequest& request)
         throw std::runtime_error(
             "getblockstats hash ( stats )\n"
             "\nCompute per block statistics for a given window. All amounts are in koinus.\n"
-            "Fee statistics count native JOT only: USDSOQ and BTCSOQ outputs are conserved\n"
+            "Fee statistics count native JOT only: USDJOT and BTCJOT outputs are conserved\n"
             "or minted per asset by consensus and are never a fee. The other amount statistics\n"
             "(total_out, minoutamount, maxoutamount, dustouts) sum every output regardless of asset.\n"
             "It won't work for some heights with pruning.\n"
@@ -1722,12 +1722,12 @@ static UniValue getblockstats(const JSONRPCRequest& request)
         outputs += tx->vout.size();
 
         CAmount tx_total_out = 0;
-        CAmount tx_soq_out = 0;
+        CAmount tx_jot_out = 0;
         if (loop_outputs) {
             for (const CTxOut& out : tx->vout) {
                 tx_total_out += out.nValue;
                 if (out.IsNativeJOT()) {
-                    tx_soq_out += out.nValue;
+                    tx_jot_out += out.nValue;
                 }
                 utxo_size_inc += GetSerializeSize(out, SER_NETWORK, PROTOCOL_VERSION) + PER_UTXO_OVERHEAD;
                 if (do_duststats) {
@@ -1779,24 +1779,24 @@ static UniValue getblockstats(const JSONRPCRequest& request)
         }
 
         if (loop_inputs) {
-            CAmount tx_soq_in = 0;
+            CAmount tx_jot_in = 0;
             const auto& txundo = blockUndo.vtxundo.at(i - 1);
             for (const CTxInUndo& coin : txundo.vprevout) {
                 const CTxOut& prevoutput = coin.txout;
 
                 if (prevoutput.IsNativeJOT()) {
-                    tx_soq_in += prevoutput.nValue;
+                    tx_jot_in += prevoutput.nValue;
                 }
                 utxo_size_inc -= GetSerializeSize(prevoutput, SER_NETWORK, PROTOCOL_VERSION) + PER_UTXO_OVERHEAD;
             }
 
             // The fee is JOT in minus JOT out, as ConnectBlock computes it.
-            // USDSOQ (v7, v10) and BTCSOQ (v8) are conserved per asset, and an
+            // USDJOT (v7, v10) and BTCJOT (v8) are conserved per asset, and an
             // authority transaction mints or burns them with no JOT
             // counterpart, so a sum over every output is not a JOT quantity:
             // a mint made this difference negative and the assertion that
             // used to sit here aborted the daemon.
-            const CAmount txfee = tx_soq_in - tx_soq_out;
+            const CAmount txfee = tx_jot_in - tx_jot_out;
             if (!MoneyRange(txfee)) {
                 throw JSONRPCError(RPC_INTERNAL_ERROR,
                     strprintf("Fee out of range for transaction %s in block %s",

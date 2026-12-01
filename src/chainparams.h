@@ -142,8 +142,8 @@ void UpdateRegtestBIP9Parameters(Consensus::DeploymentPos d, int64_t nStartTime,
  * nActivationHeight set: DeploymentActiveAtHeight() consults nActivationHeight
  * ONLY, and never nStartTime/nTimeout (consensus/params.h, bead p96 Option D).
  * Every Jotcoin deployment is height-gated, so the BIP9 lever cannot activate
- * any of them — which left the SoquObscura-gated reject paths untestable, and
- * therefore untested. That is precisely the gap that let SOQ-ARCH-004 sit dead
+ * any of them — which left the JotPrivacy-gated reject paths untestable, and
+ * therefore untested. That is precisely the gap that let ARCH-004 sit dead
  * through a 597/597 green suite (beads don9, n1vf, r0vn).
  *
  * Regtest only, and it mutates the regtest singleton, so a test that flips a

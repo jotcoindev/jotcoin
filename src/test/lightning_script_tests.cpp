@@ -2,7 +2,7 @@
 // Distributed under the MIT software license.
 //
 // lightning_script_tests.cpp
-// [TV] test vectors for the eLTOO Lightning spec (SOQ_LIGHTNING_PROTOCOL_SPEC.md).
+// [TV] test vectors for the eLTOO Lightning spec (the upstream eLtoo specification).
 // Companion reference: STAGENET_TEST_VECTORS.md.
 //
 // Modeled on covenant_tests.cpp. The consensus PRIMITIVES (CTV correctness, the
@@ -188,7 +188,7 @@ BOOST_AUTO_TEST_CASE(ctv_htlc_resolution_commits_outputs)
                         "tampered resolution output must break CTV");
 }
 
-// ------------- §1.3 UPDATE-branch APO CHECKSIG — ACCEPTED post Phase-0 (SOQ-COV-009)
+// ------------- §1.3 UPDATE-branch APO CHECKSIG — ACCEPTED post Phase-0 (COV-009)
 //
 // After the Phase-0 patch: CheckSig no longer rejects SIGHASH_ANYPREVOUT (0x41).
 // The old rejection (pre-patch) was tested by eltoo_update_apo_rejected_prepatch;
@@ -261,7 +261,7 @@ BOOST_AUTO_TEST_CASE(eltoo_update_apo_accepted_postpatch)
     TransactionSignatureChecker checker(&ctx, 0, updateOut.nValue);
     bool accepted = checker.CheckSig(sig, pkBytes, updateScript, SIGVERSION_WITNESS_V0);
     BOOST_CHECK_MESSAGE(accepted,
-                        "APO-signed update TX ACCEPTED by CheckSig (Phase-0 SOQ-COV-009 active)");
+                        "APO-signed update TX ACCEPTED by CheckSig (Phase-0 COV-009 active)");
 }
 
 // =====================================================
@@ -579,7 +579,7 @@ BOOST_AUTO_TEST_CASE(funding_2of2_signed_spend)
 // ============================================================================
 // B1 vector dump — deterministic sighash vectors for the SDK (channel.ts).
 // Run:  src/test/test_jotcoin --run_test=lightning_script_tests/b1_dump_vectors --log_level=message
-// Copy the VECTOR_BEGIN…VECTOR_END block and paste into soq-lightning-sdk/test/vector.test.mjs.
+// Copy the VECTOR_BEGIN…VECTOR_END block and paste into external Lightning SDK/test/vector.test.mjs.
 // ============================================================================
 BOOST_AUTO_TEST_CASE(b1_dump_vectors)
 {
@@ -664,7 +664,7 @@ BOOST_AUTO_TEST_CASE(b1_dump_vectors)
 // spec §2.2 "plain SIGHASH_ALL") and htlc.ts `htlcScript()` byte-equality.
 //
 // Run:  src/test/test_jotcoin --run_test=lightning_script_tests/sighashall_dump_vectors --log_level=message
-// Copy the VECTOR block to soq-lightning-sdk/test/vector_sighashall.test.mjs.
+// Copy the VECTOR block to external Lightning SDK/test/vector_sighashall.test.mjs.
 // ============================================================================
 BOOST_AUTO_TEST_CASE(sighashall_dump_vectors)
 {

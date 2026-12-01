@@ -2,10 +2,10 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-// SOQ-AUD2-002: USDSOQ Stablecoin Consensus Layer — Implementation
-// See consensus/usdsoq.h for design documentation.
+// AUD2-002: USDJOT Stablecoin Consensus Layer — Implementation
+// See consensus/usdjot.h for design documentation.
 
-#include "consensus/usdsoq.h"
+#include "consensus/usdjot.h"
 #include "amount.h"
 #include "crypto/sha256.h"
 extern "C" {
@@ -17,10 +17,10 @@ extern "C" {
 #include <limits>
 
 // =========================================================================
-// CUSDSOQSupply — Checked arithmetic supply counter
+// CUSDJOTSupply — Checked arithmetic supply counter
 // =========================================================================
 
-bool CUSDSOQSupply::Mint(CAmount amount)
+bool CUSDJOTSupply::Mint(CAmount amount)
 {
     // SECURITY: Reject non-positive mint amounts
     if (amount <= 0) return false;
@@ -40,7 +40,7 @@ bool CUSDSOQSupply::Mint(CAmount amount)
     return true;
 }
 
-bool CUSDSOQSupply::Burn(CAmount amount)
+bool CUSDJOTSupply::Burn(CAmount amount)
 {
     // SECURITY: Reject non-positive burn amounts
     if (amount <= 0) return false;
@@ -59,7 +59,7 @@ bool CUSDSOQSupply::Burn(CAmount amount)
     return true;
 }
 
-bool CUSDSOQSupply::CheckInvariant() const
+bool CUSDJOTSupply::CheckInvariant() const
 {
     // Both counters must be non-negative
     if (total_minted < 0 || total_burned < 0) return false;
@@ -78,7 +78,7 @@ bool CUSDSOQSupply::CheckInvariant() const
     return true;
 }
 
-bool CUSDSOQSupply::UndoMint(CAmount amount)
+bool CUSDJOTSupply::UndoMint(CAmount amount)
 {
     // SECURITY: Reject non-positive amounts
     if (amount <= 0) return false;
@@ -98,7 +98,7 @@ bool CUSDSOQSupply::UndoMint(CAmount amount)
     return true;
 }
 
-bool CUSDSOQSupply::UndoBurn(CAmount amount)
+bool CUSDJOTSupply::UndoBurn(CAmount amount)
 {
     // SECURITY: Reject non-positive amounts
     if (amount <= 0) return false;
@@ -119,16 +119,16 @@ bool CUSDSOQSupply::UndoBurn(CAmount amount)
 }
 
 // =========================================================================
-// CUSDSOQAuthority — M-of-N Dilithium key management
+// CUSDJOTAuthority — M-of-N Dilithium key management
 // =========================================================================
 
-bool CUSDSOQAuthority::Initialize(
+bool CUSDJOTAuthority::Initialize(
     const std::vector<std::vector<uint8_t>>& keys, uint32_t m)
 {
     // Validate threshold bounds
     if (keys.empty()) return false;
-    if (keys.size() > USDSOQ_MAX_AUTHORITY_KEYS) return false;
-    if (m < USDSOQ_MIN_THRESHOLD) return false;
+    if (keys.size() > USDJOT_MAX_AUTHORITY_KEYS) return false;
+    if (m < USDJOT_MIN_THRESHOLD) return false;
     if (m > keys.size()) return false;
 
     // Validate all keys are correct size (ML-DSA-44 = 1312 bytes)
@@ -149,7 +149,7 @@ bool CUSDSOQAuthority::Initialize(
     return true;
 }
 
-bool CUSDSOQAuthority::VerifyAuthoritySignatures(
+bool CUSDJOTAuthority::VerifyAuthoritySignatures(
     const std::vector<uint8_t>& msg,
     const std::vector<std::vector<uint8_t>>& sigs) const
 {
@@ -194,14 +194,14 @@ bool CUSDSOQAuthority::VerifyAuthoritySignatures(
     return valid_count >= threshold;
 }
 
-bool CUSDSOQAuthority::RotateKeys(
+bool CUSDJOTAuthority::RotateKeys(
     const std::vector<std::vector<uint8_t>>& new_keys,
     uint32_t new_threshold)
 {
     // Validate the new key set using the same rules as Initialize
     if (new_keys.empty()) return false;
-    if (new_keys.size() > USDSOQ_MAX_AUTHORITY_KEYS) return false;
-    if (new_threshold < USDSOQ_MIN_THRESHOLD) return false;
+    if (new_keys.size() > USDJOT_MAX_AUTHORITY_KEYS) return false;
+    if (new_threshold < USDJOT_MIN_THRESHOLD) return false;
     if (new_threshold > new_keys.size()) return false;
 
     // Validate all new keys are correct size
@@ -217,7 +217,7 @@ bool CUSDSOQAuthority::RotateKeys(
     }
 
     // Note: Authorization (M-of-N signature verification on the rotation
-    // message) is performed by the OP_USDSOQ_ROTATE handler in EvalScript,
+    // message) is performed by the OP_USDJOT_ROTATE handler in EvalScript,
     // not here. This method only updates the state after authorization
     // has been verified.
     authority_keys = new_keys;
@@ -226,7 +226,7 @@ bool CUSDSOQAuthority::RotateKeys(
 }
 
 // =========================================================================
-// SOQ-I005: Witness stack extraction helpers for ConnectBlock verification
+// I005: Witness stack extraction helpers for ConnectBlock verification
 //
 // Extended witness layout (authority data appended to fee input's standard witness):
 //   [0] payout_sig+hashtype (2421 bytes — standard Dilithium)
@@ -237,7 +237,7 @@ bool CUSDSOQAuthority::RotateKeys(
 //   [N] authority_set        (N, bitvector, pk0, pk1, ...)
 // =========================================================================
 
-uint8_t GetUSDSOQWitnessTag(const std::vector<std::vector<uint8_t>>& witnessStack)
+uint8_t GetUSDJOTWitnessTag(const std::vector<std::vector<uint8_t>>& witnessStack)
 {
     // Authority tag is at index 2 (after payout sig + payout pk)
     if (witnessStack.size() < 3 || witnessStack[2].empty())
@@ -245,7 +245,7 @@ uint8_t GetUSDSOQWitnessTag(const std::vector<std::vector<uint8_t>>& witnessStac
     return witnessStack[2][0];
 }
 
-std::vector<std::vector<uint8_t>> ExtractUSDSOQWitnessSignatures(
+std::vector<std::vector<uint8_t>> ExtractUSDJOTWitnessSignatures(
     const std::vector<std::vector<uint8_t>>& witnessStack)
 {
     std::vector<std::vector<uint8_t>> sigs;
@@ -274,7 +274,7 @@ uint256 ComputeAuthorityKeyHash(const std::vector<std::vector<uint8_t>>& keys)
 }
 
 // =========================================================================
-// SOQ-FREEZE: Parse freeze/unfreeze op from authority OP_RETURN
+// FREEZE: Parse freeze/unfreeze op from authority OP_RETURN
 //
 // Expected OP_RETURN script layout:
 //   OP_RETURN <"FREEZE"> <freeze_payload>
@@ -288,7 +288,7 @@ uint256 ComputeAuthorityKeyHash(const std::vector<std::vector<uint8_t>>& keys)
 #include "primitives/transaction.h"
 #include "script/script.h"
 
-bool ParseUSDSOQFreezeOp(const CTransaction& tx, uint8_t& op, COutPoint& target)
+bool ParseUSDJOTFreezeOp(const CTransaction& tx, uint8_t& op, COutPoint& target)
 {
     static const std::vector<uint8_t> FREEZE_TAG = {'F','R','E','E','Z','E'};
 

@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Soqucoin Labs Inc.
 // Distributed under the MIT software license.
 //
-// usdsoq_reorg_tests.cpp — SOQ-I012. Disconnecting the BOOTSTRAP authority
+// usdjot_reorg_tests.cpp — I012. Disconnecting the BOOTSTRAP authority
 // transaction must return the tracked authority outpoint to NULL.
 //
 // THE DEFECT
 // ──────────
-// ConnectBlock's bootstrap path sets g_usdsoq_authority_outpoint and writes it
+// ConnectBlock's bootstrap path sets g_usdjot_authority_outpoint and writes it
 // through to LevelDB. DisconnectBlock's reversal only knew how to revert to a
 // PRIOR marker input, so when the disconnected tx was the bootstrap — which by
 // definition spends no prior authority outpoint — the loop found nothing and
@@ -14,24 +14,24 @@
 // that now exists on no chain.
 //
 // ConnectBlock then sees a NON-null tracked outpoint, finds no input spending
-// it, and rejects the replacement block with bad-usdsoq-authority-outpoint. The
+// it, and rejects the replacement block with bad-usdjot-authority-outpoint. The
 // node forks itself off the network, and because the tracker is persisted a
 // restart does not clear it — recovery is -reindex.
 //
 // WHY IT MATTERS AND WHEN
 // ───────────────────────
-// Dormant today: v5 outputs cannot be created before activation (SOQ-I009), so
-// no authority tx can exist on mainnet. It becomes live the day USDSOQ
+// Dormant today: v5 outputs cannot be created before activation (I009), so
+// no authority tx can exist on mainnet. It becomes live the day USDJOT
 // activates, because the FIRST authority tx after activation is a bootstrap and
-// a one-block reorg is entirely routine. SOQ-I008 sharpened it: the old
+// a one-block reorg is entirely routine. I008 sharpened it: the old
 // hardcoded 54300 meant a fresh mainnet skipped the outpoint-chain rule for its
 // first 54,300 blocks, which accidentally cushioned this. Enforcement now runs
 // from height 0.
 //
 // HOW IT SURVIVED
 // ───────────────
-// It was FOUND. The BTCSOQ 2D review hit the identical gap, fixed the BTCSOQ
-// side, and recorded the USDSOQ side in a code comment reading "the USDSOQ
+// It was FOUND. The BTCJOT 2D review hit the identical gap, fixed the BTCJOT
+// side, and recorded the USDJOT side in a code comment reading "the USDJOT
 // reversal inherits this gap". A known defect written as prose, in a comment on
 // a different subsystem, with no bead and no test. It stayed unfixed.
 //
@@ -39,15 +39,15 @@
 // same thing again.
 
 #include "chainparams.h"
-#include "consensus/usdsoq.h"
+#include "consensus/usdjot.h"
 #include "consensus/validation.h"
 #include "test/dilithium_chain_setup.h"
 #include "validation.h"
 
 #include <boost/test/unit_test.hpp>
 
-struct UsdsoqReorgSetup : public DilithiumChainSetup {
-    UsdsoqTestAuthority auth;
+struct UsdjotReorgSetup : public DilithiumChainSetup {
+    UsdjotTestAuthority auth;
 
     //! A BOOTSTRAP authority tx: it carries the OP_5 marker but spends no prior
     //! authority outpoint, because none exists yet. Input 0 carries the M-of-N
@@ -89,7 +89,7 @@ struct UsdsoqReorgSetup : public DilithiumChainSetup {
     }
 };
 
-BOOST_FIXTURE_TEST_SUITE(usdsoq_reorg_tests, UsdsoqReorgSetup)
+BOOST_FIXTURE_TEST_SUITE(usdjot_reorg_tests, UsdjotReorgSetup)
 
 // ---------------------------------------------------------------------------
 // The defect itself, at the level of the tracked global.
@@ -98,7 +98,7 @@ BOOST_AUTO_TEST_CASE(disconnecting_the_bootstrap_returns_the_outpoint_to_null)
 {
     {
         LOCK(cs_main);
-        BOOST_REQUIRE_MESSAGE(g_usdsoq_authority_outpoint.IsNull(),
+        BOOST_REQUIRE_MESSAGE(g_usdjot_authority_outpoint.IsNull(),
             "fixture must start with no tracked authority outpoint");
     }
 
@@ -109,9 +109,9 @@ BOOST_AUTO_TEST_CASE(disconnecting_the_bootstrap_returns_the_outpoint_to_null)
 
     {
         LOCK(cs_main);
-        BOOST_REQUIRE_MESSAGE(!g_usdsoq_authority_outpoint.IsNull(),
+        BOOST_REQUIRE_MESSAGE(!g_usdjot_authority_outpoint.IsNull(),
             "ConnectBlock must have advanced the tracker to the new marker");
-        BOOST_CHECK_EQUAL(g_usdsoq_authority_outpoint.hash.ToString(),
+        BOOST_CHECK_EQUAL(g_usdjot_authority_outpoint.hash.ToString(),
                           boot.GetHash().ToString());
     }
 
@@ -119,11 +119,11 @@ BOOST_AUTO_TEST_CASE(disconnecting_the_bootstrap_returns_the_outpoint_to_null)
     BOOST_REQUIRE(chainActive.Tip()->GetBlockHash() != b.GetHash());
 
     LOCK(cs_main);
-    BOOST_CHECK_MESSAGE(g_usdsoq_authority_outpoint.IsNull(),
-        "SOQ-I012: after disconnecting the BOOTSTRAP authority tx the tracked "
+    BOOST_CHECK_MESSAGE(g_usdjot_authority_outpoint.IsNull(),
+        "I012: after disconnecting the BOOTSTRAP authority tx the tracked "
         "outpoint must be NULL. Leaving it pointing at the disconnected block's "
         "marker means ConnectBlock will reject the replacement block with "
-        "bad-usdsoq-authority-outpoint and the node forks itself off the network");
+        "bad-usdjot-authority-outpoint and the node forks itself off the network");
 }
 
 // ---------------------------------------------------------------------------
@@ -144,9 +144,9 @@ BOOST_AUTO_TEST_CASE(a_replacement_bootstrap_is_accepted_after_the_reorg)
     // a resubmission of the one that was just disconnected.
     CMutableTransaction boot2 = BuildBootstrapAuthorityTx(coinbaseTxns[1]);
     BOOST_CHECK_MESSAGE(RejectReasonFor({boot2}).empty(),
-        "SOQ-I012: a replacement bootstrap authority tx must be acceptable after "
+        "I012: a replacement bootstrap authority tx must be acceptable after "
         "the first one was reorged out. If this returns "
-        "bad-usdsoq-authority-outpoint, the node is wedged against a phantom "
+        "bad-usdjot-authority-outpoint, the node is wedged against a phantom "
         "outpoint and only -reindex recovers it");
 }
 
@@ -185,25 +185,25 @@ BOOST_AUTO_TEST_CASE(disconnecting_a_chained_authority_tx_restores_the_prior_mar
     ReorgOut(b2);
 
     LOCK(cs_main);
-    BOOST_CHECK_MESSAGE(g_usdsoq_authority_outpoint == bootMarker,
+    BOOST_CHECK_MESSAGE(g_usdjot_authority_outpoint == bootMarker,
         "disconnecting a CHAINED authority tx must restore the PRIOR marker, not "
         "null the tracker. Nulling here would send a live chain back to the "
         "bootstrap path and orphan the real authority UTXO");
 }
 
 // ---------------------------------------------------------------------------
-// SOQ-I014. VerifyDB runs at EVERY startup (DEFAULT_CHECKLEVEL=3,
+// I014. VerifyDB runs at EVERY startup (DEFAULT_CHECKLEVEL=3,
 // DEFAULT_CHECKBLOCKS=6) and calls DisconnectBlock on the last N blocks against
 // a SCRATCH coins view, passing pfClean. Only level 4 reconnects, so at the
 // default the blocks are never re-applied.
 //
 // The coins changes land in the scratch view and are discarded. The asset
 // reversals do not: they mutate the process globals and write straight to
-// pcoinsdbview. So an ordinary restart rewinds USDSOQ/BTCSOQ supply counters,
+// pcoinsdbview. So an ordinary restart rewinds USDJOT/BTCJOT supply counters,
 // the authority outpoint, the freeze registry and the minted-deposit set by up
 // to six blocks, permanently, and never puts them back.
 //
-// This was seen once already and mis-diagnosed. SOQ-HOTFIX-002 (init.cpp)
+// This was seen once already and mis-diagnosed. HOTFIX-002 (init.cpp)
 // records the June 15 2026 Broadcast VPS crash loop — 360 restarts in three
 // hours — caused by UndoMint failing against a still-zeroed counter. The fix
 // was to load the globals BEFORE VerifyDB so UndoMint would succeed. That
@@ -222,7 +222,7 @@ BOOST_AUTO_TEST_CASE(a_verification_disconnect_must_not_mutate_asset_state)
     COutPoint trackedBefore;
     {
         LOCK(cs_main);
-        trackedBefore = g_usdsoq_authority_outpoint;
+        trackedBefore = g_usdjot_authority_outpoint;
         BOOST_REQUIRE_MESSAGE(!trackedBefore.IsNull(),
             "the authority tracker must be set before this proves anything");
     }
@@ -243,9 +243,9 @@ BOOST_AUTO_TEST_CASE(a_verification_disconnect_must_not_mutate_asset_state)
     }
 
     LOCK(cs_main);
-    BOOST_CHECK_MESSAGE(g_usdsoq_authority_outpoint == trackedBefore,
-        "SOQ-I014: a VERIFICATION disconnect (pfClean != nullptr, scratch coins "
-        "view, never reconnected) rewound the USDSOQ authority tracker. VerifyDB "
+    BOOST_CHECK_MESSAGE(g_usdjot_authority_outpoint == trackedBefore,
+        "I014: a VERIFICATION disconnect (pfClean != nullptr, scratch coins "
+        "view, never reconnected) rewound the USDJOT authority tracker. VerifyDB "
         "does this at every startup for the last 6 blocks, so an ordinary "
         "restart silently desynchronises asset state from the chain. Gate the "
         "asset reversals on pfClean == nullptr");

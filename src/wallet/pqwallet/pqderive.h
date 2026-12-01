@@ -63,7 +63,7 @@ constexpr std::size_t MIN_SEED_BYTES = 32;
  * that path. Retry 0 is byte-identical to the scheme before this rule, so every
  * existing valid key and address is unchanged. The probability of exhausting
  * this bound is 256^-9. Every wallet deriving Jotcoin keys from a seed
- * (SoquShield, its SDK) implements the same rule.
+ * (external wallet applications, its SDK) implements the same rule.
  */
 constexpr uint8_t MAX_DERIVE_RETRIES = 8;
 

@@ -3,7 +3,7 @@
 //
 // dilithium_keyhash_committed_tests.cpp
 // -----------------------------------------------------------------------------
-// COMMITTED-PATH test vectors for OP_CHECKDILITHIUMKEYHASH (0xb6 / SOQ-COV-013).
+// COMMITTED-PATH test vectors for OP_CHECKDILITHIUMKEYHASH (0xb6 / COV-013).
 //
 // WHY THIS FILE EXISTS (read before editing the handler):
 //
@@ -33,7 +33,7 @@
 //
 //   These tests are written against the CORRECTED handler semantics (keyhash at
 //   stacktop(-1), pubkey at -2, sig at -3, pops all 3). The handler was fixed in
-//   the same session that added this file — see SOQ-COV-013 in the registry.
+//   the same session that added this file — see COV-013 in the registry.
 //
 // WHAT THESE COVER THAT THE BARE-EVALSCRIPT TESTS DID NOT:
 //   A) single-key committed round-trip  through real v6 VerifyScript  (SIGHASH_ALL)
@@ -402,7 +402,7 @@ BOOST_AUTO_TEST_CASE(committed_output_tamper_rejected)
 }
 
 // ============================================================================
-// F) DETERMINISTIC CROSS-VECTOR vs soq-lightning-sdk (test/keyhash.test.mjs)
+// F) DETERMINISTIC CROSS-VECTOR vs external Lightning SDK (test/keyhash.test.mjs)
 //    Pins witnessScript assembly + v6 scriptPubKey + APO 0x42 sighash to the SDK.
 //    The message is still computed: the two stagenet blocks of the history list
 //    are verified with it. No other witness version 6 spend can use it (case C).

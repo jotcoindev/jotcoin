@@ -1,5 +1,8 @@
 # Phase 1 · Jotcoin Core v1.0.0 rebranding
 
+> Historical record of the first rebranding phase. The filenames and verification status below describe that phase.
+
+
 The native C++ source and Autotools targets use Jotcoin, JOT and Greek lowercase
 iota (ι, U+03B9). GUI and CLI balances offer ι, mι, µι and jsh. All currency
 display conversions retain the existing integer precision. The project’s five
@@ -13,7 +16,7 @@ window, embedded wallet views, splash, shutdown window and Qt signal paths
 remain in the original implementation. The wallet title is Jotcoin Core —
 Wallet. About identifies Jotcoin Developers and retains upstream attribution
 and the MIT license. The wallet, splash, shutdown, tray and package artwork use the supplied Jotcoin logo. Version is
-1.0.0 and build provenance continues to distinguish a dirty checkout.
+1.0.0.
 
 ## Address and data isolation
 

@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Soqucoin Labs Inc.
 // Distributed under the MIT software license.
 //
-// usdsoq_freeze_rules_tests.cpp — name-pins the freeze rules added in the
-// SOQ-I013/I015 batch.
+// usdjot_freeze_rules_tests.cpp — name-pins the freeze rules added in the
+// I013/I015 batch.
 //
 // These three rejections shipped with a clean stagenet resync from genesis and
 // no unit test. That resync proved they do not FALSELY fire on real history. It
@@ -11,12 +11,12 @@
 // a reject rule is not done until a test drives a failing input through
 // ConnectBlock and observes THAT EXACT REJECT STRING.
 //
-//   bad-usdsoq-freeze-dead-target    freeze naming something that is not a live
-//                                    USDSOQ UTXO. Was fail-open: skipped with a
+//   bad-usdjot-freeze-dead-target    freeze naming something that is not a live
+//                                    USDJOT UTXO. Was fail-open: skipped with a
 //                                    log line, so the issuer believed a coin was
 //                                    frozen when consensus had ignored the op.
-//   bad-usdsoq-freeze-redundant      freeze of an already-frozen outpoint.
-//   bad-usdsoq-unfreeze-redundant    unfreeze of an outpoint that is not frozen.
+//   bad-usdjot-freeze-redundant      freeze of an already-frozen outpoint.
+//   bad-usdjot-unfreeze-redundant    unfreeze of an outpoint that is not frozen.
 //
 // The last two exist because DisconnectBlock inverts freeze ops blindly, with no
 // record of prior state. A redundant FREEZE was a no-op inbound and an UNFREEZE
@@ -25,15 +25,15 @@
 // makes the blind inversion exactly right.
 
 #include "chainparams.h"
-#include "consensus/usdsoq.h"
+#include "consensus/usdjot.h"
 #include "consensus/validation.h"
 #include "test/dilithium_chain_setup.h"
 #include "validation.h"
 
 #include <boost/test/unit_test.hpp>
 
-struct UsdsoqFreezeRulesSetup : public DilithiumChainSetup {
-    UsdsoqTestAuthority auth;
+struct UsdjotFreezeRulesSetup : public DilithiumChainSetup {
+    UsdjotTestAuthority auth;
 
     //! OP_RETURN <"FREEZE"> <37-byte payload: op || txid || vout_le32>
     static CScript FreezeOpReturn(uint8_t op, const COutPoint& target)
@@ -83,11 +83,11 @@ struct UsdsoqFreezeRulesSetup : public DilithiumChainSetup {
     }
 };
 
-BOOST_FIXTURE_TEST_SUITE(usdsoq_freeze_rules_tests, UsdsoqFreezeRulesSetup)
+BOOST_FIXTURE_TEST_SUITE(usdjot_freeze_rules_tests, UsdjotFreezeRulesSetup)
 
 // Reachability control. A freeze of a live v7 UTXO must connect, or every
 // rejection below could be caused by something unrelated to the rule.
-BOOST_AUTO_TEST_CASE(freezing_a_live_usdsoq_utxo_is_accepted)
+BOOST_AUTO_TEST_CASE(freezing_a_live_usdjot_utxo_is_accepted)
 {
     COutPoint v7 = SeedCoin(Spk(OP_7), 5 * COIN, 0xf1);
     CMutableTransaction tx = BuildFreezeTx(coinbaseTxns[0], FREEZE_OP_FREEZE, v7);
@@ -101,7 +101,7 @@ BOOST_AUTO_TEST_CASE(freezing_a_dead_target_is_rejected_by_name)
 {
     COutPoint ghost(uint256S("00000000000000000000000000000000000000000000000000000000deadbeef"), 0);
     CMutableTransaction tx = BuildFreezeTx(coinbaseTxns[0], FREEZE_OP_FREEZE, ghost);
-    BOOST_CHECK_EQUAL(RejectReasonFor({tx}), "bad-usdsoq-freeze-dead-target");
+    BOOST_CHECK_EQUAL(RejectReasonFor({tx}), "bad-usdjot-freeze-dead-target");
 }
 
 // Idempotency, freeze direction. Without this the undo silently lifts a freeze
@@ -117,7 +117,7 @@ BOOST_AUTO_TEST_CASE(refreezing_an_already_frozen_outpoint_is_rejected_by_name)
 
     COutPoint marker(first.GetHash(), 0);
     CMutableTransaction again = BuildFreezeTx(coinbaseTxns[1], FREEZE_OP_FREEZE, v7, &marker);
-    BOOST_CHECK_EQUAL(RejectReasonFor({again}), "bad-usdsoq-freeze-redundant");
+    BOOST_CHECK_EQUAL(RejectReasonFor({again}), "bad-usdjot-freeze-redundant");
 }
 
 // Idempotency, unfreeze direction. Without this the undo silently FREEZES a
@@ -126,7 +126,7 @@ BOOST_AUTO_TEST_CASE(unfreezing_a_non_frozen_outpoint_is_rejected_by_name)
 {
     COutPoint v7 = SeedCoin(Spk(OP_7), 5 * COIN, 0xf3);
     CMutableTransaction tx = BuildFreezeTx(coinbaseTxns[0], FREEZE_OP_UNFREEZE, v7);
-    BOOST_CHECK_EQUAL(RejectReasonFor({tx}), "bad-usdsoq-unfreeze-redundant");
+    BOOST_CHECK_EQUAL(RejectReasonFor({tx}), "bad-usdjot-unfreeze-redundant");
 }
 
 // The round trip must still work: freeze, then unfreeze, then freeze again.

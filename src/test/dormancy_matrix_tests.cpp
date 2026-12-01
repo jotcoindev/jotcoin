@@ -6,7 +6,7 @@
 //
 // WHY THIS FILE EXISTS
 // ────────────────────
-// SOQ-I009 was possible because mainnet's actual consensus configuration had
+// I009 was possible because mainnet's actual consensus configuration had
 // almost no test coverage. Every suite in this tree runs on regtest with every
 // deployment ACTIVE from height 0, so the dormant posture that mainnet actually
 // ships was exercised by nothing. A rule could be wrong in exactly the state
@@ -15,7 +15,7 @@
 //
 // The obvious fix, "run the whole suite a second time with mainnet's deployment
 // table", does not work: most suites deliberately depend on features being
-// active (the covenant tests, both USDSOQ harnesses, the lightning scripts), so
+// active (the covenant tests, both USDJOT harnesses, the lightning scripts), so
 // a mainnet-posture run would emit a wall of expected failures and be ignored
 // within a week. What is wanted is one deterministic signal per deployment.
 //
@@ -83,7 +83,7 @@ struct Row {
     const char* name;
     Posture main;
     //! The witness version this deployment gates, or -1 if it gates no output
-    //! shape. Used to assert the SOQ-I009 reservation invariant.
+    //! shape. Used to assert the I009 reservation invariant.
     int witnessVersion;
 };
 
@@ -99,8 +99,8 @@ const std::vector<Row> MAINNET_TABLE = {
     { Consensus::DEPLOYMENT_SEGWIT,            "SEGWIT",            ACTIVE_FROM_GENESIS, -1 },
     { Consensus::DEPLOYMENT_CHECKPATAGG,       "CHECKPATAGG",       ACTIVE_FROM_GENESIS,  2 },
     { Consensus::DEPLOYMENT_LATTICEFOLD,       "LATTICEFOLD",       DORMANT_BIP9_NEVER,   3 },
-    { Consensus::DEPLOYMENT_SOQUOBSCURA,       "SOQUOBSCURA",       DORMANT_WITHDRAWN,    4 },
-    { Consensus::DEPLOYMENT_USDSOQ,            "USDSOQ",            DORMANT_WITHDRAWN,    5 },
+    { Consensus::DEPLOYMENT_JOTPRIVACY,       "JOTPRIVACY",       DORMANT_WITHDRAWN,    4 },
+    { Consensus::DEPLOYMENT_USDJOT,            "USDJOT",            DORMANT_WITHDRAWN,    5 },
     // The three deployments of witness v11, which runs when any one is active.
     { Consensus::DEPLOYMENT_CTV,               "CTV",               DORMANT_WITHDRAWN,   11 },
     { Consensus::DEPLOYMENT_APO,               "APO",               DORMANT_WITHDRAWN,   11 },
@@ -109,7 +109,7 @@ const std::vector<Row> MAINNET_TABLE = {
     { Consensus::DEPLOYMENT_UTXO_COST,         "UTXO_COST",         DORMANT_WITHDRAWN,   -1 },
     { Consensus::DEPLOYMENT_DILITHIUM_KEYHASH, "DILITHIUM_KEYHASH", DORMANT_WITHDRAWN,   -1 },
     { Consensus::DEPLOYMENT_V6_CONTROLFLOW,    "V6_CONTROLFLOW",    DORMANT_WITHDRAWN,   -1 },
-    { Consensus::DEPLOYMENT_BTCSOQ,            "BTCSOQ",            DORMANT_WITHDRAWN,    8 },
+    { Consensus::DEPLOYMENT_BTCJOT,            "BTCJOT",            DORMANT_WITHDRAWN,    8 },
 };
 
 } // namespace
@@ -245,8 +245,8 @@ BOOST_AUTO_TEST_CASE(withdrawn_deployments_are_also_dead_on_the_bip9_path)
 BOOST_AUTO_TEST_CASE(testnets_run_the_asset_deployments_active)
 {
     const Consensus::DeploymentPos assets[] = {
-        Consensus::DEPLOYMENT_USDSOQ,
-        Consensus::DEPLOYMENT_BTCSOQ,
+        Consensus::DEPLOYMENT_USDJOT,
+        Consensus::DEPLOYMENT_BTCJOT,
         Consensus::DEPLOYMENT_P2WSH_DILITHIUM,
     };
     for (const std::string& net : {CBaseChainParams::TESTNET, CBaseChainParams::REGTEST,

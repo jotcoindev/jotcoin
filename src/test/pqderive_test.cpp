@@ -176,7 +176,7 @@ int main(int argc, char* argv[])
                 return 1;
             }
             std::cout << "   Marker path found at index " << index << ", re-derived past it: PASS ✓" << std::endl;
-            // Cross-implementation vector (SoquShield and its SDK assert the same):
+            // Cross-implementation vector (external wallet applications and its SDK assert the same):
             std::cout << "   vector: seed[i]=0xA5^i, path m/44'/4869972'/0'/0/" << index
                       << ", retry-0 pk[0:8]=" << ToHex(pk0.data(), 8)
                       << ", returned pk[0:8]=" << ToHex(kp->GetPublicKey().data(), 8) << std::endl;

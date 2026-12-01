@@ -47,13 +47,13 @@ specification today and diverge from it at a future activation height.
 | v0, v1 | Yes. Witness is exactly `[sig, pubkey]`; verified by the single-key path (`interpreter.cpp:1906`) | **Yes** | Active from genesis; the base spend forms |
 | v2 (PAT) | No spend can exist. Permanently unfundable (PR #63) | No | Nothing to attest; no v2 output can ever be created |
 | v3 (LatticeFold) | No spend can exist. Retired; never activates on any network; unfundable under the reservation rule | No | Same basis as v2 |
-| v4 (confidential SOQ) | No. Witness carries `[range_proof, pubkey_hash, commitment]`; there is no per-input Dilithium signature over a sighash | No | Wrong payload shape; also unfundable while `SOQUOBSCURA` is dormant, and fails closed if activated (no verifier ships) |
-| v5 (USDSOQ authority marker) | Not per-input. Authority transactions carry M-of-N ML-DSA signatures verified whole-transaction in `ConnectBlock`; they skip `VerifyScript` entirely | No — see the authority-signature note below | Not a per-input tuple; a different verification model |
+| v4 (confidential JOT) | No. Witness carries `[range_proof, pubkey_hash, commitment]`; there is no per-input Dilithium signature over a sighash | No | Wrong payload shape; also unfundable while `JOTPRIVACY` is dormant, and fails closed if activated (no verifier ships) |
+| v5 (USDJOT authority marker) | Not per-input. Authority transactions carry M-of-N ML-DSA signatures verified whole-transaction in `ConnectBlock`; they skip `VerifyScript` entirely | No — see the authority-signature note below | Not a per-input tuple; a different verification model |
 | v6 (P2WSH-Dilithium) | Sometimes. A witnessScript may perform zero, one, or many signature checks (`OP_CHECKDILITHIUMKEYHASH`) at positions the block structure does not expose | No; see the v6 note below | No 1:1 spend-to-tuple mapping exists without re-executing scripts |
-| v7 (USDSOQ holding) | Yes, once `USDSOQ` activates. Falls through to the same single-key path as v1; witness is exactly `[sig, pubkey]` | **Yes, always** (Decision 1 as amended 2026-09-07) | Identical verification to v1; a dormant two-item spend is attested as bytes |
-| v8 (BTCSOQ holding) | Yes, once `BTCSOQ` activates. Same fall-through | **Yes, always** (Decision 1 as amended 2026-09-07) | Same basis as v7 |
-| v9 (BTCSOQ authority marker) | Not per-input. Same whole-transaction M-of-N model as v5 | No — see the authority-signature note below | Same basis as v5 |
-| v10 (confidential USDSOQ) | No. Same payload shape as v4; compound gate; fails closed if activated | No | Same basis as v4 |
+| v7 (USDJOT holding) | Yes, once `USDJOT` activates. Falls through to the same single-key path as v1; witness is exactly `[sig, pubkey]` | **Yes, always** (Decision 1 as amended 2026-09-07) | Identical verification to v1; a dormant two-item spend is attested as bytes |
+| v8 (BTCJOT holding) | Yes, once `BTCJOT` activates. Same fall-through | **Yes, always** (Decision 1 as amended 2026-09-07) | Same basis as v7 |
+| v9 (BTCJOT authority marker) | Not per-input. Same whole-transaction M-of-N model as v5 | No — see the authority-signature note below | Same basis as v5 |
+| v10 (confidential USDJOT) | No. Same payload shape as v4; compound gate; fails closed if activated | No | Same basis as v4 |
 | v11 (key-hash and covenant script) | Sometimes. As for v6, a script may perform zero, one, or many signature checks at positions the block structure does not expose | No | Same basis as v6 |
 | v12–v16 | Unallocated; creatable and anyone-can-spend while unallocated (additive-asset genesis door) | No | No defined tuple |
 
@@ -64,7 +64,7 @@ exactly two items and whose verification is the single-key Dilithium path:
 v0, v1, v7 and v8, **at every height and independent of deployment state**.
 
 Amended 2026-09-07 (additive-asset genesis door). Decision 1 originally had v7
-join at the `USDSOQ` activation height and v8 at the `BTCSOQ` height. That made
+join at the `USDJOT` activation height and v8 at the `BTCJOT` height. That made
 the block commitment a function of activation state: from the activation height
 on, a genesis-binary node and an upgraded node recompute different attestations
 over the same block and reject each other's commitments in both directions — a
@@ -102,7 +102,7 @@ their inputs are known only by executing the script. Including v6 would require
 the attestation to re-execute scripts during commitment computation, which is a
 substantially larger consensus surface and the place where an ordering
 ambiguity would be hardest to detect. v6 witness data is therefore not
-attested and not prunable. If v6 volume becomes material (L2SOQ channel
+attested and not prunable. If v6 volume becomes material (L2JOT channel
 transactions are the expected source), extending the attestation to v6 is
 future work with its own specification, not an amendment to this one.
 
@@ -147,7 +147,7 @@ is easy to overstate:
   malleability allows a third party to choose that encoding for an unconfirmed
   transaction. The attestation remains internally consistent, but downstream
   consumers (auditors recomputing attestations from canonical key material,
-  future L2SOQ references into attestation entries) cannot reproduce it without
+  future L2JOT references into attestation entries) cannot reproduce it without
   knowing which encoding was mined.
 - Committing the stripped form makes the attestation independent of the
   duality at the cost of one normalisation step, which mirrors what

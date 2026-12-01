@@ -2,12 +2,12 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-// BTCSOQ consensus layer — implementation. See consensus/btcsoq.h and
-// design-log/DL-BTCSOQ-CONSENSUS-NATIVE.md. The supply and authority bodies
-// are the audited USDSOQ logic; the MINT payload and minted-outpoint helpers
-// are the Bitcoin-deposit binding that is new to BTCSOQ.
+// BTCJOT consensus layer — implementation. See consensus/btcjot.h and
+// design-log/DL-BTCJOT-CONSENSUS-NATIVE.md. The supply and authority bodies
+// are the audited USDJOT logic; the MINT payload and minted-outpoint helpers
+// are the Bitcoin-deposit binding that is new to BTCJOT.
 
-#include "consensus/btcsoq.h"
+#include "consensus/btcjot.h"
 #include "amount.h"
 #include "crypto/sha256.h"
 #include "primitives/transaction.h"
@@ -20,14 +20,14 @@ extern "C" {
 #include <limits>
 
 // Upper bound on a mint amount: 21,000,000 BTC expressed in satoshis.
-// The sat-to-BTCSOQ-base-unit mapping is 1:1 and fixed here; see the design log.
-static constexpr CAmount BTCSOQ_MAX_SATS = 2100000000000000LL;
+// The sat-to-BTCJOT-base-unit mapping is 1:1 and fixed here; see the design log.
+static constexpr CAmount BTCJOT_MAX_SATS = 2100000000000000LL;
 
 // =========================================================================
-// CBTCSOQSupply — checked arithmetic supply counter (mirrors CUSDSOQSupply)
+// CBTCJOTSupply — checked arithmetic supply counter (mirrors CUSDJOTSupply)
 // =========================================================================
 
-bool CBTCSOQSupply::Mint(CAmount amount)
+bool CBTCJOTSupply::Mint(CAmount amount)
 {
     if (amount <= 0) return false;
     if (amount > std::numeric_limits<CAmount>::max() - total_minted) return false;
@@ -39,7 +39,7 @@ bool CBTCSOQSupply::Mint(CAmount amount)
     return true;
 }
 
-bool CBTCSOQSupply::Burn(CAmount amount)
+bool CBTCJOTSupply::Burn(CAmount amount)
 {
     if (amount <= 0) return false;
     if (amount > std::numeric_limits<CAmount>::max() - total_burned) return false;
@@ -50,7 +50,7 @@ bool CBTCSOQSupply::Burn(CAmount amount)
     return true;
 }
 
-bool CBTCSOQSupply::CheckInvariant() const
+bool CBTCJOTSupply::CheckInvariant() const
 {
     if (total_minted < 0 || total_burned < 0) return false;
     if (total_burned > total_minted) return false;
@@ -61,7 +61,7 @@ bool CBTCSOQSupply::CheckInvariant() const
     return true;
 }
 
-bool CBTCSOQSupply::UndoMint(CAmount amount)
+bool CBTCJOTSupply::UndoMint(CAmount amount)
 {
     if (amount <= 0) return false;
     if (amount > total_minted) return false;
@@ -72,7 +72,7 @@ bool CBTCSOQSupply::UndoMint(CAmount amount)
     return true;
 }
 
-bool CBTCSOQSupply::UndoBurn(CAmount amount)
+bool CBTCJOTSupply::UndoBurn(CAmount amount)
 {
     if (amount <= 0) return false;
     if (amount > total_burned) return false;
@@ -85,15 +85,15 @@ bool CBTCSOQSupply::UndoBurn(CAmount amount)
 }
 
 // =========================================================================
-// CBTCSOQAuthority — M-of-N Dilithium issuer authority (mirrors CUSDSOQAuthority)
+// CBTCJOTAuthority — M-of-N Dilithium issuer authority (mirrors CUSDJOTAuthority)
 // =========================================================================
 
-bool CBTCSOQAuthority::Initialize(
+bool CBTCJOTAuthority::Initialize(
     const std::vector<std::vector<uint8_t>>& keys, uint32_t m)
 {
     if (keys.empty()) return false;
-    if (keys.size() > USDSOQ_MAX_AUTHORITY_KEYS) return false;
-    if (m < USDSOQ_MIN_THRESHOLD) return false;
+    if (keys.size() > USDJOT_MAX_AUTHORITY_KEYS) return false;
+    if (m < USDJOT_MIN_THRESHOLD) return false;
     if (m > keys.size()) return false;
     for (const auto& key : keys) {
         if (key.size() != DILITHIUM_PUBKEY_SIZE) return false;
@@ -108,7 +108,7 @@ bool CBTCSOQAuthority::Initialize(
     return true;
 }
 
-bool CBTCSOQAuthority::VerifyAuthoritySignatures(
+bool CBTCJOTAuthority::VerifyAuthoritySignatures(
     const std::vector<uint8_t>& msg,
     const std::vector<std::vector<uint8_t>>& sigs) const
 {
@@ -140,13 +140,13 @@ bool CBTCSOQAuthority::VerifyAuthoritySignatures(
     return valid_count >= threshold;
 }
 
-bool CBTCSOQAuthority::RotateKeys(
+bool CBTCJOTAuthority::RotateKeys(
     const std::vector<std::vector<uint8_t>>& new_keys,
     uint32_t new_threshold)
 {
     if (new_keys.empty()) return false;
-    if (new_keys.size() > USDSOQ_MAX_AUTHORITY_KEYS) return false;
-    if (new_threshold < USDSOQ_MIN_THRESHOLD) return false;
+    if (new_keys.size() > USDJOT_MAX_AUTHORITY_KEYS) return false;
+    if (new_threshold < USDJOT_MIN_THRESHOLD) return false;
     if (new_threshold > new_keys.size()) return false;
     for (const auto& key : new_keys) {
         if (key.size() != DILITHIUM_PUBKEY_SIZE) return false;
@@ -164,7 +164,7 @@ bool CBTCSOQAuthority::RotateKeys(
 }
 
 // =========================================================================
-// MINT payload helpers — the Bitcoin-deposit binding new to BTCSOQ
+// MINT payload helpers — the Bitcoin-deposit binding new to BTCJOT
 // =========================================================================
 
 static void put_u32_le(std::vector<uint8_t>& v, uint32_t x)
@@ -180,11 +180,11 @@ static void put_u64_le(std::vector<uint8_t>& v, uint64_t x)
     for (int i = 0; i < 8; ++i) v.push_back((uint8_t)((x >> (8 * i)) & 0xff));
 }
 
-std::vector<uint8_t> BuildBTCSOQMintPayload(
+std::vector<uint8_t> BuildBTCJOTMintPayload(
     const uint256& btcTxid, uint32_t btcVout, CAmount sats, const uint256& recipient)
 {
     std::vector<uint8_t> p;
-    p.reserve(BTCSOQ_MINT_PAYLOAD_LEN);
+    p.reserve(BTCJOT_MINT_PAYLOAD_LEN);
     p.insert(p.end(), btcTxid.begin(), btcTxid.end());        // 32
     put_u32_le(p, btcVout);                                   // 4
     put_u64_le(p, (uint64_t)sats);                            // 8
@@ -192,11 +192,11 @@ std::vector<uint8_t> BuildBTCSOQMintPayload(
     return p;
 }
 
-bool ParseBTCSOQMintPayload(
+bool ParseBTCJOTMintPayload(
     const std::vector<uint8_t>& payload,
     uint256& btcTxid, uint32_t& btcVout, CAmount& sats, uint256& recipient)
 {
-    if (payload.size() != BTCSOQ_MINT_PAYLOAD_LEN) return false;
+    if (payload.size() != BTCJOT_MINT_PAYLOAD_LEN) return false;
 
     memcpy(btcTxid.begin(), &payload[0], 32);
 
@@ -208,7 +208,7 @@ bool ParseBTCSOQMintPayload(
     uint64_t s = 0;
     for (int i = 0; i < 8; ++i) s |= ((uint64_t)payload[36 + i]) << (8 * i);
     // Reject amounts that overflow a signed CAmount or exceed the BTC supply.
-    if (s > (uint64_t)BTCSOQ_MAX_SATS) return false;
+    if (s > (uint64_t)BTCJOT_MAX_SATS) return false;
     sats = (CAmount)s;
     if (sats <= 0) return false;
 
@@ -216,27 +216,27 @@ bool ParseBTCSOQMintPayload(
     return true;
 }
 
-std::vector<uint8_t> BuildBTCSOQBurnPayload(
+std::vector<uint8_t> BuildBTCJOTBurnPayload(
     const uint256& releaseScriptHash, CAmount sats)
 {
     std::vector<uint8_t> p;
-    p.reserve(BTCSOQ_BURN_PAYLOAD_LEN);
+    p.reserve(BTCJOT_BURN_PAYLOAD_LEN);
     p.insert(p.end(), releaseScriptHash.begin(), releaseScriptHash.end());  // 32
     put_u64_le(p, (uint64_t)sats);                                          // 8
     return p;
 }
 
-bool ParseBTCSOQBurnPayload(
+bool ParseBTCJOTBurnPayload(
     const std::vector<uint8_t>& payload,
     uint256& releaseScriptHash, CAmount& sats)
 {
-    if (payload.size() != BTCSOQ_BURN_PAYLOAD_LEN) return false;
+    if (payload.size() != BTCJOT_BURN_PAYLOAD_LEN) return false;
 
     memcpy(releaseScriptHash.begin(), &payload[0], 32);
 
     uint64_t s = 0;
     for (int i = 0; i < 8; ++i) s |= ((uint64_t)payload[32 + i]) << (8 * i);
-    if (s > (uint64_t)BTCSOQ_MAX_SATS) return false;
+    if (s > (uint64_t)BTCJOT_MAX_SATS) return false;
     sats = (CAmount)s;
     if (sats <= 0) return false;
     return true;
@@ -250,17 +250,17 @@ bool ParseBTCSOQBurnPayload(
 
 //! Expected payload length (excluding the tag byte) for a recognized op tag,
 //! or 0 if the tag has no wired semantics (0x62 ROTATE, unknown bytes).
-static size_t BTCSOQOpPayloadLen(uint8_t tag)
+static size_t BTCJOTOpPayloadLen(uint8_t tag)
 {
     switch (tag) {
-    case BTCSOQ_OP_MINT:   return BTCSOQ_MINT_PAYLOAD_LEN;
-    case BTCSOQ_OP_BURN:   return BTCSOQ_BURN_PAYLOAD_LEN;
-    case BTCSOQ_OP_FREEZE: return FREEZE_OP_PAYLOAD_LEN;
+    case BTCJOT_OP_MINT:   return BTCJOT_MINT_PAYLOAD_LEN;
+    case BTCJOT_OP_BURN:   return BTCJOT_BURN_PAYLOAD_LEN;
+    case BTCJOT_OP_FREEZE: return FREEZE_OP_PAYLOAD_LEN;
     default:               return 0;
     }
 }
 
-bool ParseBTCSOQAuthorityOp(
+bool ParseBTCJOTAuthorityOp(
     const CTransaction& tx, uint8_t& tag, std::vector<uint8_t>& payload)
 {
     bool found = false;
@@ -280,17 +280,17 @@ bool ParseBTCSOQAuthorityOp(
         if (!script.GetOp(pc, opcode, push))
             continue;
         if (pc != script.end())
-            continue;  // trailing opcodes/pushes — not a BTCSOQ op
+            continue;  // trailing opcodes/pushes — not a BTCJOT op
 
         if (push.empty())
             continue;
         const uint8_t candidateTag = push[0];
-        const size_t expectedLen = BTCSOQOpPayloadLen(candidateTag);
+        const size_t expectedLen = BTCJOTOpPayloadLen(candidateTag);
         if (expectedLen == 0 || push.size() != 1 + expectedLen)
             continue;
 
         // Single-action invariant: a second well-formed op fails the parse
-        // (mirrors ParseUSDSOQFreezeOp — an ambiguous tx must never be
+        // (mirrors ParseUSDJOTFreezeOp — an ambiguous tx must never be
         // interpreted as either op).
         if (found)
             return false;
@@ -303,14 +303,14 @@ bool ParseBTCSOQAuthorityOp(
     return found;
 }
 
-uint256 ComputeBTCSOQRecipientCommitment(const CScript& scriptPubKey)
+uint256 ComputeBTCJOTRecipientCommitment(const CScript& scriptPubKey)
 {
     uint256 out;
     CSHA256().Write(scriptPubKey.data(), scriptPubKey.size()).Finalize(out.begin());
     return out;
 }
 
-std::vector<uint8_t> BTCSOQMintedOutpointKey(const uint256& btcTxid, uint32_t btcVout)
+std::vector<uint8_t> BTCJOTMintedOutpointKey(const uint256& btcTxid, uint32_t btcVout)
 {
     std::vector<uint8_t> key;
     key.reserve(36);
@@ -320,10 +320,10 @@ std::vector<uint8_t> BTCSOQMintedOutpointKey(const uint256& btcTxid, uint32_t bt
 }
 
 // =========================================================================
-// Witness helpers — same extended layout as USDSOQ
+// Witness helpers — same extended layout as USDJOT
 // =========================================================================
 
-uint8_t GetBTCSOQWitnessTag(const std::vector<std::vector<uint8_t>>& witnessStack)
+uint8_t GetBTCJOTWitnessTag(const std::vector<std::vector<uint8_t>>& witnessStack)
 {
     // The tag item must be EXACTLY one byte. The CheckInputs authority skip
     // requires stack[2].size() == 1, so accepting a longer item here would let
@@ -333,7 +333,7 @@ uint8_t GetBTCSOQWitnessTag(const std::vector<std::vector<uint8_t>>& witnessStac
     return witnessStack[2][0];
 }
 
-std::vector<std::vector<uint8_t>> ExtractBTCSOQWitnessSignatures(
+std::vector<std::vector<uint8_t>> ExtractBTCJOTWitnessSignatures(
     const std::vector<std::vector<uint8_t>>& witnessStack)
 {
     std::vector<std::vector<uint8_t>> sigs;

@@ -1,55 +1,55 @@
 // Copyright (c) 2026 Soqucoin Labs Inc.
 // Distributed under the MIT software license.
 //
-// usdsoq_commit_discipline_tests.cpp — SOQ-I013. USDSOQ side effects must not
+// usdjot_commit_discipline_tests.cpp — I013. USDJOT side effects must not
 // be persisted before the block is known to be valid.
 //
 // THE DEFECT
 // ──────────
 // ConnectBlock queues per-input script checks during its FIRST pass and only
-// collects the verdict at `control.Wait()`, near the very end. The USDSOQ
+// collects the verdict at `control.Wait()`, near the very end. The USDJOT
 // enforcement block runs in between, and it writes straight through:
 //
 //     authority outpoint   -> global + LevelDB   (before the barrier)
 //     frozen outpoint set  -> LevelDB            (before the barrier)
 //     supply counters      -> global + LevelDB   (before the barrier)
 //     control.Wait()       <- the script verdict arrives HERE
-//     BTCSOQ minted/supply -> LevelDB            (after the barrier)
+//     BTCJOT minted/supply -> LevelDB            (after the barrier)
 //
 // So a block that is valid right up until a script check fails still mutates
-// USDSOQ state permanently. The UTXO cache is discarded on failure; these
-// writes are not. The node's USDSOQ state then describes a block that is not on
-// any chain — the same divergence class as SOQ-I012, arrived at from the other
+// USDJOT state permanently. The UTXO cache is discarded on failure; these
+// writes are not. The node's USDJOT state then describes a block that is not on
+// any chain — the same divergence class as I012, arrived at from the other
 // direction.
 //
 // The `!fJustCheck` guards on these writes do not help. They protect dry runs
 // (getblocktemplate); this is a REAL connect that fails late.
 //
-// BTCSOQ does not have this bug. Its block carries an explicit "COMMIT
+// BTCJOT does not have this bug. Its block carries an explicit "COMMIT
 // DISCIPLINE (review finding, 2C)" note, collects side effects into
-// btcsoqPending* containers, and commits them in one place after every gate has
+// btcjotPending* containers, and commits them in one place after every gate has
 // passed. The review that produced that discipline did not come back and apply
-// it to USDSOQ — the fourth instance in this codebase of a fix landing on one
+// it to USDJOT — the fourth instance in this codebase of a fix landing on one
 // of two sibling subsystems.
 //
 // REACHABILITY
 // ────────────
-// LIVE TODAY on stagenet, testnet and regtest, where DEPLOYMENT_USDSOQ is
+// LIVE TODAY on stagenet, testnet and regtest, where DEPLOYMENT_USDJOT is
 // active from height 0. Dormant on mainnet until activation (v5 outputs cannot
-// be created before it — SOQ-I009).
+// be created before it — I009).
 //
 // Credit: identified by cold review of main, independently of this sweep.
 
 #include "chainparams.h"
-#include "consensus/usdsoq.h"
+#include "consensus/usdjot.h"
 #include "consensus/validation.h"
 #include "test/dilithium_chain_setup.h"
 #include "validation.h"
 
 #include <boost/test/unit_test.hpp>
 
-struct UsdsoqCommitSetup : public DilithiumChainSetup {
-    UsdsoqTestAuthority auth;
+struct UsdjotCommitSetup : public DilithiumChainSetup {
+    UsdjotTestAuthority auth;
 
     //! A valid BOOTSTRAP authority tx. Advances the tracked authority outpoint.
     CMutableTransaction BuildBootstrapAuthorityTx(const CTransaction& feeCoinbase)
@@ -92,7 +92,7 @@ struct UsdsoqCommitSetup : public DilithiumChainSetup {
     }
 };
 
-BOOST_FIXTURE_TEST_SUITE(usdsoq_commit_discipline_tests, UsdsoqCommitSetup)
+BOOST_FIXTURE_TEST_SUITE(usdjot_commit_discipline_tests, UsdjotCommitSetup)
 
 // Reachability control. The authority tx on its own must connect and advance
 // the tracker, otherwise the negative case below proves nothing.
@@ -103,7 +103,7 @@ BOOST_AUTO_TEST_CASE(authority_tx_alone_advances_the_tracker)
     BOOST_REQUIRE(chainActive.Tip()->GetBlockHash() == b.GetHash());
 
     LOCK(cs_main);
-    BOOST_CHECK_MESSAGE(!g_usdsoq_authority_outpoint.IsNull(),
+    BOOST_CHECK_MESSAGE(!g_usdjot_authority_outpoint.IsNull(),
         "control: a valid authority block must advance the tracker");
 }
 
@@ -113,7 +113,7 @@ BOOST_AUTO_TEST_CASE(a_rejected_block_must_not_advance_the_authority_tracker)
 {
     {
         LOCK(cs_main);
-        BOOST_REQUIRE(g_usdsoq_authority_outpoint.IsNull());
+        BOOST_REQUIRE(g_usdjot_authority_outpoint.IsNull());
     }
 
     CMutableTransaction boot = BuildBootstrapAuthorityTx(coinbaseTxns[0]);
@@ -124,12 +124,12 @@ BOOST_AUTO_TEST_CASE(a_rejected_block_must_not_advance_the_authority_tracker)
         "the block carries an invalid signature and must be rejected");
 
     LOCK(cs_main);
-    BOOST_CHECK_MESSAGE(g_usdsoq_authority_outpoint.IsNull(),
-        "SOQ-I013: a REJECTED block advanced the USDSOQ authority outpoint. The "
+    BOOST_CHECK_MESSAGE(g_usdjot_authority_outpoint.IsNull(),
+        "I013: a REJECTED block advanced the USDJOT authority outpoint. The "
         "tracker now points into a block that is on no chain, so the next "
-        "legitimate authority tx is rejected with bad-usdsoq-authority-outpoint "
-        "and the node wedges. USDSOQ commits before control.Wait(); BTCSOQ "
-        "commits after it. Move the USDSOQ commits past the barrier");
+        "legitimate authority tx is rejected with bad-usdjot-authority-outpoint "
+        "and the node wedges. USDJOT commits before control.Wait(); BTCJOT "
+        "commits after it. Move the USDJOT commits past the barrier");
 }
 
 // Same property for the supply counters, which are the auditable money number.
@@ -138,8 +138,8 @@ BOOST_AUTO_TEST_CASE(a_rejected_block_must_not_move_the_supply_counters)
     CAmount mintedBefore = 0, burnedBefore = 0;
     {
         LOCK(cs_main);
-        mintedBefore = g_usdsoq_supply.TotalMinted();
-        burnedBefore = g_usdsoq_supply.TotalBurned();
+        mintedBefore = g_usdjot_supply.TotalMinted();
+        burnedBefore = g_usdjot_supply.TotalBurned();
     }
 
     CMutableTransaction boot = BuildBootstrapAuthorityTx(coinbaseTxns[0]);
@@ -148,9 +148,9 @@ BOOST_AUTO_TEST_CASE(a_rejected_block_must_not_move_the_supply_counters)
     BOOST_REQUIRE(chainActive.Tip()->GetBlockHash() != b.GetHash());
 
     LOCK(cs_main);
-    BOOST_CHECK_MESSAGE(g_usdsoq_supply.TotalMinted() == mintedBefore &&
-                        g_usdsoq_supply.TotalBurned() == burnedBefore,
-        "SOQ-I013: a REJECTED block moved the USDSOQ supply counters. The "
+    BOOST_CHECK_MESSAGE(g_usdjot_supply.TotalMinted() == mintedBefore &&
+                        g_usdjot_supply.TotalBurned() == burnedBefore,
+        "I013: a REJECTED block moved the USDJOT supply counters. The "
         "issuer's outstanding-supply figure would then disagree with the chain");
 }
 

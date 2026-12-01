@@ -7,9 +7,9 @@ useDefault = true
 # --- Project-specific secret patterns ---
 
 [[rules]]
-id = "soq-signer-bearer"
-description = "soq-signer hot-wallet bearer token"
-regex = '''soqsigner-[A-Za-z0-9-]*bearer[A-Za-z0-9-]*'''
+id = "wallet-signer-bearer"
+description = "Wallet signer bearer token"
+regex = '''(?i)[a-z]{3}signer-[A-Za-z0-9-]*bearer[A-Za-z0-9-]*'''
 tags = ["jotcoin", "custody"]
 
 [[rules]]
@@ -19,7 +19,7 @@ regex = '''(?i)(helius|alchemy|infura|quicknode)[a-z0-9_.-]*["'=: ]+[a-f0-9]{8}-
 tags = ["jotcoin", "third-party"]
 
 [[rules]]
-id = "soq-rpcpassword"
+id = "jotcoin-rpcpassword"
 description = "jotcoind rpcpassword literal (placeholders excluded via allowlist.regexes)"
 # RE2 (Go) has no lookahead, so placeholder exclusion lives in allowlist.regexes below.
 regex = '''(?i)rpcpassword\s*=\s*['"]?[^\s'"]{8,}'''

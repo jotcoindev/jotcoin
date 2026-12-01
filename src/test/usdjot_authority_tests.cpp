@@ -2,14 +2,14 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-// SOQ-I005: USDSOQ Authority Signature Verification Tests
+// I005: USDJOT Authority Signature Verification Tests
 // Tests the M-of-N Dilithium authority verification added to ConnectBlock
 // in Phase 1, the witness stack helpers, the sighash computation, and
-// the usdsoqsigntx RPC signing pipeline.
+// the usdjotsigntx RPC signing pipeline.
 //
 // These tests exercise REAL Dilithium keypairs — no mocks.
 
-#include "consensus/usdsoq.h"
+#include "consensus/usdjot.h"
 #include "hash.h"
 #include "primitives/transaction.h"
 #include "script/interpreter.h"
@@ -24,7 +24,7 @@ extern "C" {
 #include <boost/test/unit_test.hpp>
 #include <vector>
 
-BOOST_FIXTURE_TEST_SUITE(usdsoq_authority_tests, BasicTestingSetup)
+BOOST_FIXTURE_TEST_SUITE(usdjot_authority_tests, BasicTestingSetup)
 
 // =========================================================================
 // Helper: Generate a Dilithium keypair
@@ -88,7 +88,7 @@ BOOST_AUTO_TEST_CASE(authority_init_real_keypairs)
 {
     DilithiumKeypair k0, k1, k2;
 
-    CUSDSOQAuthority auth;
+    CUSDJOTAuthority auth;
     std::vector<std::vector<uint8_t>> keys = {k0.pk, k1.pk, k2.pk};
     BOOST_CHECK(auth.Initialize(keys, 2));
     BOOST_CHECK(auth.IsInitialized());
@@ -103,7 +103,7 @@ BOOST_AUTO_TEST_CASE(authority_init_real_keypairs)
 BOOST_AUTO_TEST_CASE(verify_valid_2of3_sigs)
 {
     DilithiumKeypair k0, k1, k2;
-    CUSDSOQAuthority auth;
+    CUSDJOTAuthority auth;
     auth.Initialize({k0.pk, k1.pk, k2.pk}, 2);
 
     auto msg = TestMessage();
@@ -118,7 +118,7 @@ BOOST_AUTO_TEST_CASE(verify_valid_2of3_sigs)
 BOOST_AUTO_TEST_CASE(verify_valid_2of3_different_key_pair)
 {
     DilithiumKeypair k0, k1, k2;
-    CUSDSOQAuthority auth;
+    CUSDJOTAuthority auth;
     auth.Initialize({k0.pk, k1.pk, k2.pk}, 2);
 
     auto msg = TestMessage();
@@ -133,7 +133,7 @@ BOOST_AUTO_TEST_CASE(verify_valid_2of3_different_key_pair)
 BOOST_AUTO_TEST_CASE(verify_valid_3of3_sigs)
 {
     DilithiumKeypair k0, k1, k2;
-    CUSDSOQAuthority auth;
+    CUSDJOTAuthority auth;
     auth.Initialize({k0.pk, k1.pk, k2.pk}, 2);
 
     auto msg = TestMessage();
@@ -153,7 +153,7 @@ BOOST_AUTO_TEST_CASE(verify_valid_3of3_sigs)
 BOOST_AUTO_TEST_CASE(reject_fake_sigs_random_blobs)
 {
     DilithiumKeypair k0, k1, k2;
-    CUSDSOQAuthority auth;
+    CUSDJOTAuthority auth;
     auth.Initialize({k0.pk, k1.pk, k2.pk}, 2);
 
     auto msg = TestMessage();
@@ -168,7 +168,7 @@ BOOST_AUTO_TEST_CASE(reject_fake_sigs_random_blobs)
 BOOST_AUTO_TEST_CASE(reject_one_real_one_fake)
 {
     DilithiumKeypair k0, k1, k2;
-    CUSDSOQAuthority auth;
+    CUSDJOTAuthority auth;
     auth.Initialize({k0.pk, k1.pk, k2.pk}, 2);
 
     auto msg = TestMessage();
@@ -187,7 +187,7 @@ BOOST_AUTO_TEST_CASE(reject_one_real_one_fake)
 BOOST_AUTO_TEST_CASE(reject_below_threshold_1of3)
 {
     DilithiumKeypair k0, k1, k2;
-    CUSDSOQAuthority auth;
+    CUSDJOTAuthority auth;
     auth.Initialize({k0.pk, k1.pk, k2.pk}, 2);
 
     auto msg = TestMessage();
@@ -205,7 +205,7 @@ BOOST_AUTO_TEST_CASE(reject_below_threshold_1of3)
 BOOST_AUTO_TEST_CASE(reject_duplicate_sig_same_key)
 {
     DilithiumKeypair k0, k1, k2;
-    CUSDSOQAuthority auth;
+    CUSDJOTAuthority auth;
     auth.Initialize({k0.pk, k1.pk, k2.pk}, 2);
 
     auto msg = TestMessage();
@@ -228,7 +228,7 @@ BOOST_AUTO_TEST_CASE(reject_duplicate_sig_same_key)
 BOOST_AUTO_TEST_CASE(reject_sig_wrong_message)
 {
     DilithiumKeypair k0, k1, k2;
-    CUSDSOQAuthority auth;
+    CUSDJOTAuthority auth;
     auth.Initialize({k0.pk, k1.pk, k2.pk}, 2);
 
     auto correctMsg = TestMessage(0x42);
@@ -249,7 +249,7 @@ BOOST_AUTO_TEST_CASE(reject_sig_wrong_message)
 BOOST_AUTO_TEST_CASE(reject_empty_sig_array)
 {
     DilithiumKeypair k0, k1, k2;
-    CUSDSOQAuthority auth;
+    CUSDJOTAuthority auth;
     auth.Initialize({k0.pk, k1.pk, k2.pk}, 2);
 
     auto msg = TestMessage();
@@ -266,7 +266,7 @@ BOOST_AUTO_TEST_CASE(reject_empty_sig_array)
 BOOST_AUTO_TEST_CASE(reject_wrong_sig_size)
 {
     DilithiumKeypair k0, k1, k2;
-    CUSDSOQAuthority auth;
+    CUSDJOTAuthority auth;
     auth.Initialize({k0.pk, k1.pk, k2.pk}, 2);
 
     auto msg = TestMessage();
@@ -284,7 +284,7 @@ BOOST_AUTO_TEST_CASE(reject_wrong_sig_size)
 
 BOOST_AUTO_TEST_CASE(reject_uninitialized_authority)
 {
-    CUSDSOQAuthority auth;
+    CUSDJOTAuthority auth;
     // Not initialized
     BOOST_CHECK(!auth.IsInitialized());
 
@@ -299,45 +299,45 @@ BOOST_AUTO_TEST_CASE(reject_uninitialized_authority)
 
 BOOST_AUTO_TEST_CASE(witness_tag_extraction)
 {
-    // Test GetUSDSOQWitnessTag
+    // Test GetUSDJOTWitnessTag
     // Witness layout: [0]=payout_sig, [1]=payout_pk, [2]=auth_tag, ...
     std::vector<std::vector<uint8_t>> stack;
 
     // Empty stack
-    BOOST_CHECK_EQUAL(GetUSDSOQWitnessTag(stack), 0x00);
+    BOOST_CHECK_EQUAL(GetUSDJOTWitnessTag(stack), 0x00);
 
     // Only 1 item (need at least 3 for tag at index 2)
     stack.push_back({});
-    BOOST_CHECK_EQUAL(GetUSDSOQWitnessTag(stack), 0x00);
+    BOOST_CHECK_EQUAL(GetUSDJOTWitnessTag(stack), 0x00);
 
     // 2 items — still too few
     stack.push_back({});
-    BOOST_CHECK_EQUAL(GetUSDSOQWitnessTag(stack), 0x00);
+    BOOST_CHECK_EQUAL(GetUSDJOTWitnessTag(stack), 0x00);
 
     // 3 items, but tag slot [2] is empty
     stack.push_back({});
-    BOOST_CHECK_EQUAL(GetUSDSOQWitnessTag(stack), 0x00);
+    BOOST_CHECK_EQUAL(GetUSDJOTWitnessTag(stack), 0x00);
 
     // MINT tag at index 2
     stack[2] = {0x01};
-    BOOST_CHECK_EQUAL(GetUSDSOQWitnessTag(stack), 0x01);
+    BOOST_CHECK_EQUAL(GetUSDJOTWitnessTag(stack), 0x01);
 
     // BURN tag
     stack[2] = {0x02};
-    BOOST_CHECK_EQUAL(GetUSDSOQWitnessTag(stack), 0x02);
+    BOOST_CHECK_EQUAL(GetUSDJOTWitnessTag(stack), 0x02);
 
     // FREEZE tag
     stack[2] = {0x03};
-    BOOST_CHECK_EQUAL(GetUSDSOQWitnessTag(stack), 0x03);
+    BOOST_CHECK_EQUAL(GetUSDJOTWitnessTag(stack), 0x03);
 
     // ROTATE tag
     stack[2] = {0x04};
-    BOOST_CHECK_EQUAL(GetUSDSOQWitnessTag(stack), 0x04);
+    BOOST_CHECK_EQUAL(GetUSDJOTWitnessTag(stack), 0x04);
 }
 
 BOOST_AUTO_TEST_CASE(witness_sig_extraction)
 {
-    // Test ExtractUSDSOQWitnessSignatures
+    // Test ExtractUSDJOTWitnessSignatures
     // Layout: [payout_sig(2421B)][payout_pk(1313B)][tag(1B)][payload(32B)][sig0..N(2420B)][authority_set]
     // Minimum 6 items required.
 
@@ -350,19 +350,19 @@ BOOST_AUTO_TEST_CASE(witness_sig_extraction)
     stack.push_back(std::vector<uint8_t>(32, 0xAA));       // [3] payload
     stack.push_back(FakeSignature(0xBB));                   // [4] sig0
     // Only 5 items — missing authority_set → too few
-    auto sigs = ExtractUSDSOQWitnessSignatures(stack);
+    auto sigs = ExtractUSDJOTWitnessSignatures(stack);
     BOOST_CHECK(sigs.empty());
 
     // Add authority_set → now 6 items (minimum)
     stack.push_back(std::vector<uint8_t>(100, 0xCC));      // [5] authority_set
-    sigs = ExtractUSDSOQWitnessSignatures(stack);
+    sigs = ExtractUSDJOTWitnessSignatures(stack);
     BOOST_CHECK_EQUAL(sigs.size(), 1u);
     BOOST_CHECK_EQUAL(sigs[0].size(), DILITHIUM_SIG_SIZE);
 
     // Add second signature → 7 items
     // Insert before authority_set (index 5)
     stack.insert(stack.begin() + 5, FakeSignature(0xDD));  // [5] sig1, [6] authority_set
-    sigs = ExtractUSDSOQWitnessSignatures(stack);
+    sigs = ExtractUSDJOTWitnessSignatures(stack);
     BOOST_CHECK_EQUAL(sigs.size(), 2u);
 }
 
@@ -379,7 +379,7 @@ BOOST_AUTO_TEST_CASE(witness_sig_extraction_non_sig_items_ignored)
     stack.push_back(FakeSignature(0xCC));                   // [5] valid sig size
     stack.push_back(std::vector<uint8_t>(200, 0xDD));      // [6] authority_set
 
-    auto sigs = ExtractUSDSOQWitnessSignatures(stack);
+    auto sigs = ExtractUSDJOTWitnessSignatures(stack);
     BOOST_CHECK_EQUAL(sigs.size(), 1u);  // Only the 2420-byte item
 }
 
@@ -505,7 +505,7 @@ BOOST_AUTO_TEST_CASE(sighash_changes_with_outputs)
 
 BOOST_AUTO_TEST_CASE(e2e_sign_verify_pipeline)
 {
-    // This test simulates the full usdsoqsigntx → ConnectBlock pipeline:
+    // This test simulates the full usdjotsigntx → ConnectBlock pipeline:
     // 1. Generate 3 keypairs
     // 2. Initialize authority (2-of-3)
     // 3. Build a mint TX with authority input/output
@@ -513,7 +513,7 @@ BOOST_AUTO_TEST_CASE(e2e_sign_verify_pipeline)
     // 5. Sign with 2 keys
     // 6. Verify M-of-N
     DilithiumKeypair k0, k1, k2;
-    CUSDSOQAuthority auth;
+    CUSDJOTAuthority auth;
     auth.Initialize({k0.pk, k1.pk, k2.pk}, 2);
 
     // Build the TX
@@ -528,12 +528,12 @@ BOOST_AUTO_TEST_CASE(e2e_sign_verify_pipeline)
     CScript authScript = MakeAuthorityScript({k0.pk, k1.pk, k2.pk});
     mtx.vout.push_back(CTxOut(CAmount(0), authScript));
 
-    // USDSOQ mint output
+    // USDJOT mint output
     CScript mintDest;
     mintDest << OP_DUP << OP_HASH160
              << std::vector<unsigned char>(20, 0xBE)
              << OP_EQUALVERIFY << OP_CHECKSIG;
-    // Phase 4: USDSOQ classification is structural (v7 witness), not byte tags.
+    // Phase 4: USDJOT classification is structural (v7 witness), not byte tags.
     // For this test, the mint output just needs a valid scriptPubKey.
     CTxOut mintOut(CAmount(100000), mintDest);
     mtx.vout.push_back(mintOut);
@@ -560,7 +560,7 @@ BOOST_AUTO_TEST_CASE(e2e_sign_verify_wrong_sighash_rejected)
 {
     // Same as above but verify against a tampered TX (different amount)
     DilithiumKeypair k0, k1, k2;
-    CUSDSOQAuthority auth;
+    CUSDJOTAuthority auth;
     auth.Initialize({k0.pk, k1.pk, k2.pk}, 2);
 
     // Build original TX
@@ -614,7 +614,7 @@ BOOST_AUTO_TEST_CASE(e2e_sign_verify_wrong_sighash_rejected)
 BOOST_AUTO_TEST_CASE(rotate_keys_valid)
 {
     DilithiumKeypair k0, k1, k2;
-    CUSDSOQAuthority auth;
+    CUSDJOTAuthority auth;
     auth.Initialize({k0.pk, k1.pk, k2.pk}, 2);
 
     // Rotate to a new set of keys
@@ -638,7 +638,7 @@ BOOST_AUTO_TEST_CASE(rotate_keys_valid)
 BOOST_AUTO_TEST_CASE(rotate_keys_reject_bad_threshold)
 {
     DilithiumKeypair k0, k1, k2;
-    CUSDSOQAuthority auth;
+    CUSDJOTAuthority auth;
     auth.Initialize({k0.pk, k1.pk, k2.pk}, 2);
 
     DilithiumKeypair k3, k4;
@@ -655,7 +655,7 @@ BOOST_AUTO_TEST_CASE(rotate_keys_reject_bad_threshold)
 BOOST_AUTO_TEST_CASE(authority_serialize_real_keys)
 {
     DilithiumKeypair k0, k1, k2;
-    CUSDSOQAuthority original;
+    CUSDJOTAuthority original;
     original.Initialize({k0.pk, k1.pk, k2.pk}, 2);
 
     // Serialize
@@ -663,7 +663,7 @@ BOOST_AUTO_TEST_CASE(authority_serialize_real_keys)
     ss << original;
 
     // Deserialize
-    CUSDSOQAuthority restored;
+    CUSDJOTAuthority restored;
     ss >> restored;
 
     BOOST_CHECK(restored.IsInitialized());
@@ -684,7 +684,7 @@ BOOST_AUTO_TEST_CASE(authority_serialize_real_keys)
 BOOST_AUTO_TEST_CASE(reject_more_sigs_than_keys)
 {
     DilithiumKeypair k0, k1, k2;
-    CUSDSOQAuthority auth;
+    CUSDJOTAuthority auth;
     auth.Initialize({k0.pk, k1.pk, k2.pk}, 2);
 
     auto msg = TestMessage();
@@ -707,7 +707,7 @@ BOOST_AUTO_TEST_CASE(reject_sigs_from_non_authority_keys)
     DilithiumKeypair k0, k1, k2;  // Authority keys
     DilithiumKeypair attacker0, attacker1;  // NOT in authority set
 
-    CUSDSOQAuthority auth;
+    CUSDJOTAuthority auth;
     auth.Initialize({k0.pk, k1.pk, k2.pk}, 2);
 
     auto msg = TestMessage();
@@ -726,9 +726,9 @@ BOOST_AUTO_TEST_CASE(reject_sigs_from_non_authority_keys)
 
 BOOST_AUTO_TEST_CASE(supply_mint_undo_roundtrip)
 {
-    CUSDSOQSupply supply;
+    CUSDJOTSupply supply;
 
-    // Mint 1000 USDSOQ
+    // Mint 1000 USDJOT
     BOOST_CHECK(supply.Mint(1000));
     BOOST_CHECK_EQUAL(supply.TotalMinted(), 1000);
     BOOST_CHECK_EQUAL(supply.Outstanding(), 1000);
@@ -741,7 +741,7 @@ BOOST_AUTO_TEST_CASE(supply_mint_undo_roundtrip)
 
 BOOST_AUTO_TEST_CASE(supply_burn_undo_roundtrip)
 {
-    CUSDSOQSupply supply;
+    CUSDJOTSupply supply;
 
     // Mint then burn
     BOOST_CHECK(supply.Mint(1000));
@@ -758,7 +758,7 @@ BOOST_AUTO_TEST_CASE(supply_burn_undo_roundtrip)
 
 BOOST_AUTO_TEST_CASE(supply_undo_mint_rejects_excess)
 {
-    CUSDSOQSupply supply;
+    CUSDJOTSupply supply;
 
     // Mint 500
     BOOST_CHECK(supply.Mint(500));
@@ -772,7 +772,7 @@ BOOST_AUTO_TEST_CASE(supply_undo_mint_rejects_excess)
 
 BOOST_AUTO_TEST_CASE(supply_undo_burn_rejects_excess)
 {
-    CUSDSOQSupply supply;
+    CUSDJOTSupply supply;
 
     // Mint 500, burn 200
     BOOST_CHECK(supply.Mint(500));
@@ -787,7 +787,7 @@ BOOST_AUTO_TEST_CASE(supply_undo_burn_rejects_excess)
 
 BOOST_AUTO_TEST_CASE(supply_undo_mint_respects_outstanding_invariant)
 {
-    CUSDSOQSupply supply;
+    CUSDJOTSupply supply;
 
     // Mint 500, burn 400 → outstanding 100
     BOOST_CHECK(supply.Mint(500));
@@ -804,7 +804,7 @@ BOOST_AUTO_TEST_CASE(supply_undo_mint_respects_outstanding_invariant)
 
 BOOST_AUTO_TEST_CASE(supply_undo_rejects_zero_amount)
 {
-    CUSDSOQSupply supply;
+    CUSDJOTSupply supply;
     BOOST_CHECK(supply.Mint(1000));
     BOOST_CHECK(supply.Burn(500));
 
@@ -820,13 +820,13 @@ BOOST_AUTO_TEST_CASE(supply_undo_rejects_zero_amount)
 BOOST_AUTO_TEST_CASE(supply_full_reorg_scenario)
 {
     // Simulates a full ConnectBlock → DisconnectBlock cycle
-    CUSDSOQSupply supply;
+    CUSDJOTSupply supply;
 
-    // Block 100: authority mints 10000 USDSOQ
+    // Block 100: authority mints 10000 USDJOT
     BOOST_CHECK(supply.Mint(10000));
     BOOST_CHECK_EQUAL(supply.Outstanding(), 10000);
 
-    // Block 101: user burns 2000 USDSOQ
+    // Block 101: user burns 2000 USDJOT
     BOOST_CHECK(supply.Burn(2000));
     BOOST_CHECK_EQUAL(supply.Outstanding(), 8000);
 

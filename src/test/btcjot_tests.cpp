@@ -2,12 +2,12 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-// BTCSOQ consensus module tests. Covers the supply counter, the M-of-N
+// BTCJOT consensus module tests. Covers the supply counter, the M-of-N
 // Dilithium authority, and the Bitcoin-deposit-bound MINT payload plus the
 // minted-outpoint anti-replay key. Chainstate/ConnectBlock integration is
-// tested separately once wired (see DL-BTCSOQ-CONSENSUS-NATIVE.md).
+// tested separately once wired (see DL-BTCJOT-CONSENSUS-NATIVE.md).
 
-#include "consensus/btcsoq.h"
+#include "consensus/btcjot.h"
 #include "amount.h"
 #include "policy/policy.h"
 #include "primitives/transaction.h"
@@ -20,12 +20,12 @@
 
 #include <boost/test/unit_test.hpp>
 
-BOOST_FIXTURE_TEST_SUITE(btcsoq_tests, BasicTestingSetup)
+BOOST_FIXTURE_TEST_SUITE(btcjot_tests, BasicTestingSetup)
 
 // ---- supply counter ----
 BOOST_AUTO_TEST_CASE(supply_mint_burn_invariant)
 {
-    CBTCSOQSupply s;
+    CBTCJOTSupply s;
     BOOST_CHECK(s.CheckInvariant());
     BOOST_CHECK_EQUAL(s.Outstanding(), 0);
 
@@ -51,7 +51,7 @@ BOOST_AUTO_TEST_CASE(supply_mint_burn_invariant)
 
 BOOST_AUTO_TEST_CASE(supply_undo_symmetry)
 {
-    CBTCSOQSupply s;
+    CBTCJOTSupply s;
     BOOST_CHECK(s.Mint(50 * COIN));
     BOOST_CHECK(s.Burn(20 * COIN));
     // reorg reverses in the opposite order
@@ -68,7 +68,7 @@ BOOST_AUTO_TEST_CASE(supply_undo_symmetry)
 // ---- authority ----
 BOOST_AUTO_TEST_CASE(authority_init_rules)
 {
-    CBTCSOQAuthority a;
+    CBTCJOTAuthority a;
     BOOST_CHECK(!a.IsInitialized());
 
     std::vector<std::vector<uint8_t>> keys = {
@@ -106,11 +106,11 @@ BOOST_AUTO_TEST_CASE(mint_payload_roundtrip)
     uint256 recip = uint256S("0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20");
     CAmount sats = 50LL * 100000000LL;  // 50 BTC in sats
 
-    std::vector<uint8_t> p = BuildBTCSOQMintPayload(txid, 7, sats, recip);
-    BOOST_CHECK_EQUAL(p.size(), BTCSOQ_MINT_PAYLOAD_LEN);
+    std::vector<uint8_t> p = BuildBTCJOTMintPayload(txid, 7, sats, recip);
+    BOOST_CHECK_EQUAL(p.size(), BTCJOT_MINT_PAYLOAD_LEN);
 
     uint256 t2, r2; uint32_t vo2; CAmount s2;
-    BOOST_CHECK(ParseBTCSOQMintPayload(p, t2, vo2, s2, r2));
+    BOOST_CHECK(ParseBTCJOTMintPayload(p, t2, vo2, s2, r2));
     BOOST_CHECK(t2 == txid);
     BOOST_CHECK(r2 == recip);
     BOOST_CHECK_EQUAL(vo2, 7u);
@@ -123,26 +123,26 @@ BOOST_AUTO_TEST_CASE(mint_payload_rejects_malformed)
     uint256 t2, r2; uint32_t vo2; CAmount s2;
 
     // wrong length
-    std::vector<uint8_t> short_p(BTCSOQ_MINT_PAYLOAD_LEN - 1, 0x00);
-    BOOST_CHECK(!ParseBTCSOQMintPayload(short_p, t2, vo2, s2, r2));
+    std::vector<uint8_t> short_p(BTCJOT_MINT_PAYLOAD_LEN - 1, 0x00);
+    BOOST_CHECK(!ParseBTCJOTMintPayload(short_p, t2, vo2, s2, r2));
 
     // zero sats
-    std::vector<uint8_t> zero = BuildBTCSOQMintPayload(txid, 0, 0, recip);
-    BOOST_CHECK(!ParseBTCSOQMintPayload(zero, t2, vo2, s2, r2));
+    std::vector<uint8_t> zero = BuildBTCJOTMintPayload(txid, 0, 0, recip);
+    BOOST_CHECK(!ParseBTCJOTMintPayload(zero, t2, vo2, s2, r2));
 
     // above 21M BTC supply (all-0xff sats field)
-    std::vector<uint8_t> over = BuildBTCSOQMintPayload(txid, 0, 1, recip);
+    std::vector<uint8_t> over = BuildBTCJOTMintPayload(txid, 0, 1, recip);
     for (int i = 0; i < 8; ++i) over[36 + i] = 0xff;
-    BOOST_CHECK(!ParseBTCSOQMintPayload(over, t2, vo2, s2, r2));
+    BOOST_CHECK(!ParseBTCJOTMintPayload(over, t2, vo2, s2, r2));
 }
 
 // ---- anti-replay outpoint key ----
 BOOST_AUTO_TEST_CASE(minted_outpoint_key_is_deterministic_and_distinct)
 {
     uint256 txid = uint256S("1111111111111111111111111111111111111111111111111111111111111111");
-    std::vector<uint8_t> k0 = BTCSOQMintedOutpointKey(txid, 0);
-    std::vector<uint8_t> k0b = BTCSOQMintedOutpointKey(txid, 0);
-    std::vector<uint8_t> k1 = BTCSOQMintedOutpointKey(txid, 1);
+    std::vector<uint8_t> k0 = BTCJOTMintedOutpointKey(txid, 0);
+    std::vector<uint8_t> k0b = BTCJOTMintedOutpointKey(txid, 0);
+    std::vector<uint8_t> k1 = BTCJOTMintedOutpointKey(txid, 1);
     BOOST_CHECK_EQUAL(k0.size(), 36u);
     BOOST_CHECK(k0 == k0b);   // deterministic
     BOOST_CHECK(!(k0 == k1)); // different vout -> different key
@@ -154,30 +154,30 @@ BOOST_AUTO_TEST_CASE(burn_payload_roundtrip_and_rejects)
     uint256 release = uint256S("aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899");
     CAmount sats = 15000;
 
-    std::vector<uint8_t> p = BuildBTCSOQBurnPayload(release, sats);
-    BOOST_CHECK_EQUAL(p.size(), BTCSOQ_BURN_PAYLOAD_LEN);
+    std::vector<uint8_t> p = BuildBTCJOTBurnPayload(release, sats);
+    BOOST_CHECK_EQUAL(p.size(), BTCJOT_BURN_PAYLOAD_LEN);
 
     uint256 r2; CAmount s2;
-    BOOST_CHECK(ParseBTCSOQBurnPayload(p, r2, s2));
+    BOOST_CHECK(ParseBTCJOTBurnPayload(p, r2, s2));
     BOOST_CHECK(r2 == release);
     BOOST_CHECK_EQUAL(s2, sats);
 
     // wrong length
-    std::vector<uint8_t> short_p(BTCSOQ_BURN_PAYLOAD_LEN - 1, 0x00);
-    BOOST_CHECK(!ParseBTCSOQBurnPayload(short_p, r2, s2));
+    std::vector<uint8_t> short_p(BTCJOT_BURN_PAYLOAD_LEN - 1, 0x00);
+    BOOST_CHECK(!ParseBTCJOTBurnPayload(short_p, r2, s2));
 
     // zero sats
-    std::vector<uint8_t> zero = BuildBTCSOQBurnPayload(release, 0);
-    BOOST_CHECK(!ParseBTCSOQBurnPayload(zero, r2, s2));
+    std::vector<uint8_t> zero = BuildBTCJOTBurnPayload(release, 0);
+    BOOST_CHECK(!ParseBTCJOTBurnPayload(zero, r2, s2));
 
     // above 21M BTC in sats
-    std::vector<uint8_t> over = BuildBTCSOQBurnPayload(release, 1);
+    std::vector<uint8_t> over = BuildBTCJOTBurnPayload(release, 1);
     for (int i = 0; i < 8; ++i) over[32 + i] = 0xff;
-    BOOST_CHECK(!ParseBTCSOQBurnPayload(over, r2, s2));
+    BOOST_CHECK(!ParseBTCJOTBurnPayload(over, r2, s2));
 }
 
 // ---- signed OP_RETURN op envelope ----
-static CScript MakeBTCSOQOpReturn(uint8_t tag, size_t payloadLen, uint8_t fill = 0x11)
+static CScript MakeBTCJOTOpReturn(uint8_t tag, size_t payloadLen, uint8_t fill = 0x11)
 {
     std::vector<unsigned char> data;
     data.push_back(tag);
@@ -193,25 +193,25 @@ BOOST_AUTO_TEST_CASE(authority_op_envelope_parses_each_op)
     // MINT (76-byte payload)
     {
         CMutableTransaction mtx;
-        mtx.vout.emplace_back(0, MakeBTCSOQOpReturn(BTCSOQ_OP_MINT, BTCSOQ_MINT_PAYLOAD_LEN));
-        BOOST_CHECK(ParseBTCSOQAuthorityOp(CTransaction(mtx), tag, payload));
-        BOOST_CHECK_EQUAL(tag, BTCSOQ_OP_MINT);
-        BOOST_CHECK_EQUAL(payload.size(), BTCSOQ_MINT_PAYLOAD_LEN);
+        mtx.vout.emplace_back(0, MakeBTCJOTOpReturn(BTCJOT_OP_MINT, BTCJOT_MINT_PAYLOAD_LEN));
+        BOOST_CHECK(ParseBTCJOTAuthorityOp(CTransaction(mtx), tag, payload));
+        BOOST_CHECK_EQUAL(tag, BTCJOT_OP_MINT);
+        BOOST_CHECK_EQUAL(payload.size(), BTCJOT_MINT_PAYLOAD_LEN);
     }
     // BURN (40-byte payload)
     {
         CMutableTransaction mtx;
-        mtx.vout.emplace_back(0, MakeBTCSOQOpReturn(BTCSOQ_OP_BURN, BTCSOQ_BURN_PAYLOAD_LEN));
-        BOOST_CHECK(ParseBTCSOQAuthorityOp(CTransaction(mtx), tag, payload));
-        BOOST_CHECK_EQUAL(tag, BTCSOQ_OP_BURN);
-        BOOST_CHECK_EQUAL(payload.size(), BTCSOQ_BURN_PAYLOAD_LEN);
+        mtx.vout.emplace_back(0, MakeBTCJOTOpReturn(BTCJOT_OP_BURN, BTCJOT_BURN_PAYLOAD_LEN));
+        BOOST_CHECK(ParseBTCJOTAuthorityOp(CTransaction(mtx), tag, payload));
+        BOOST_CHECK_EQUAL(tag, BTCJOT_OP_BURN);
+        BOOST_CHECK_EQUAL(payload.size(), BTCJOT_BURN_PAYLOAD_LEN);
     }
-    // FREEZE (37-byte payload, USDSOQ freeze layout inside the envelope)
+    // FREEZE (37-byte payload, USDJOT freeze layout inside the envelope)
     {
         CMutableTransaction mtx;
-        mtx.vout.emplace_back(0, MakeBTCSOQOpReturn(BTCSOQ_OP_FREEZE, FREEZE_OP_PAYLOAD_LEN));
-        BOOST_CHECK(ParseBTCSOQAuthorityOp(CTransaction(mtx), tag, payload));
-        BOOST_CHECK_EQUAL(tag, BTCSOQ_OP_FREEZE);
+        mtx.vout.emplace_back(0, MakeBTCJOTOpReturn(BTCJOT_OP_FREEZE, FREEZE_OP_PAYLOAD_LEN));
+        BOOST_CHECK(ParseBTCJOTAuthorityOp(CTransaction(mtx), tag, payload));
+        BOOST_CHECK_EQUAL(tag, BTCJOT_OP_FREEZE);
         BOOST_CHECK_EQUAL(payload.size(), FREEZE_OP_PAYLOAD_LEN);
     }
 }
@@ -224,46 +224,46 @@ BOOST_AUTO_TEST_CASE(authority_op_envelope_rejects)
     // ROTATE (0x62) has no wired semantics — must not be recognized
     {
         CMutableTransaction mtx;
-        mtx.vout.emplace_back(0, MakeBTCSOQOpReturn(BTCSOQ_OP_ROTATE, 76));
-        BOOST_CHECK(!ParseBTCSOQAuthorityOp(CTransaction(mtx), tag, payload));
+        mtx.vout.emplace_back(0, MakeBTCJOTOpReturn(BTCJOT_OP_ROTATE, 76));
+        BOOST_CHECK(!ParseBTCJOTAuthorityOp(CTransaction(mtx), tag, payload));
     }
     // wrong payload length for the tag
     {
         CMutableTransaction mtx;
-        mtx.vout.emplace_back(0, MakeBTCSOQOpReturn(BTCSOQ_OP_MINT, BTCSOQ_MINT_PAYLOAD_LEN - 1));
-        BOOST_CHECK(!ParseBTCSOQAuthorityOp(CTransaction(mtx), tag, payload));
+        mtx.vout.emplace_back(0, MakeBTCJOTOpReturn(BTCJOT_OP_MINT, BTCJOT_MINT_PAYLOAD_LEN - 1));
+        BOOST_CHECK(!ParseBTCJOTAuthorityOp(CTransaction(mtx), tag, payload));
     }
     // unknown tag byte
     {
         CMutableTransaction mtx;
-        mtx.vout.emplace_back(0, MakeBTCSOQOpReturn(0x7f, BTCSOQ_MINT_PAYLOAD_LEN));
-        BOOST_CHECK(!ParseBTCSOQAuthorityOp(CTransaction(mtx), tag, payload));
+        mtx.vout.emplace_back(0, MakeBTCJOTOpReturn(0x7f, BTCJOT_MINT_PAYLOAD_LEN));
+        BOOST_CHECK(!ParseBTCJOTAuthorityOp(CTransaction(mtx), tag, payload));
     }
     // two well-formed ops in one tx — single-action invariant fails the parse
     {
         CMutableTransaction mtx;
-        mtx.vout.emplace_back(0, MakeBTCSOQOpReturn(BTCSOQ_OP_MINT, BTCSOQ_MINT_PAYLOAD_LEN));
-        mtx.vout.emplace_back(0, MakeBTCSOQOpReturn(BTCSOQ_OP_BURN, BTCSOQ_BURN_PAYLOAD_LEN));
-        BOOST_CHECK(!ParseBTCSOQAuthorityOp(CTransaction(mtx), tag, payload));
+        mtx.vout.emplace_back(0, MakeBTCJOTOpReturn(BTCJOT_OP_MINT, BTCJOT_MINT_PAYLOAD_LEN));
+        mtx.vout.emplace_back(0, MakeBTCJOTOpReturn(BTCJOT_OP_BURN, BTCJOT_BURN_PAYLOAD_LEN));
+        BOOST_CHECK(!ParseBTCJOTAuthorityOp(CTransaction(mtx), tag, payload));
     }
     // trailing push after the payload — strict envelope rejects
     {
         std::vector<unsigned char> data;
-        data.push_back(BTCSOQ_OP_BURN);
-        data.insert(data.end(), BTCSOQ_BURN_PAYLOAD_LEN, 0x22);
+        data.push_back(BTCJOT_OP_BURN);
+        data.insert(data.end(), BTCJOT_BURN_PAYLOAD_LEN, 0x22);
         CScript withTrailer = CScript() << OP_RETURN << data
                                         << std::vector<unsigned char>{0x01};
         CMutableTransaction mtx;
         mtx.vout.emplace_back(0, withTrailer);
-        BOOST_CHECK(!ParseBTCSOQAuthorityOp(CTransaction(mtx), tag, payload));
+        BOOST_CHECK(!ParseBTCJOTAuthorityOp(CTransaction(mtx), tag, payload));
     }
     // a non-OP_RETURN output alongside a valid op does not disturb the parse
     {
         CMutableTransaction mtx;
         mtx.vout.emplace_back(1000, CScript() << OP_TRUE);
-        mtx.vout.emplace_back(0, MakeBTCSOQOpReturn(BTCSOQ_OP_BURN, BTCSOQ_BURN_PAYLOAD_LEN));
-        BOOST_CHECK(ParseBTCSOQAuthorityOp(CTransaction(mtx), tag, payload));
-        BOOST_CHECK_EQUAL(tag, BTCSOQ_OP_BURN);
+        mtx.vout.emplace_back(0, MakeBTCJOTOpReturn(BTCJOT_OP_BURN, BTCJOT_BURN_PAYLOAD_LEN));
+        BOOST_CHECK(ParseBTCJOTAuthorityOp(CTransaction(mtx), tag, payload));
+        BOOST_CHECK_EQUAL(tag, BTCJOT_OP_BURN);
     }
 }
 
@@ -280,10 +280,10 @@ BOOST_AUTO_TEST_CASE(solver_classifies_v8_and_v9)
     std::vector<std::vector<unsigned char>> vSolutions;
 
     BOOST_CHECK(Solver(WitnessScript(OP_8, 0xaa), whichType, vSolutions));
-    BOOST_CHECK(whichType == TX_WITNESS_V8_BTCSOQ);
+    BOOST_CHECK(whichType == TX_WITNESS_V8_BTCJOT);
 
     BOOST_CHECK(Solver(WitnessScript(OP_9, 0xbb), whichType, vSolutions));
-    BOOST_CHECK(whichType == TX_WITNESS_V9_BTCSOQ_AUTHORITY);
+    BOOST_CHECK(whichType == TX_WITNESS_V9_BTCJOT_AUTHORITY);
 
     // v10 remains unrecognized (future witness)
     BOOST_CHECK(!Solver(WitnessScript(OP_10, 0xcc), whichType, vSolutions));
@@ -291,19 +291,19 @@ BOOST_AUTO_TEST_CASE(solver_classifies_v8_and_v9)
 
 BOOST_AUTO_TEST_CASE(policy_accepts_v8_v9_rejects_v10)
 {
-    // v8/v9 are standard only while DEPLOYMENT_BTCSOQ is active. Before this test
+    // v8/v9 are standard only while DEPLOYMENT_BTCJOT is active. Before this test
     // was updated it asserted they were standard unconditionally, which is the
     // behaviour that made them relay-standard AND anyone-can-spend on mainnet,
-    // where BTCSOQ ships NOT_SCHEDULED. See witness_standardness_tests.cpp.
-    const WitnessVersionMask btcsoqActive = WitnessVersionBit(8) | WitnessVersionBit(9);
+    // where BTCJOT ships NOT_SCHEDULED. See witness_standardness_tests.cpp.
+    const WitnessVersionMask btcjotActive = WitnessVersionBit(8) | WitnessVersionBit(9);
 
     txnouttype whichType;
-    BOOST_CHECK(::IsStandard(WitnessScript(OP_8, 0x01), whichType, btcsoqActive));
-    BOOST_CHECK(whichType == TX_WITNESS_V8_BTCSOQ);
-    BOOST_CHECK(::IsStandard(WitnessScript(OP_9, 0x02), whichType, btcsoqActive));
-    BOOST_CHECK(whichType == TX_WITNESS_V9_BTCSOQ_AUTHORITY);
+    BOOST_CHECK(::IsStandard(WitnessScript(OP_8, 0x01), whichType, btcjotActive));
+    BOOST_CHECK(whichType == TX_WITNESS_V8_BTCJOT);
+    BOOST_CHECK(::IsStandard(WitnessScript(OP_9, 0x02), whichType, btcjotActive));
+    BOOST_CHECK(whichType == TX_WITNESS_V9_BTCJOT_AUTHORITY);
     // Future witness versions stay policy-rejected until their soft fork.
-    BOOST_CHECK(!::IsStandard(WitnessScript(OP_10, 0x03), whichType, btcsoqActive));
+    BOOST_CHECK(!::IsStandard(WitnessScript(OP_10, 0x03), whichType, btcjotActive));
 
     // And with the deployment dormant — mainnet's actual state — they are not
     // standard, so no unspendable-by-anyone-else output can be relayed.
@@ -324,8 +324,8 @@ BOOST_AUTO_TEST_CASE(verifyscript_gates_v8_and_v9)
     // v9 marker: active = default-deny (authority txs never reach VerifyScript,
     // so any evaluated v9 spend is a non-authority marker theft attempt)
     BOOST_CHECK(!VerifyScript(CScript(), WitnessScript(OP_9, 0x11), &wit,
-                              SCRIPT_VERIFY_BTCSOQ, checker, &err));
-    BOOST_CHECK(err == SCRIPT_ERR_BTCSOQ_MARKER_SPEND);
+                              SCRIPT_VERIFY_BTCJOT, checker, &err));
+    BOOST_CHECK(err == SCRIPT_ERR_BTCJOT_MARKER_SPEND);
 
     // v8 holding: pre-activation = anyone-can-spend
     BOOST_CHECK(VerifyScript(CScript(), WitnessScript(OP_8, 0x22), &wit, 0, checker, &err));
@@ -333,7 +333,7 @@ BOOST_AUTO_TEST_CASE(verifyscript_gates_v8_and_v9)
     // v8 holding: active = requires the v1 Dilithium witness shape
     // ([sig, pubkey]); a junk 1-item witness must fail structurally.
     BOOST_CHECK(!VerifyScript(CScript(), WitnessScript(OP_8, 0x22), &wit,
-                              SCRIPT_VERIFY_BTCSOQ, checker, &err));
+                              SCRIPT_VERIFY_BTCJOT, checker, &err));
     BOOST_CHECK(err == SCRIPT_ERR_WITNESS_PROGRAM_MISMATCH);
 
     // v8 active with the right shape but wrong pubkey (hash mismatch) fails.
@@ -341,7 +341,7 @@ BOOST_AUTO_TEST_CASE(verifyscript_gates_v8_and_v9)
     wit2.stack.push_back(std::vector<unsigned char>(2421, 0x00));  // sig-sized junk
     wit2.stack.push_back(std::vector<unsigned char>(1313, 0x00));  // 0x00-prefixed pubkey-sized junk
     BOOST_CHECK(!VerifyScript(CScript(), WitnessScript(OP_8, 0x22), &wit2,
-                              SCRIPT_VERIFY_BTCSOQ, checker, &err));
+                              SCRIPT_VERIFY_BTCJOT, checker, &err));
     BOOST_CHECK(err == SCRIPT_ERR_WITNESS_PROGRAM_MISMATCH);
 }
 
@@ -352,17 +352,17 @@ BOOST_AUTO_TEST_CASE(witness_tag_requires_exactly_one_byte)
     // requires size()==1, so the consensus-side reader must agree or an
     // unsigned-witness malleation could desync the two (2D review finding).
     std::vector<std::vector<uint8_t>> stack(6);
-    stack[2] = {BTCSOQ_OP_MINT};
-    BOOST_CHECK_EQUAL(GetBTCSOQWitnessTag(stack), BTCSOQ_OP_MINT);
+    stack[2] = {BTCJOT_OP_MINT};
+    BOOST_CHECK_EQUAL(GetBTCJOTWitnessTag(stack), BTCJOT_OP_MINT);
 
-    stack[2] = {BTCSOQ_OP_MINT, 0x00};  // padded tag — must NOT parse
-    BOOST_CHECK_EQUAL(GetBTCSOQWitnessTag(stack), 0x00);
+    stack[2] = {BTCJOT_OP_MINT, 0x00};  // padded tag — must NOT parse
+    BOOST_CHECK_EQUAL(GetBTCJOTWitnessTag(stack), 0x00);
 
     stack[2].clear();                   // empty tag item
-    BOOST_CHECK_EQUAL(GetBTCSOQWitnessTag(stack), 0x00);
+    BOOST_CHECK_EQUAL(GetBTCJOTWitnessTag(stack), 0x00);
 
     std::vector<std::vector<uint8_t>> shortStack(2);
-    BOOST_CHECK_EQUAL(GetBTCSOQWitnessTag(shortStack), 0x00);
+    BOOST_CHECK_EQUAL(GetBTCJOTWitnessTag(shortStack), 0x00);
 }
 
 // ---- recipient commitment ----
@@ -371,9 +371,9 @@ BOOST_AUTO_TEST_CASE(recipient_commitment_binds_exact_script)
     CScript a = CScript() << OP_8 << std::vector<unsigned char>(32, 0xaa);
     CScript b = CScript() << OP_8 << std::vector<unsigned char>(32, 0xab);
 
-    uint256 ca = ComputeBTCSOQRecipientCommitment(a);
-    BOOST_CHECK(ca == ComputeBTCSOQRecipientCommitment(a));  // deterministic
-    BOOST_CHECK(ca != ComputeBTCSOQRecipientCommitment(b));  // any script change breaks it
+    uint256 ca = ComputeBTCJOTRecipientCommitment(a);
+    BOOST_CHECK(ca == ComputeBTCJOTRecipientCommitment(a));  // deterministic
+    BOOST_CHECK(ca != ComputeBTCJOTRecipientCommitment(b));  // any script change breaks it
     BOOST_CHECK(!ca.IsNull());
 }
 

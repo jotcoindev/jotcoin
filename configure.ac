@@ -336,7 +336,7 @@ if test "x$use_null_warnings" = "xyes"; then
     [[$CXXFLAG_WERROR]])
 fi
 
-CPPFLAGS="$CPPFLAGS -DHAVE_BUILD_INFO -D__STDC_FORMAT_MACROS"
+CPPFLAGS="$CPPFLAGS -D__STDC_FORMAT_MACROS"
 
 AC_ARG_WITH([utils],
   [AS_HELP_STRING([--with-utils],
@@ -1300,7 +1300,7 @@ if test x$need_bundled_univalue = xyes; then
 fi
 
 dnl secp256k1 REMOVED (June 2026) — all crypto uses ML-DSA-44 (Dilithium)
-dnl See SOQ-SECP-001 in SECURITY_ISSUE_REGISTRY.md
+dnl See SECP-001 in SECURITY_ISSUE_REGISTRY.md
 
 
 AC_OUTPUT

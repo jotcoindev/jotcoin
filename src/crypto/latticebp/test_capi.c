@@ -99,11 +99,11 @@ static void test_commitment(void) {
 
     uint8_t commitment[LBP_COMMITMENT_SIZE];
     size_t commit_len = LBP_COMMITMENT_SIZE;
-    uint64_t value = 100000000ULL; /* 1 SOQ in satoshis */
+    uint64_t value = 100000000ULL; /* 1 JOT in satoshis */
 
     int rc = lbp_commit(value, randomness, LBP_VIEW_KEY_SIZE,
                         commitment, &commit_len);
-    ASSERT_EQ(rc, LBP_OK, "commit 1 SOQ");
+    ASSERT_EQ(rc, LBP_OK, "commit 1 JOT");
 
     tests_run++;
     if (commit_len > 0 && commit_len <= LBP_COMMITMENT_SIZE) {
@@ -131,7 +131,7 @@ static void test_range_proof(void) {
 
     uint8_t commitment[LBP_COMMITMENT_SIZE];
     size_t commit_len = LBP_COMMITMENT_SIZE;
-    uint64_t value = 50000000ULL; /* 0.5 SOQ */
+    uint64_t value = 50000000ULL; /* 0.5 JOT */
 
     lbp_commit(value, randomness, LBP_VIEW_KEY_SIZE, commitment, &commit_len);
 
@@ -142,7 +142,7 @@ static void test_range_proof(void) {
                               commitment, commit_len,
                               TEST_SIGHASH, TEST_PUBKEY_HASH,
                               proof, &proof_len);
-    ASSERT_EQ(rc, LBP_OK, "prove range for 0.5 SOQ");
+    ASSERT_EQ(rc, LBP_OK, "prove range for 0.5 JOT");
 
     tests_run++;
     if (proof_len > 0 && proof_len <= LBP_PROOF_MAX_SIZE) {

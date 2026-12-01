@@ -92,8 +92,8 @@ const opcodetype SET[] = {
 //! Refused by the asset and attestation ban with BAD_OPCODE, unchanged
 //! (v6_asset_opcode_ban_tests.cpp).
 const opcodetype ASSET[] = {
-    OP_USDSOQ_MINT, OP_USDSOQ_BURN, OP_USDSOQ_FREEZE, OP_USDSOQ_ROTATE,
-    OP_SOQUOBSCURA_RANGEPROOF, OP_CHECKFOLDPROOF, OP_CHECKPATAGG,
+    OP_USDJOT_MINT, OP_USDJOT_BURN, OP_USDJOT_FREEZE, OP_USDJOT_ROTATE,
+    OP_JOTPRIVACY_RANGEPROOF, OP_CHECKFOLDPROOF, OP_CHECKPATAGG,
 };
 
 bool IsPush(int b) { return b <= OP_PUSHDATA4 || (b >= OP_1 && b <= OP_16); }

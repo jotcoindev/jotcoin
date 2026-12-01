@@ -4,8 +4,8 @@
 // v6_asset_opcode_ban_tests.cpp — asset and attestation opcodes may not appear
 // inside a P2WSH-Dilithium (witness v6) script, in ANY flag state.
 //
-// Why this is a consensus rule and why it is unconditional. OP_USDSOQ_*,
-// OP_SOQUOBSCURA_RANGEPROOF, OP_CHECKFOLDPROOF and OP_CHECKPATAGG are
+// Why this is a consensus rule and why it is unconditional. OP_USDJOT_*,
+// OP_JOTPRIVACY_RANGEPROOF, OP_CHECKFOLDPROOF and OP_CHECKPATAGG are
 // dispatched by WITNESS VERSION (v5, v4, v3, v2): VerifyScript builds a
 // one-opcode script and evaluates it with the version's own witness layout.
 // Inside EvalScript each of them answers SCRIPT_ERR_BAD_OPCODE while its
@@ -58,13 +58,13 @@ const unsigned int P2WSH = SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_P2WSH_DILITHIUM
 //! Every flag state that could change an asset opcode's EvalScript behaviour.
 const unsigned int FLAG_STATES[] = {
     P2WSH,
-    P2WSH | SCRIPT_VERIFY_USDSOQ,
-    P2WSH | SCRIPT_VERIFY_BTCSOQ,
-    P2WSH | SCRIPT_VERIFY_SOQUOBSCURA,
-    P2WSH | SCRIPT_VERIFY_USDSOQ | SCRIPT_VERIFY_SOQUOBSCURA,
+    P2WSH | SCRIPT_VERIFY_USDJOT,
+    P2WSH | SCRIPT_VERIFY_BTCJOT,
+    P2WSH | SCRIPT_VERIFY_JOTPRIVACY,
+    P2WSH | SCRIPT_VERIFY_USDJOT | SCRIPT_VERIFY_JOTPRIVACY,
     P2WSH | SCRIPT_VERIFY_PAT,
     P2WSH | SCRIPT_VERIFY_LATTICEFOLD,
-    P2WSH | SCRIPT_VERIFY_USDSOQ | SCRIPT_VERIFY_BTCSOQ | SCRIPT_VERIFY_SOQUOBSCURA |
+    P2WSH | SCRIPT_VERIFY_USDJOT | SCRIPT_VERIFY_BTCJOT | SCRIPT_VERIFY_JOTPRIVACY |
         SCRIPT_VERIFY_PAT | SCRIPT_VERIFY_LATTICEFOLD | SCRIPT_VERIFY_V6_CONTROLFLOW,
 };
 
@@ -84,8 +84,8 @@ BOOST_AUTO_TEST_CASE(control_innocuous_v6_script_verifies)
 BOOST_AUTO_TEST_CASE(asset_and_attestation_opcodes_are_invalid_in_v6_in_every_flag_state)
 {
     const opcodetype banned[] = {
-        OP_USDSOQ_MINT, OP_USDSOQ_BURN, OP_USDSOQ_FREEZE, OP_USDSOQ_ROTATE,
-        OP_SOQUOBSCURA_RANGEPROOF, OP_CHECKFOLDPROOF, OP_CHECKPATAGG,
+        OP_USDJOT_MINT, OP_USDJOT_BURN, OP_USDJOT_FREEZE, OP_USDJOT_ROTATE,
+        OP_JOTPRIVACY_RANGEPROOF, OP_CHECKFOLDPROOF, OP_CHECKPATAGG,
     };
     for (opcodetype op : banned) {
         for (unsigned int flags : FLAG_STATES) {
@@ -103,7 +103,7 @@ BOOST_AUTO_TEST_CASE(asset_and_attestation_opcodes_are_invalid_in_v6_in_every_fl
 // the very loosening it exists to prevent. Same script, all states, one answer.
 BOOST_AUTO_TEST_CASE(verdict_is_identical_across_flag_states)
 {
-    const CScript s = CScript() << OP_USDSOQ_MINT;
+    const CScript s = CScript() << OP_USDJOT_MINT;
     const ScriptError first = VerdictFor(s, FLAG_STATES[0]);
     for (unsigned int flags : FLAG_STATES) {
         BOOST_CHECK_EQUAL((int)VerdictFor(s, flags), (int)first);
@@ -116,8 +116,8 @@ BOOST_AUTO_TEST_CASE(banned_byte_values_inside_a_push_are_data_not_opcodes)
     // truthy item (non-zero bytes), so a clean-stack verify must SUCCEED: the
     // scan uses GetOp and never looks inside push data.
     valtype data;
-    data.push_back((unsigned char)OP_USDSOQ_MINT);
-    data.push_back((unsigned char)OP_SOQUOBSCURA_RANGEPROOF);
+    data.push_back((unsigned char)OP_USDJOT_MINT);
+    data.push_back((unsigned char)OP_JOTPRIVACY_RANGEPROOF);
     data.push_back((unsigned char)OP_CHECKPATAGG);
     for (unsigned int flags : FLAG_STATES) {
         BOOST_CHECK_MESSAGE(VerdictFor(CScript() << data, flags) == SCRIPT_ERR_OK,

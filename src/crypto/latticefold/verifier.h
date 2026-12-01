@@ -2,7 +2,7 @@
 // Distributed under the MIT software license
 
 // SECURITY NOTE: This header was redesigned as part of the Halborn Extension
-// Audit remediation (SOQ-A005/FIND-005). The original BatchInstance accepted
+// Audit remediation (A005/FIND-005). The original BatchInstance accepted
 // all verification data from the untrusted proof blob with no external binding.
 // The redesigned verifier:
 //   1. Uses multi-element witness stack (proof, pubkey_hash, sighash from checker)
@@ -41,7 +41,7 @@ class LatticeFoldVerifier
 public:
     using Fp = Binius64;
 
-    // SECURITY NOTE (SOQ-A005): Redesigned BatchInstance with external binding.
+    // SECURITY NOTE (A005): Redesigned BatchInstance with external binding.
     // Previously, all fields were deserialized from the untrusted proof blob.
     // Now:
     //   - sighash: comes from BaseSignatureChecker (transaction context)
@@ -111,7 +111,7 @@ private:
 };
 
 // OP_CHECKFOLDPROOF (0xfc) — multi-element stack version
-// SECURITY NOTE (SOQ-A005): The old single-blob API is replaced.
+// SECURITY NOTE (A005): The old single-blob API is replaced.
 // The new API takes sighash and pubkey_hash from the consensus layer.
 bool EvalCheckFoldProof(
     const valtype& vchProof,

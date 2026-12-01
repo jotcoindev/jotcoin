@@ -20,7 +20,7 @@ namespace pqwallet
 {
 
 // File magic identifier for encrypted wallet files
-static const uint8_t WALLET_MAGIC[4] = {'S', 'Q', 'W', '2'}; // SoquWallet v2 (FIND-009)
+static const uint8_t WALLET_MAGIC[4] = {'S', 'Q', 'W', '2'}; // external wallets v2 (FIND-009)
 static const uint32_t WALLET_VERSION = 2;
 
 //=============================================================================

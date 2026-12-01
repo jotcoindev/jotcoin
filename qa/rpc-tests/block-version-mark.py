@@ -25,13 +25,13 @@ from test_framework.util import (assert_equal, connect_nodes_bi, start_node,
                                  start_nodes, stop_node, sync_blocks)
 from test_framework import scrypt_auxpow as auxpow
 
-CHAIN_ID = 0x5351
+CHAIN_ID = 0x434e
 MARK = 1 << 15
 AUXPOW_FLAG = 1 << 8
-DIRECT = (CHAIN_ID << 16) | 4          # 0x53510004: base version 4, chain id 0x5351
-MERGED = DIRECT | AUXPOW_FLAG          # 0x53510104: the same, merge-mined
-DIRECT_MARKED = DIRECT | MARK          # 0x53518004
-MERGED_MARKED = MERGED | MARK          # 0x53518104
+DIRECT = (CHAIN_ID << 16) | 4          # 0x434e0004: base version 4, chain id 0x434e
+MERGED = DIRECT | AUXPOW_FLAG          # 0x434e0104: the same, merge-mined
+DIRECT_MARKED = DIRECT | MARK          # 0x434e8004
+MERGED_MARKED = MERGED | MARK          # 0x434e8104
 # A parent chain id for the merge-mining helper, distinct from ours.
 PARENT_CHAIN_ID = "98"
 # A regtest witness v1 address for the coinbase outputs; nothing spends them,
